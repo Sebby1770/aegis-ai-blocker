@@ -113,3 +113,19 @@ func TestSymlink(t *testing.T) {
 		t.Fatal("changed symlink target")
 	}
 }
+
+func TestContentAppendedAfterAegis(t *testing.T) {
+	original := []byte("127.0.0.1 localhost")
+	on, err := transform(original, []string{"chatgpt.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	on = append(on, []byte("10.0.0.2 other.test\n")...)
+	off, err := transform(on, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(off) != "127.0.0.1 localhost\n10.0.0.2 other.test\n" {
+		t.Fatalf("merged unrelated entries: %q", off)
+	}
+}

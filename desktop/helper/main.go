@@ -133,9 +133,13 @@ func inspect(data []byte) (Section, error) {
 		if s.Start == 0 || data[s.Start-1] != '\n' {
 			return s, errors.New("The Aegis separator is invalid.")
 		}
-		s.Start--
-		if s.Start > 0 && data[s.Start-1] == '\r' {
+		// If another tool appended content after our section, retain the
+		// separator so removing Aegis cannot concatenate unrelated lines.
+		if s.End == len(data) {
 			s.Start--
+			if s.Start > 0 && data[s.Start-1] == '\r' {
+				s.Start--
+			}
 		}
 	}
 	for _, v := range seen {
@@ -143,7 +147,11 @@ func inspect(data []byte) (Section, error) {
 			return s, errors.New("Aegis rules are incomplete. No changes were made.")
 		}
 	}
-	s.Domains, _ = domains(entries)
+	validated, err := domains(entries)
+	if err != nil {
+		return s, err
+	}
+	s.Domains = validated
 	return s, nil
 }
 func transform(data []byte, names []string) ([]byte, error) {
