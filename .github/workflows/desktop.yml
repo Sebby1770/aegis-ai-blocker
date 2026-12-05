@@ -26,7 +26,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             name: Mac Apple silicon
             arch: arm64
             args: --mac --arm64
