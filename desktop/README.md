@@ -81,6 +81,9 @@ Never exercise real elevation during automated tests.
 GitHub Actions builds Mac Apple silicon, Mac Intel, and Windows x64 preview
 artifacts. `release/`, `dist-desktop/`, `desktop/app/`, and `desktop/bin/` are
 ignored generated outputs. The staged app contains no npm runtime dependencies.
+Packaging fails if the native helper for the requested platform and architecture
+is missing. Build each target's helper before packaging; architecture flags apply
+to every platform in an electron-builder invocation.
 
 Packaging uses a patched `tar` 8 override for electron-builder's file-based
 create/extract calls, covered by a compatibility test. Native npm rebuilding is

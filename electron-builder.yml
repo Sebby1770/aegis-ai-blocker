@@ -3,6 +3,7 @@ productName: Aegis AI Blocker
 copyright: Copyright Aegis
 asar: true
 npmRebuild: false
+beforePack: desktop/before-pack.cjs
 icon: desktop/assets/icon.png
 directories:
   app: desktop/app

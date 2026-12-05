@@ -1,0 +1,47 @@
+import { afterEach, expect, it } from 'vitest'
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { Arch } from 'electron-builder'
+// @ts-expect-error The packager hook runs as native Node JavaScript.
+import beforePack from './before-pack.cjs'
+
+const temporary: string[] = []
+afterEach(async () => {
+  await Promise.all(
+    temporary
+      .splice(0)
+      .map((folder) => rm(folder, { recursive: true, force: true })),
+  )
+})
+
+it.each([
+  ['darwin', Arch.arm64, 'mac-arm64', 'aegis-helper'],
+  ['darwin', Arch.x64, 'mac-x64', 'aegis-helper'],
+  ['win32', Arch.x64, 'win-x64', 'aegis-helper.exe'],
+] as const)(
+  'requires a nonempty helper for %s/%s before creating an installer',
+  async (platform, arch, folder, executable) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'aegis-packaging-test-'))
+    temporary.push(root)
+    const context = {
+      electronPlatformName: platform,
+      arch,
+      packager: { projectDir: root },
+    }
+    await expect(beforePack(context)).rejects.toThrow('Missing native helper')
+    const directory = path.join(root, 'desktop', 'bin', folder)
+    await mkdir(directory, { recursive: true })
+    const helper = path.join(directory, executable)
+    await writeFile(helper, '')
+    await expect(beforePack(context)).rejects.toThrow('Missing native helper')
+    await writeFile(helper, 'fixture helper')
+    await expect(beforePack(context)).resolves.toBeUndefined()
+  },
+)
+
+it('refuses unsupported targets', async () => {
+  await expect(
+    beforePack({ electronPlatformName: 'linux', arch: Arch.x64 }),
+  ).rejects.toThrow('Unsupported Aegis desktop target')
+})
