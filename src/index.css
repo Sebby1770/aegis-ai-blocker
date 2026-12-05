@@ -87,3 +87,9 @@ input:focus-visible {
     animation: none !important;
   }
 }
+
+select, textarea { font: inherit; }
+select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid rgba(15, 159, 143, .5); outline-offset: 3px; }
+.route-loading { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; gap: 20px; text-align: center; }
+.route-loading h1 { font-size: 28px; }
+.route-loading p { max-width: 480px; color: var(--muted); line-height: 1.7; }

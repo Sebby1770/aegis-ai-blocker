@@ -1,9 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Aegis Enforcer",
-  "version": "2.3.3",
-  "description": "Enforce your Aegis AI policy live in the browser. Choose a value — Focus, Child-safe, School exam — and AI services are blocked in real time.",
-  "permissions": ["declarativeNetRequest", "storage", "alarms"],
+  "version": "2.4.0",
+  "description": "Enforce your Aegis AI policy live in the browser. Choose a value \u2014 Focus, Child-safe, School exam \u2014 and AI services are blocked in real time.",
+  "permissions": [
+    "declarativeNetRequest",
+    "storage",
+    "alarms"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"

@@ -4,6 +4,8 @@
 // (DNR) rules. This mirrors the web app's resolveRules so web, exports and the
 // extension can never disagree.
 
+import { normalizeDomains } from './state.js'
+
 export const RESOURCE_TYPES = [
   'main_frame',
   'sub_frame',
@@ -35,13 +37,13 @@ function findPolicy(pack, activePolicyId) {
 // strict-only services. User allow-exceptions always win, so a domain never
 // appears in both lists.
 export function resolveBlockedDomains(pack, state = {}) {
-  const allowDomains = unique(state.allowDomains)
-  const allowSet = new Set(allowDomains)
+  const allowDomains = normalizeDomains(state.allowDomains)
+  const isAllowed = (domain) => allowDomains.some((allowed) => domain === allowed || domain.endsWith(`.${allowed}`))
 
   // Paused: enforce nothing, but still honour explicit block-exceptions so a
   // user who paused the pack can keep blocking their own custom domains.
   if (state.paused) {
-    const blocked = unique(state.blockDomains).filter((domain) => !allowSet.has(domain))
+    const blocked = normalizeDomains(state.blockDomains).filter((domain) => !isAllowed(domain))
     return { blocked, allowed: allowDomains }
   }
 
@@ -62,12 +64,12 @@ export function resolveBlockedDomains(pack, state = {}) {
     }
   }
 
-  for (const domain of unique(state.blockDomains)) {
+  for (const domain of normalizeDomains(state.blockDomains)) {
     blocked.add(domain)
   }
 
-  for (const domain of allowSet) {
-    blocked.delete(domain)
+  for (const domain of blocked) {
+    if (isAllowed(domain)) blocked.delete(domain)
   }
 
   return {
@@ -101,8 +103,4 @@ export function buildDnrRules({ blocked, allowed }) {
   }
 
   return rules
-}
-
-function unique(value) {
-  return Array.isArray(value) ? Array.from(new Set(value.filter((entry) => typeof entry === 'string'))) : []
 }

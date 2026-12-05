@@ -1,14 +1,18 @@
 import { useState } from 'react'
 import {
-  BadgeCheck,
-  CheckCircle2,
-  Circle,
+  Apple,
+  ArrowRight,
+  BookOpen,
+  Check,
   Download,
+  ExternalLink,
+  Globe,
   KeyRound,
   Monitor,
   Router,
-  SlidersHorizontal,
+  ShieldCheck,
   Smartphone,
+  SlidersHorizontal,
 } from 'lucide-react'
 import { Link } from '../../components/Link'
 import { MagicLinkForm } from '../../components/MagicLinkForm'
@@ -17,184 +21,329 @@ import {
   buildIosProfileGuide,
   exportLabels,
   extensionForFormat,
+  rulePack,
   type ExportFormat,
 } from '../../lib/blocklists'
 import { downloadText } from '../../lib/download'
 import { useRules } from '../../lib/rules-context'
 import { useSaas } from '../../lib/saas-context'
+import '../install.css'
 
-type DeviceId = 'iphone' | 'computer' | 'router'
-
-type DeviceGuide = {
-  id: DeviceId
-  label: string
-  shortLabel: string
-  Icon: typeof Smartphone
-  format: ExportFormat
-  actionLabel: string
-  hint: string
-}
-
-const deviceGuides: DeviceGuide[] = [
+const devices = [
   {
-    id: 'iphone',
-    label: 'iPhone or iPad',
-    shortLabel: 'Best for Apple devices',
-    Icon: Smartphone,
-    format: 'safari',
-    actionLabel: 'Download iOS setup notes',
-    hint: 'Add the domains to a DNS blocker such as AdGuard or NextDNS.',
+    id: 'browser',
+    label: 'Browser',
+    Icon: Monitor,
+    format: 'adguard' as ExportFormat,
+    title: 'Keep your browser intentional.',
+    detail:
+      'Import filters into a compatible blocker, or install the Aegis extension for live policy controls.',
+    steps: [
+      'Download your AdGuard / uBlock filters.',
+      'Open your blocker’s custom filters, import the file, then apply the changes.',
+      'Open a domain you expect to be blocked in a new tab to verify the installation.',
+    ],
+    note: 'Chrome, Edge and Brave can also use the Aegis extension. Its settings are separate from this dashboard.',
   },
   {
-    id: 'computer',
-    label: 'Computer browser',
-    shortLabel: 'Chrome, Edge, Safari, Firefox',
-    Icon: Monitor,
-    format: 'adguard',
-    actionLabel: 'Download browser rules',
-    hint: 'Import the file into AdGuard, uBlock Origin, or your browser blocker.',
+    id: 'iphone',
+    label: 'iPhone & iPad',
+    Icon: Smartphone,
+    format: 'plain' as ExportFormat,
+    title: 'Take your boundaries with you.',
+    detail:
+      'Use a DNS filtering app or provider on your device. The setup notes include your selected domains and exceptions.',
+    steps: [
+      'Download your iOS setup notes.',
+      'Add the domains and allow exceptions to your DNS filtering provider, then enable its profile on your device.',
+      'Test a blocked domain on both Wi-Fi and mobile data.',
+    ],
+    note: 'The notes are instructions, not an installable profile. Device-wide protection requires a compatible DNS service or Apple entitlement.',
   },
   {
     id: 'router',
-    label: 'Home router',
-    shortLabel: 'Protects the whole household',
+    label: 'Home network',
     Icon: Router,
-    format: 'dnsmasq',
-    actionLabel: 'Download router rules',
-    hint: 'Add the rules to dnsmasq, Pi-hole, or your router blocking page.',
+    format: 'dnsmasq' as ExportFormat,
+    title: 'Set a boundary for your network.',
+    detail:
+      'Use dnsmasq configuration on a compatible router. For Pi-hole or other domain-list tools, choose Plain domains in Exports.',
+    steps: [
+      'Download your dnsmasq configuration.',
+      'Add it to your router’s dnsmasq configuration and reload the DNS service.',
+      'Verify on a connected device. Check that a VPN or encrypted DNS is not bypassing your router.',
+    ],
+    note: 'Router rules apply only to devices using that resolver. Mobile data and alternative DNS resolvers can bypass them.',
   },
 ]
 
 export function Setup() {
-  const { session, licensed, checkoutLoading, startCheckout, showToast } = useSaas()
-  const { activeDomains } = useRules()
-  const [selectedDeviceId, setSelectedDeviceId] = useState<DeviceId>('iphone')
+  const {
+    session,
+    configured,
+    licensed,
+    checkoutLoading,
+    startCheckout,
+    showToast,
+  } = useSaas()
+  const {
+    activeDomains,
+    activeAllowed,
+    activePolicyId,
+    enabledCategories,
+    strictMode,
+  } = useRules()
+  const [deviceId, setDeviceId] = useState('browser')
+  const device = devices.find((entry) => entry.id === deviceId) ?? devices[0]!
+  const policy = rulePack.policies.find((entry) => entry.id === activePolicyId)
+  const categoryCount = Object.values(enabledCategories).filter(Boolean).length
 
-  const selectedDevice = deviceGuides.find((device) => device.id === selectedDeviceId) ?? deviceGuides[0]!
-  const currentStep = !session ? 1 : !licensed ? 2 : 3
-
-  const downloadForDevice = () => {
+  function downloadForDevice() {
     if (!licensed) {
       void startCheckout()
       return
     }
-
-    if (selectedDevice.id === 'iphone') {
-      downloadText('aegis-ios-profile-notes.txt', buildIosProfileGuide(activeDomains))
-    } else {
-      downloadText(
-        `aegis-ai-blocker-${selectedDevice.format}.${extensionForFormat(selectedDevice.format)}`,
-        buildExport(selectedDevice.format, activeDomains),
-      )
-    }
-
-    showToast('Rules downloaded')
+    const isIos = device.id === 'iphone'
+    downloadText(
+      isIos
+        ? 'aegis-ios-setup-notes.txt'
+        : `aegis-ai-blocker-${device.format}.${extensionForFormat(device.format)}`,
+      isIos
+        ? buildIosProfileGuide(activeDomains, activeAllowed)
+        : buildExport(device.format, activeDomains, activeAllowed),
+    )
+    showToast(
+      isIos
+        ? 'Setup notes downloaded — follow the installation steps.'
+        : 'Rules downloaded — import them into your blocker to apply.',
+    )
   }
 
   return (
     <>
-      <header className="topbar">
+      <header className="topbar overview-heading">
         <div>
-          <h1>Get protected in three steps</h1>
-          <p className="topbar-copy">Sign in, pay once, download the right file for your device. That&apos;s it.</p>
+          <p className="eyebrow">YOUR PERSONAL WORKSPACE</p>
+          <h1>
+            A little less AI.
+            <br />A little more intention.
+          </h1>
+          <p className="topbar-copy">
+            Choose your boundaries. Set them up where you browse.
+          </p>
         </div>
+        <Link to="/app/protection" className="secondary-button">
+          <SlidersHorizontal size={16} />
+          Edit your policy
+        </Link>
       </header>
 
-      <section className="panel onboarding-panel" aria-label="Setup progress">
-        <ol className="onboarding-steps">
-          <li className={session ? 'done' : currentStep === 1 ? 'current' : ''}>
-            <span className="step-state" aria-hidden="true">
-              {session ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-            </span>
-            <div className="step-body">
-              <strong>1. Sign in with your email</strong>
-              {session ? (
-                <p>Signed in. Your license and downloads stay tied to this email.</p>
-              ) : (
-                <>
-                  <p>No password needed — we email you a sign-in link.</p>
-                  <MagicLinkForm />
-                </>
-              )}
-            </div>
-          </li>
-
-          <li className={licensed ? 'done' : currentStep === 2 ? 'current' : ''}>
-            <span className="step-state" aria-hidden="true">
-              {licensed ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-            </span>
-            <div className="step-body">
-              <strong>2. Buy lifetime access</strong>
-              {licensed ? (
-                <p>Lifetime license active — every future rule pack update is included.</p>
-              ) : (
-                <>
-                  <p>One payment, processed by Stripe. Refundable for 14 days.</p>
-                  {session && (
-                    <button className="primary-button" type="button" onClick={() => void startCheckout()}>
-                      <KeyRound size={17} />
-                      {checkoutLoading ? 'Starting…' : 'Buy lifetime access'}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-          </li>
-
-          <li className={currentStep === 3 ? 'current' : ''}>
-            <span className="step-state" aria-hidden="true">
-              {licensed ? <Download size={20} /> : <Circle size={20} />}
-            </span>
-            <div className="step-body">
-              <strong>3. Download rules for your device</strong>
-              <p>Pick what you want to protect — we choose the right file format for you.</p>
-
-              <div className="device-picker" aria-label="Device type">
-                {deviceGuides.map((device) => {
-                  const Icon = device.Icon
-                  const selected = device.id === selectedDevice.id
-
-                  return (
-                    <button
-                      key={device.id}
-                      className={`device-option ${selected ? 'selected' : ''}`}
-                      type="button"
-                      onClick={() => setSelectedDeviceId(device.id)}
-                    >
-                      <Icon size={21} />
-                      <span>
-                        <strong>{device.label}</strong>
-                        <small>{device.shortLabel}</small>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div className="recommended-format">
-                <span>Recommended file</span>
-                <strong>{exportLabels[selectedDevice.format]}</strong>
-              </div>
-              <p className="device-hint">{selectedDevice.hint}</p>
-
-              <button className="primary-button" type="button" onClick={downloadForDevice}>
-                {licensed ? <Download size={18} /> : <KeyRound size={18} />}
-                {licensed ? selectedDevice.actionLabel : checkoutLoading ? 'Starting…' : 'Buy once, then download'}
-              </button>
-            </div>
-          </li>
-        </ol>
+      <section className="overview-policy" aria-label="Current policy summary">
+        <div className="overview-policy-copy">
+          <span className="workspace-tag">
+            <span />
+            CONFIGURATION READY
+          </span>
+          <h2>{policy?.name ?? 'Your custom policy'}</h2>
+          <p>
+            {policy?.tagline ??
+              'A personal combination of categories and exceptions.'}
+          </p>
+          <Link to="/app/protection">
+            Review what gets blocked <ArrowRight size={16} />
+          </Link>
+        </div>
+        <dl className="overview-stats">
+          <div>
+            <dt>Domains in your rules</dt>
+            <dd>{activeDomains.length}</dd>
+          </div>
+          <div>
+            <dt>Categories selected</dt>
+            <dd>
+              {categoryCount}
+              <small> / {rulePack.categories.length}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Allow exceptions</dt>
+            <dd>{activeAllowed.length}</dd>
+          </div>
+        </dl>
+        <p className="overview-policy-note">
+          <ShieldCheck size={15} />
+          {strictMode
+            ? 'Strict mode included.'
+            : 'Shared-platform strict rules excluded.'}{' '}
+          This dashboard configures rules; install them to enforce your policy.
+        </p>
       </section>
 
-      <section className="setup-links">
-        <Link to="/app/protection" className="secondary-button">
-          <BadgeCheck size={16} />
-          Choose what gets blocked
+      <section className="setup-app-first" aria-label="Install Aegis">
+        <div>
+          <p className="eyebrow">THE EVERYDAY WAY TO USE AEGIS</p>
+          <h2>Your boundaries. One app.</h2>
+          <p>
+            Install Aegis, choose a policy, and turn protection on with a
+            button. The app handles your rules after you approve the system
+            permission prompt.
+          </p>
+          <div className="setup-app-platforms">
+            <span>
+              <Apple size={14} />
+              Mac
+            </span>
+            <span>
+              <Monitor size={14} />
+              Windows
+            </span>
+            <span>
+              <Globe size={14} />
+              Browser extension
+            </span>
+          </div>
+        </div>
+        <Link to="/install" className="primary-button">
+          Get the app <ArrowRight size={17} />
         </Link>
-        <Link to="/app/blocklists" className="secondary-button">
-          <SlidersHorizontal size={16} />
-          Advanced export formats
-        </Link>
+      </section>
+
+      <details className="setup-advanced">
+        <summary>
+          Advanced setup
+          <span>Manual imports for existing blockers, phones, and routers</span>
+        </summary>
+        <div className="overview-section-heading">
+          <div>
+            <p className="eyebrow">USE YOUR EXISTING TOOLS</p>
+            <h2>Export a policy for another blocker.</h2>
+          </div>
+        </div>
+        <section className="setup-workflow" aria-label="Setup workflow">
+          <div className="setup-instructions">
+            <div className="setup-step-label">
+              <span>01</span>
+              <div>
+                <h3>Choose where to start</h3>
+                <p>One policy. A format for every environment.</p>
+              </div>
+            </div>
+            <div
+              className="setup-device-picker"
+              role="group"
+              aria-label="Device type"
+            >
+              {devices.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={deviceId === id}
+                  onClick={() => setDeviceId(id)}
+                >
+                  <Icon size={20} />
+                  <span>{label}</span>
+                  {deviceId === id && <Check size={14} />}
+                </button>
+              ))}
+            </div>
+            <div className="setup-device-guide" aria-live="polite">
+              <h3>{device.title}</h3>
+              <p>{device.detail}</p>
+              <ol>
+                {device.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              <div className="setup-scope-note">
+                <BookOpen size={17} />
+                <p>{device.note}</p>
+              </div>
+            </div>
+            {device.id === 'browser' && (
+              <a
+                className="setup-extension-link"
+                href="https://github.com/Sebby1770/aegis-ai-blocker/tree/main/extension"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Aegis extension installation guide <ExternalLink size={14} />
+              </a>
+            )}
+          </div>
+          <aside
+            className="setup-download-card"
+            aria-label="Prepare your download"
+          >
+            <span className="setup-step-number">02 / PREPARE YOUR RULES</span>
+            <div className="setup-download-icon">
+              <Download size={26} />
+            </div>
+            <h3>
+              {device.id === 'iphone'
+                ? 'iOS setup notes'
+                : exportLabels[device.format]}
+            </h3>
+            <p>
+              {activeDomains.length} domains · {activeAllowed.length} allow
+              exceptions
+            </p>
+            <div className="setup-file-line">
+              <span>Policy</span>
+              <strong>{policy?.name ?? 'Custom'}</strong>
+            </div>
+            <div className="setup-file-line">
+              <span>Rule pack</span>
+              <strong>v{rulePack.version}</strong>
+            </div>
+            <button
+              type="button"
+              className="primary-button"
+              disabled={checkoutLoading}
+              onClick={downloadForDevice}
+            >
+              {licensed ? <Download size={16} /> : <KeyRound size={16} />}
+              {licensed
+                ? 'Download for this device'
+                : checkoutLoading
+                  ? 'Opening checkout…'
+                  : 'Unlock downloads'}
+            </button>
+            <p className="setup-download-note">
+              {licensed
+                ? 'After editing your policy, download and apply the updated rules again.'
+                : 'Explore and configure freely. A lifetime license unlocks rule downloads.'}
+            </p>
+            <Link to="/app/blocklists" className="setup-text-link">
+              All formats & exceptions <ArrowRight size={14} />
+            </Link>
+          </aside>
+        </section>
+      </details>
+
+      <section className="setup-account-panel" aria-label="Account and license">
+        <div>
+          <p className="eyebrow">YOUR ACCOUNT</p>
+          <h2>
+            {licensed
+              ? 'Lifetime access is yours.'
+              : session
+                ? 'Your workspace is ready.'
+                : 'Keep your license in one place.'}
+          </h2>
+          <p>
+            {licensed
+              ? 'Your license has been verified by the server. Your policy settings are saved in this browser.'
+              : 'Your policy stays in this browser. Sign in to buy or access your lifetime license.'}
+          </p>
+        </div>
+        {!session && configured ? (
+          <MagicLinkForm />
+        ) : (
+          <Link to="/app/account" className="secondary-button">
+            {licensed || session ? 'Manage account' : 'Account & sign-in'}
+            <ArrowRight size={16} />
+          </Link>
+        )}
       </section>
     </>
   )

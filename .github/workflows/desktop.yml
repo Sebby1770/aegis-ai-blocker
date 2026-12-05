@@ -1,0 +1,68 @@
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'extension/**'
+      - 'desktop/**'
+      - 'src/desktop/**'
+      - 'src/lib/**'
+      - 'src/data/**'
+      - 'desktop.html'
+      - 'vite.desktop.config.ts'
+      - 'electron-builder.yml'
+      - 'scripts/*desktop*'
+      - 'package*.json'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            name: Mac Apple silicon
+            arch: arm64
+            args: --mac --arm64
+          - os: macos-15-intel
+            name: Mac Intel
+            arch: x64
+            args: --mac --x64
+          - os: windows-latest
+            name: Windows Intel and AMD
+            arch: x64
+            args: --win --x64
+    runs-on: ${{ matrix.os }}
+    env:
+      AEGIS_BUILD_ARCH: ${{ matrix.arch }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/helper/go.mod
+          cache: false
+      - run: npm ci
+      - run: npm run test:desktop
+      - run: npm run desktop:build
+      - run: npm run package:extension
+      - run: npx electron-builder --config electron-builder.yml --publish never ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aegis-${{ runner.os }}-${{ matrix.arch }}-preview
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+          if-no-files-found: error
+          retention-days: 14

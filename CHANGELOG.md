@@ -2,6 +2,35 @@
 
 All notable changes to the product and the rule pack.
 
+## 2.4.0 preview — 2026-12-06
+
+### Apps
+- Mac and Windows desktop app with policy presets, exceptions, installed-rule
+  checks, and native administrator prompts. No end-user terminal commands.
+- Bounded native helper manages an isolated system hosts section, preserves
+  unrelated entries, and refuses malformed sections or conflicting edits.
+- Mac DMG/ZIP, Windows setup executable, and browser-extension ZIP packaging.
+  Desktop previews are unsigned; public release requires signing and validation.
+- Platform installation page and app-first onboarding; imports move to Advanced.
+
+### Policies and experience
+- Redesigned landing page, interactive real-rule preview, and dashboard overview.
+- Searchable service coverage, category-aware explanations, and batch checks.
+- Validated policy backups with a review step before restore and reset controls.
+- Allow exceptions now survive every download path and override child blocks.
+- Lazy-loaded pages and a recoverable page-loading error screen.
+
+### Browser extension
+- Timed pauses (5/15/60 minutes), automatic resume, and explicit custom-block scope.
+- Serialized updates and confirmed applied/error states with retry.
+- A newer bundled pack supersedes an older cached pack; slow refreshes do not
+  delay protection controls.
+
+### Verification and dependencies
+- Regression coverage for every policy's catalog domains and subdomains, native
+  helper file safety, extension lifecycle, IPC validation, and installer tooling.
+- Refreshed application dependencies and patched the packaging archive library.
+
 ## 2.3.3 — 2026-07-15
 
 ### Security

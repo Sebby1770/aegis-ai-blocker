@@ -47,8 +47,8 @@ export type Explanation = {
 // Walks parent domains so a subdomain (api.openai.com) resolves to the rule
 // that owns it (openai.com), and reports whether the match was exact or by a
 // parent domain — the foundation of "why is this blocked".
-function findOwner(normalized: string): { owner: DomainOwner; matchType: 'exact' | 'parent' } | null {
-  if (ownerByDomain.has(normalized)) {
+function findOwner(normalized: string, include: (owner: DomainOwner) => boolean = () => true): { owner: DomainOwner; matchType: 'exact' | 'parent' } | null {
+  if (ownerByDomain.has(normalized) && include(ownerByDomain.get(normalized)!)) {
     return { owner: ownerByDomain.get(normalized)!, matchType: 'exact' }
   }
 
@@ -57,7 +57,7 @@ function findOwner(normalized: string): { owner: DomainOwner; matchType: 'exact'
   for (let i = 1; i < labels.length - 1; i += 1) {
     const parent = labels.slice(i).join('.')
 
-    if (ownerByDomain.has(parent)) {
+    if (ownerByDomain.has(parent) && include(ownerByDomain.get(parent)!)) {
       return { owner: ownerByDomain.get(parent)!, matchType: 'parent' }
     }
   }
@@ -71,6 +71,7 @@ export function explainDomain(
   input: string,
   strictMode: boolean,
   exceptions?: ExplainExceptions,
+  enabledCategories?: Record<string, boolean>,
 ): Explanation {
   const normalized = normalizeDomain(input)
 
@@ -106,7 +107,12 @@ export function explainDomain(
     }
   }
 
-  const match = findOwner(normalized)
+  // A disabled child rule must not hide an enabled parent-domain rule.
+  const activeMatch = findOwner(normalized, (owner) =>
+    (!enabledCategories || Boolean(enabledCategories[owner.categoryId])) &&
+    (strictMode || !owner.strictOnly),
+  )
+  const match = activeMatch ?? findOwner(normalized)
 
   if (!match) {
     return {
@@ -121,6 +127,13 @@ export function explainDomain(
 
   const { owner, matchType } = match
   const via = matchType === 'parent' ? ` (matched by parent domain ${owner.domain})` : ''
+
+  if (!activeMatch && enabledCategories && !enabledCategories[owner.categoryId]) {
+    return {
+      input, normalized, status: 'allowed', matchType, owner,
+      reason: `${normalized} belongs to ${owner.service}${via}, but ${owner.categoryName} is switched off in your current policy.`,
+    }
+  }
 
   if (owner.strictOnly && !strictMode) {
     return {

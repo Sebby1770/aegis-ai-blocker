@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
+import { RouteBoundary } from './components/RouteBoundary'
 import './App.css'
 import { DashboardShell } from './components/DashboardShell'
 import { Footer } from './components/Footer'
@@ -7,31 +8,37 @@ import { useScrollReveal } from './components/motion/useScrollReveal'
 import { RulesProvider } from './lib/rules'
 import { SaasProvider } from './lib/saas'
 import { useSaas } from './lib/saas-context'
-import { Catalog } from './pages/Catalog'
-import { Changelog } from './pages/Changelog'
-import { Account } from './pages/dashboard/Account'
-import { Blocklists } from './pages/dashboard/Blocklists'
-import { Protection } from './pages/dashboard/Protection'
-import { Setup } from './pages/dashboard/Setup'
-import { Faq } from './pages/Faq'
-import { Features } from './pages/Features'
 import { Landing } from './pages/Landing'
-import { Privacy, Refunds, Terms } from './pages/Legal'
 import { NotFound } from './pages/NotFound'
-import { Philosophy } from './pages/Philosophy'
-import { Pricing } from './pages/Pricing'
-import { SecurityPolicy } from './pages/SecurityPolicy'
-import { Support } from './pages/Support'
 import { usePathname } from './router'
 
+const Catalog = lazy(() => import('./pages/Catalog').then((module) => ({ default: module.Catalog })))
+const Changelog = lazy(() => import('./pages/Changelog').then((module) => ({ default: module.Changelog })))
+const Account = lazy(() => import('./pages/dashboard/Account').then((module) => ({ default: module.Account })))
+const Blocklists = lazy(() => import('./pages/dashboard/Blocklists').then((module) => ({ default: module.Blocklists })))
+const Protection = lazy(() => import('./pages/dashboard/Protection').then((module) => ({ default: module.Protection })))
+const Setup = lazy(() => import('./pages/dashboard/Setup').then((module) => ({ default: module.Setup })))
+const Faq = lazy(() => import('./pages/Faq').then((module) => ({ default: module.Faq })))
+const Features = lazy(() => import('./pages/Features').then((module) => ({ default: module.Features })))
+const Privacy = lazy(() => import('./pages/Legal').then((module) => ({ default: module.Privacy })))
+const Refunds = lazy(() => import('./pages/Legal').then((module) => ({ default: module.Refunds })))
+const Terms = lazy(() => import('./pages/Legal').then((module) => ({ default: module.Terms })))
+const Philosophy = lazy(() => import('./pages/Philosophy').then((module) => ({ default: module.Philosophy })))
+const Pricing = lazy(() => import('./pages/Pricing').then((module) => ({ default: module.Pricing })))
+const SecurityPolicy = lazy(() => import('./pages/SecurityPolicy').then((module) => ({ default: module.SecurityPolicy })))
+const Support = lazy(() => import('./pages/Support').then((module) => ({ default: module.Support })))
+
+const Install = lazy(() => import('./pages/Install').then((module) => ({ default: module.Install })))
+
 const pageTitles: Record<string, string> = {
+  '/install': 'Get the app — Aegis AI Blocker',
   '/': 'Aegis — Decide where AI is allowed in your life',
   '/philosophy': 'Philosophy — Aegis AI Blocker',
   '/catalog': 'Catalog — Aegis AI Blocker',
   '/features': 'Features — Aegis AI Blocker',
   '/pricing': 'Pricing — Aegis AI Blocker',
   '/faq': 'FAQ — Aegis AI Blocker',
-  '/app': 'Setup — Aegis AI Blocker',
+  '/app': 'Overview — Aegis AI Blocker',
   '/app/protection': 'Protection — Aegis AI Blocker',
   '/app/blocklists': 'Blocklists — Aegis AI Blocker',
   '/app/account': 'Account — Aegis AI Blocker',
@@ -82,7 +89,7 @@ function Routes() {
   useEffect(() => {
     document.title = pageTitles[route] ?? 'Aegis AI Blocker'
 
-    const description = pageDescriptions[route]
+    const description = pageDescriptions[route] ?? 'Configure your AI blocking policy, review domain coverage, and prepare rules for your devices with Aegis.'
     const meta = document.querySelector('meta[name="description"]')
 
     if (description && meta) {
@@ -104,6 +111,9 @@ function Routes() {
     switch (route) {
       case '/':
         page = <Landing />
+        break
+      case '/install':
+        page = <Install />
         break
       case '/philosophy':
         page = <Philosophy />
@@ -146,7 +156,7 @@ function Routes() {
   return (
     <>
       {!isDashboard && <SiteChrome />}
-      {page}
+      <RouteBoundary key={route}><Suspense fallback={<div className="route-loading" role="status">Opening your workspace…</div>}>{page}</Suspense></RouteBoundary>
       {!isDashboard && <Footer />}
       <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">
         {toast}

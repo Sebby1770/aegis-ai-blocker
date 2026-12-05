@@ -30,7 +30,19 @@ It ships as:
 Honesty is part of the product: no static app can block "all AI" forever. Aegis blocks the curated
 services in its rule pack and updates that pack as new AI services appear.
 
-![Dashboard concept](design/aegis-dashboard-concept.png)
+
+
+## Install and use the app
+
+Aegis now includes dedicated **Mac and Windows desktop apps** and a browser
+extension. Choose a policy and turn protection on through buttons and standard
+OS permission prompts — no terminal setup for end users. Desktop installers and
+an extension ZIP are produced as preview artifacts; see [desktop/README.md](desktop/README.md)
+for installation, coverage limits, and the remaining signing/release steps.
+
+The web `/install` page guides users by platform. Manual imports remain available
+under Advanced. The dashboard also includes searchable service coverage, single
+and batch domain checks, and JSON policy backup/restore with an import preview.
 
 ## Architecture
 

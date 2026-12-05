@@ -1,0 +1,49 @@
+appId: com.aegis.aiblocker
+productName: Aegis AI Blocker
+copyright: Copyright Aegis
+asar: true
+npmRebuild: false
+icon: desktop/assets/icon.png
+directories:
+  app: desktop/app
+  output: release
+files:
+  - desktop/*.mjs
+  - desktop/preload.cjs
+  - dist-desktop/**/*
+  - package.json
+extraResources:
+  - from: desktop/bin/${os}-${arch}
+    to: helper
+    filter:
+      - aegis-helper
+      - aegis-helper.exe
+mac:
+  category: public.app-category.productivity
+  target:
+    - dmg
+    - zip
+  artifactName: Aegis-${version}-mac-${arch}.${ext}
+  hardenedRuntime: true
+  gatekeeperAssess: false
+dmg:
+  title: Aegis AI Blocker
+  contents:
+    - x: 130
+      y: 220
+    - x: 410
+      y: 220
+      type: link
+      path: /Applications
+win:
+  target:
+    - nsis
+  artifactName: Aegis-${version}-windows-${arch}-setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
+publish: null

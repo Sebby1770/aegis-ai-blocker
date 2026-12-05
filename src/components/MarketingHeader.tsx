@@ -30,8 +30,8 @@ export function MarketingHeader() {
             {item.label}
           </Link>
         ))}
-        <Link to="/app" className="secondary-button landing-nav-cta">
-          Open dashboard
+        <Link to="/install" className="secondary-button landing-nav-cta">
+          Get the app
         </Link>
       </nav>
     </header>
