@@ -1,0 +1,451 @@
+.install-page {
+  background: #f7f9f4;
+  color: #173127;
+}
+.install-page .landing-header {
+  background: #fbfcf8;
+}
+.install-main {
+  max-width: 1120px;
+  padding: 64px 28px 80px;
+  margin: 0 auto;
+}
+.install-heading {
+  text-align: center;
+  max-width: 730px;
+  margin: 0 auto 34px;
+}
+.install-eyebrow {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 1.6px;
+  color: #61735c;
+  line-height: 1.6;
+}
+.install-heading h1 {
+  color: #193b2e;
+  margin: 21px 0;
+  font-size: clamp(38px, 5vw, 62px);
+  letter-spacing: -2.5px;
+  font-weight: 550;
+  line-height: 1.08;
+}
+.install-heading h1 span {
+  color: #668659;
+}
+.install-heading > p:last-child {
+  color: #627062;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.install-platforms {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin: 30px auto 32px;
+}
+.install-platforms button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 150px;
+  padding: 15px 30px;
+  border: 1px solid #d9e2d2;
+  border-radius: 9px;
+  background: #fff;
+  color: #5b6d57;
+  font-size: 13px;
+  cursor: pointer;
+}
+.install-platforms button[aria-pressed='true'] {
+  color: #274e32;
+  background: #eaf0e2;
+  border-color: #8ca67a;
+}
+.install-platforms button > svg:last-child:not(:first-child) {
+  position: absolute;
+  right: 9px;
+  top: 9px;
+}
+.install-product {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  border: 1px solid #dce4d5;
+  border-radius: 19px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 12px 32px #28452b08;
+}
+.install-product-copy {
+  padding: 37px;
+}
+.install-app-icon {
+  display: grid;
+  place-items: center;
+  width: 77px;
+  height: 77px;
+  color: #dce8cc;
+  border-radius: 18px;
+  background: #244b37;
+  box-shadow: 0 7px 14px #244b3714;
+}
+.install-product-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 27px 0 11px;
+  color: #62765c;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 1.4px;
+}
+.install-product h2 {
+  color: #233f2e;
+  font-size: 29px;
+  font-weight: 550;
+  letter-spacing: -0.8px;
+  line-height: 1.2;
+  max-width: 360px;
+}
+.install-product-copy > p {
+  color: #657161;
+  line-height: 1.8;
+  font-size: 13px;
+  margin: 18px 0;
+}
+.install-release-badge {
+  display: inline-block;
+  background: #eef3e7;
+  color: #5b754e;
+  font-size: 10px;
+  font-weight: 650;
+  border-radius: 5px;
+  padding: 5px 9px;
+}
+.install-download-actions {
+  margin-top: 23px;
+}
+.install-primary-button,
+.install-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  padding: 14px 20px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.install-primary-button {
+  background: #285b3e;
+  color: #fff;
+}
+.install-primary-button:hover {
+  background: #1c4930;
+}
+.install-secondary-button {
+  color: #305139;
+  background: #fff;
+  border: 1px solid #d5dfcc;
+}
+.install-download-actions .install-availability {
+  color: #77816e;
+  font-size: 11px;
+  line-height: 1.7;
+  margin-top: 13px;
+}
+.install-walkthrough {
+  background: #f5f8ef;
+  border-left: 1px solid #e0e7d8;
+  padding: 39px 35px;
+}
+.install-walkthrough ol {
+  list-style: none;
+  padding: 0;
+  margin: 25px 0 0;
+  display: grid;
+  gap: 27px;
+}
+.install-walkthrough li {
+  display: flex;
+  gap: 15px;
+}
+.install-step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 29px;
+  height: 29px;
+  border: 1px solid #d4dfc9;
+  border-radius: 50%;
+  color: #688458;
+  font-family: var(--mono);
+  font-size: 10px;
+  margin-top: 1px;
+}
+.install-walkthrough h3 {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.6;
+  margin: 1px 0 7px;
+}
+.install-walkthrough li p {
+  color: #687561;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.install-browser-address {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid #dce6d2;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 11px;
+}
+.install-browser-address label {
+  color: #617456;
+  font-size: 10px;
+}
+.install-browser-address select {
+  padding: 6px 9px;
+  background: #fff;
+  border: 1px solid #cfdbc4;
+  color: #3f5b35;
+  font-size: 11px;
+  border-radius: 5px;
+}
+.install-browser-address label[for='extensions-address'] {
+  grid-column: 1 / -1;
+}
+.install-browser-address > div {
+  display: flex;
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.install-browser-address input {
+  min-width: 0;
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #cfdbc4;
+  background: #fff;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #435d39;
+  border-radius: 6px 0 0 6px;
+}
+.install-browser-address button {
+  border: 1px solid #cfdbc4;
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+  width: 38px;
+  background: #edf3e5;
+  color: #435d39;
+  cursor: pointer;
+}
+.install-browser-address > p {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: #627456;
+  line-height: 1.7;
+}
+.install-notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 33px;
+  margin: 37px 0 45px;
+}
+.install-notes article {
+  padding: 0 5px;
+}
+.install-notes svg {
+  color: #789368;
+}
+.install-notes h3 {
+  font-weight: 600;
+  font-size: 14px;
+  margin: 13px 0 9px;
+}
+.install-notes p {
+  color: #73806b;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.install-advanced {
+  padding: 26px 29px;
+  border: 1px solid #dce4d5;
+  border-radius: 13px;
+  background: #eff4e8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 25px;
+}
+.install-advanced h2 {
+  margin: 9px 0;
+  font-size: 20px;
+  font-weight: 550;
+  color: #2c4a32;
+}
+.install-advanced > div > p:last-child {
+  color: #6c7b63;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.install-advanced a {
+  flex-shrink: 0;
+}
+.setup-app-first {
+  margin: 27px 0 24px;
+  padding: 27px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 25px;
+  border: 1px solid #dbe4d1;
+  border-radius: 14px;
+  background: #fff;
+}
+.setup-app-first h2 {
+  margin: 9px 0 11px;
+  font-weight: 550;
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+.setup-app-first p:not(.eyebrow) {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  max-width: 540px;
+}
+.setup-app-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 17px;
+  margin-top: 17px;
+  font-size: 11px;
+  color: #55704b;
+}
+.setup-app-platforms > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.setup-app-first .primary-button {
+  white-space: nowrap;
+}
+.setup-advanced {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfcf8;
+}
+.setup-advanced > summary {
+  padding: 20px 24px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #455c3e;
+}
+.setup-advanced > summary > span {
+  display: inline-block;
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 12px;
+  font-size: 11px;
+}
+.setup-advanced > .overview-section-heading {
+  margin: 12px 24px 20px;
+}
+.setup-advanced .setup-workflow {
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+@media (max-width: 760px) {
+  .install-main {
+    padding-top: 42px;
+  }
+  .install-product {
+    grid-template-columns: 1fr;
+  }
+  .install-walkthrough {
+    border-left: 0;
+    border-top: 1px solid #e0e7d8;
+  }
+  .install-product h2 {
+    max-width: none;
+  }
+  .install-notes {
+    gap: 22px;
+  }
+  .install-advanced,
+  .setup-app-first {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 520px) {
+  .install-main {
+    padding: 36px 17px 40px;
+  }
+  .install-heading h1 {
+    letter-spacing: -1.6px;
+    font-size: 39px;
+  }
+  .install-heading > p:last-child {
+    font-size: 13px;
+  }
+  .install-desktop-break {
+    display: none;
+  }
+  .install-platforms {
+    gap: 6px;
+  }
+  .install-platforms button {
+    padding: 14px 14px;
+    min-width: 0;
+    flex: 1;
+    font-size: 12px;
+    gap: 7px;
+  }
+  .install-platforms button > svg:first-child {
+    width: 18px;
+  }
+  .install-product-copy,
+  .install-walkthrough {
+    padding: 27px 23px;
+  }
+  .install-product h2 {
+    font-size: 26px;
+  }
+  .install-notes {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin: 30px 0;
+  }
+  .install-notes article {
+    padding: 0 6px;
+  }
+  .install-notes h3 {
+    margin-top: 8px;
+  }
+  .install-advanced,
+  .setup-app-first {
+    padding: 23px;
+  }
+  .setup-advanced > summary {
+    padding: 18px 20px;
+    line-height: 1.7;
+  }
+  .setup-advanced > summary > span {
+    display: block;
+    margin-left: 15px;
+  }
+}

@@ -21,5 +21,5 @@ export function navigate(to: string) {
 
   window.history.pushState({}, '', to)
   window.dispatchEvent(new PopStateEvent('popstate'))
-  window.scrollTo({ top: 0 })
+  window.scrollTo({ top: 0, behavior: 'instant' })
 }

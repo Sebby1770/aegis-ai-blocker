@@ -87,7 +87,7 @@ export function getActiveDomains(enabledCategories: Record<string, boolean>, str
 export type ResolvedRules = { blocked: string[]; allowed: string[] }
 
 // Layers the user's exception lists on top of the active pack domains.
-//   blocked = active pack domains + user blockDomains, minus exact allowDomains
+//   blocked = active pack domains + user blockDomains, minus allowed subtrees
 //   allowed = the allow exceptions, surfaced separately so export formats that
 //             support allow rules (AdGuard, dnsmasq, Safari) can override a
 //             broader parent-domain block from the pack.
@@ -104,10 +104,11 @@ export function resolveRules(settings: {
 
   const base = getActiveDomains(settings.enabledCategories, settings.strictMode)
   const allow = normalize(settings.allowDomains)
-  const allowSet = new Set(allow)
   const blockedSet = new Set([...base, ...normalize(settings.blockDomains)])
-  for (const domain of allowSet) {
-    blockedSet.delete(domain)
+  for (const domain of blockedSet) {
+    // Allowing a parent must also remove explicit child blocks. Otherwise
+    // dnsmasq's more-specific child rule defeats the allow exception.
+    if (isDomainBlocked(domain, allow).blocked) blockedSet.delete(domain)
   }
 
   return {
@@ -206,7 +207,7 @@ export function buildExport(format: ExportFormat, domains: string[], allowed: st
   }
 }
 
-export function buildIosProfileGuide(domains: string[]) {
+export function buildIosProfileGuide(domains: string[], allowed: string[] = []) {
   return [
     'Aegis AI Blocker iOS profile notes',
     '',
@@ -215,6 +216,13 @@ export function buildIosProfileGuide(domains: string[]) {
     '',
     'Domains:',
     ...domains,
+    ...(allowed.length ? [
+      '',
+      'Allow exceptions (configure these separately in your DNS blocker):',
+      ...allowed,
+      '',
+      'A plain domain list cannot encode allow exceptions. Use a blocker with an allowlist and check that it overrides parent-domain blocks before relying on this configuration.',
+    ] : []),
     '',
   ].join('\n')
 }

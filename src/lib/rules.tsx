@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getActiveServices, resolveRules, toValidDomain } from './blocklists'
 import { matchPolicyId, policies, settingsForPolicy } from './policies'
 import { RulesContext, type RulesContextValue } from './rules-context'
-import { parseSettings, serializeSettings, STORAGE_KEY, type RulesSettings } from './rules-storage'
+import { defaultSettings, loadSettings, parseSettings, serializeSettings, STORAGE_KEY, type RulesSettings } from './rules-storage'
 
 export function RulesProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<RulesSettings>(() => {
-    const parsed = parseSettings(window.localStorage.getItem(STORAGE_KEY))
+    const parsed = loadSettings(() => window.localStorage.getItem(STORAGE_KEY))
     // Reconcile the stored policy label with the stored switches in case the
     // pack's policies changed since the settings were saved.
     return { ...parsed, activePolicyId: matchPolicyId(parsed) }
@@ -39,6 +39,8 @@ export function RulesProvider({ children }: { children: ReactNode }) {
       activeDomains,
       activeAllowed,
       activeServiceCount,
+      replaceSettings: (next) => setSettings(reconcile(parseSettings(serializeSettings(next)))),
+      resetSettings: () => setSettings(reconcile(defaultSettings())),
       toggleCategory: (id) =>
         setSettings((current) =>
           reconcile({

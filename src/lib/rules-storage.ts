@@ -104,3 +104,12 @@ export function parseSettings(raw: string | null): RulesSettings {
 export function serializeSettings(settings: RulesSettings): string {
   return JSON.stringify(settings)
 }
+
+// The localStorage property itself can throw in restricted browser contexts.
+export function loadSettings(read: () => string | null): RulesSettings {
+  try {
+    return parseSettings(read())
+  } catch {
+    return defaultSettings()
+  }
+}

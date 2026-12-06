@@ -28,3 +28,13 @@ xcuserdata/
 *.njsproj
 *.sln
 *.sw?
+
+# Local browser verification artifacts
+.playwright-cli/
+output/
+
+# Desktop build output
+dist-desktop/
+release/
+desktop/app/
+desktop/bin/

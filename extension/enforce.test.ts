@@ -50,6 +50,19 @@ describe('resolveBlockedDomains', () => {
     expect(blocked).toEqual(['internal-ai.example.com'])
   })
 
+  it.each([false, true])('parent allow exceptions remove child block rules, paused=%s', (paused) => {
+    const { blocked, allowed } = resolveBlockedDomains(pack as Pack, {
+      paused,
+      allowDomains: ['example.com', 'openai.com'],
+      blockDomains: ['ai.example.com', 'notexample.com', 'example.com.evil.test'],
+    })
+    expect(blocked).not.toContain('ai.example.com')
+    expect(blocked).not.toContain('api.openai.com')
+    expect(blocked).toContain('notexample.com')
+    expect(blocked).toContain('example.com.evil.test')
+    expect(allowed).toContain('example.com')
+  })
+
   it('falls back to strict-no-ai for an unknown policy id', () => {
     const fallback = resolveBlockedDomains(pack as Pack, { activePolicyId: 'does-not-exist' })
     const strict = resolveBlockedDomains(pack as Pack, { activePolicyId: 'strict-no-ai' })

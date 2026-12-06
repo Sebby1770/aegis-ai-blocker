@@ -1,238 +1,365 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from 'react'
 import {
+  ArrowDown,
   ArrowRight,
-  BadgeCheck,
-  Ban,
-  CheckCircle2,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  CircleHelp,
   Download,
-  KeyRound,
-} from "lucide-react";
-import { isDomainBlocked, rulePack } from "../lib/blocklists";
+  Globe,
+  Laptop,
+  LockKeyhole,
+  Minus,
+  Router,
+  Search,
+  ShieldCheck,
+  ShieldOff,
+  X,
+} from 'lucide-react'
 import {
-  defaultDomainCount,
-  defaultDomains,
-  serviceCount,
-  strictDomainCount,
-} from "../lib/marketing";
-import { priceDisplay, useSaas } from "../lib/saas-context";
-import { DomainTicker } from "../components/DomainTicker";
-import { HeroField } from "../components/HeroField";
-import { Link } from "../components/Link";
-import { MarketingHeader } from "../components/MarketingHeader";
-import { CountUp } from "../components/motion/CountUp";
-import { ShinyText } from "../components/motion/ShinyText";
-import { SplitText } from "../components/motion/SplitText";
-import { navigate } from "../router";
+  getActiveDomains,
+  getActiveServices,
+  isDomainBlocked,
+  rulePack,
+  toValidDomain,
+} from '../lib/blocklists'
+import { serviceCount, strictDomainCount } from '../lib/marketing'
+import { policies, settingsForPolicy } from '../lib/policies'
+import { useRules } from '../lib/rules-context'
+import { priceDisplay, useSaas } from '../lib/saas-context'
+import { Link } from '../components/Link'
+import { MarketingHeader } from '../components/MarketingHeader'
+import { navigate } from '../router'
+import valley from './forest-valley.webp'
+import './landing.css'
 
-function LiveDomainCheck() {
-  const [value, setValue] = useState("chatgpt.com");
-  const result = useMemo(() => isDomainBlocked(value, defaultDomains), [value]);
-  const hasInput = value.trim().length > 0;
+const examples = [
+  { label: 'ChatGPT', domain: 'chatgpt.com' },
+  { label: 'GitHub Copilot', domain: 'api.githubcopilot.com' },
+  { label: 'OpenAI API', domain: 'api.openai.com' },
+]
+
+const platforms = [
+  {
+    title: 'Mac & Windows',
+    Icon: Laptop,
+    body: 'Choose a preset in the desktop app and approve the permission prompt. Aegis blocks listed hostnames even after the app closes.',
+    detail:
+      'Turn protection off before uninstalling. A VPN or custom DNS can bypass these rules.',
+    link: 'See desktop previews',
+    to: '/install',
+  },
+  {
+    title: 'Chrome, Edge & Brave',
+    Icon: Globe,
+    body: 'Block sites and their subdomains inside your browser. Use the extension to add exceptions or pause a preset for a few minutes.',
+    detail:
+      'The extension has its own settings. Custom blocks stay on during a pause.',
+    link: 'See browser setup',
+    to: '/install?platform=browser',
+  },
+  {
+    title: 'Safari & home networks',
+    Icon: Router,
+    body: 'Download rules for a compatible Safari blocker, DNS filter or router. Review individual domains before importing them.',
+    detail:
+      'Downloads require a lifetime license. Your network rules apply to devices using that DNS resolver.',
+    link: 'Explore rule downloads',
+    to: '/app/blocklists',
+  },
+]
+
+function PolicyPreview() {
+  const [policyId, setPolicyId] = useState('focus')
+  const [domainInput, setDomainInput] = useState('chatgpt.com')
+  const input = useRef<HTMLInputElement>(null)
+  const { applyPolicy } = useRules()
+  const policy = policies.find((entry) => entry.id === policyId) ?? policies[0]!
+  const { domains, services } = useMemo(() => {
+    const { enabledCategories, strictMode } = settingsForPolicy(
+      policy,
+      'adguard',
+    )
+    return {
+      domains: getActiveDomains(enabledCategories, strictMode),
+      services: getActiveServices(enabledCategories, strictMode),
+    }
+  }, [policy])
+  const domain = toValidDomain(domainInput)
+  const result = domain ? isDomainBlocked(domain, domains) : null
+  const ResultIcon = !result
+    ? CircleHelp
+    : result.blocked
+      ? ShieldCheck
+      : ShieldOff
+
+  function usePolicy() {
+    applyPolicy(policy.id)
+    navigate('/app/protection')
+  }
 
   return (
-    <div className="landing-tester">
-      <label className="tester-input">
-        <span>Try it now — paste any AI site or API</span>
-        <input
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          placeholder="chatgpt.com"
-          autoComplete="off"
-          spellCheck={false}
-        />
-      </label>
-      {hasInput && (
-        <div className={`test-result ${result.blocked ? "allowed" : "blocked"}`}>
-          {result.blocked ? <CheckCircle2 size={18} /> : <Ban size={18} />}
-          <span>
-            {result.blocked
-              ? `Covered — blocked by the ${result.matchedDomain} rule`
-              : "Not in the default pack — try strict mode in the dashboard, or request it"}
-          </span>
+    <section
+      id="how-it-works"
+      className="home-preview home-wrap"
+      aria-label="Interactive policy preview"
+    >
+      <div className="home-preview-intro">
+        <p className="home-label">Policy preview</p>
+        <h2>What would Aegis block?</h2>
+        <p>
+          Try a preset and check a website. This preview runs in your browser.
+          Blocking starts when you turn it on in the app.
+        </p>
+        <label className="home-preset">
+          <span>Choose a preset</span>
+          <select
+            id="home-policy"
+            value={policy.id}
+            onChange={(event) => setPolicyId(event.target.value)}
+          >
+            {policies.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={18} aria-hidden />
+        </label>
+        <div
+          className="home-preset-details"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <p>
+            {services.length} services · {domains.length} domains · Strict mode{' '}
+            {policy.strict ? 'on' : 'off'}
+          </p>
+          <ul aria-label="Selected categories">
+            {rulePack.categories.map((category) => {
+              const selected = policy.block.includes(category.id)
+              const Icon = selected ? Check : Minus
+              return (
+                <li key={category.id} data-selected={selected}>
+                  <Icon size={15} aria-hidden />
+                  <span className="sr-only">
+                    {selected ? 'Selected' : 'Off'}{' '}
+                  </span>
+                  {category.name}
+                </li>
+              )
+            })}
+          </ul>
         </div>
-      )}
-      <p className="landing-tester-note">
-        Checked against the default rule pack, live in your browser. Nothing you
-        type is sent anywhere.
-      </p>
-    </div>
-  );
+      </div>
+      <div className="home-checker">
+        <label htmlFor="home-domain">Check a website</label>
+        <div className="home-search">
+          <Search size={18} aria-hidden />
+          <input
+            id="home-domain"
+            ref={input}
+            value={domainInput}
+            onChange={(event) => setDomainInput(event.target.value)}
+            placeholder="Enter a domain or URL"
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="none"
+            maxLength={2048}
+            aria-describedby="home-domain-result"
+          />
+          {domainInput && (
+            <button
+              type="button"
+              aria-label="Clear website"
+              onClick={() => {
+                input.current?.focus()
+                setDomainInput('')
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        <div className="home-examples" aria-label="Example websites">
+          {examples.map((example) => (
+            <button
+              type="button"
+              key={example.domain}
+              aria-pressed={domainInput === example.domain}
+              onClick={() => setDomainInput(example.domain)}
+            >
+              {example.label}
+            </button>
+          ))}
+        </div>
+        <div
+          id="home-domain-result"
+          role="status"
+          aria-atomic="true"
+          data-blocked={result?.blocked}
+        >
+          <ResultIcon size={23} aria-hidden />
+          <div>
+            <strong>
+              {result
+                ? result.blocked
+                  ? 'Matches a block rule'
+                  : 'No matching block rule'
+                : domainInput.trim()
+                  ? 'Enter a valid website'
+                  : 'Enter a website to check'}
+            </strong>
+            <p>
+              {result
+                ? result.blocked
+                  ? `Matched ${result.matchedDomain} under ${policy.name}.`
+                  : `${policy.name} has no rule covering ${domain}. You can add one in the dashboard.`
+                : 'Try a domain like chatgpt.com or paste a URL.'}
+            </p>
+          </div>
+        </div>
+        <button className="home-button" type="button" onClick={usePolicy}>
+          Customize this policy <ArrowRight size={17} aria-hidden />
+        </button>
+        <p className="home-note">
+          Replaces your dashboard preset and keeps your exceptions.
+        </p>
+      </div>
+    </section>
+  )
 }
 
 export function Landing() {
-  const { licensed, checkoutLoading, session, startCheckout } = useSaas();
+  const { licensed, checkoutLoading, session, startCheckout } = useSaas()
 
-  const buyNow = () => {
+  function buyNow() {
     if (!session || licensed) {
-      navigate("/app");
-      return;
+      navigate('/app')
+      return
     }
-
-    void startCheckout();
-  };
+    void startCheckout()
+  }
 
   return (
-    <div className="landing">
+    <div className="aegis-home">
       <MarketingHeader />
-
-      <section className="hero">
-        <span className="hero-orb hero-orb-1" aria-hidden="true" />
-        <HeroField />
-
-        <div className="hero-inner">
-          <p className="hero-eyebrow">
-            <BadgeCheck size={16} />
-            Intentional digital boundaries · one payment · no tracking
-          </p>
-          <SplitText
-            as="h1"
-            segments={[
-              { text: "Decide where" },
-              { text: "AI", highlight: true },
-              { text: "is allowed in your life" },
-            ]}
+      <main>
+        <section className="home-hero" aria-labelledby="home-title">
+          <img
+            className="home-landscape"
+            src={valley}
+            width="1860"
+            height="846"
+            fetchPriority="high"
+            alt=""
           />
-          <p className="hero-copy">
-            Aegis is a policy engine for AI exposure. Choose a value — Focus,
-            Child-safe, School exam, Workplace — and Aegis turns it into
-            ready-to-use rules for your phone, your browser, and your whole home
-            network.
-          </p>
-          <div className="hero-actions">
-            <button
-              className="primary-button hero-cta magnetic"
-              type="button"
-              onClick={buyNow}
-            >
-              {licensed ? <Download size={18} /> : <KeyRound size={18} />}
-              {licensed
-                ? "Open your dashboard"
-                : checkoutLoading
-                  ? "Starting…"
-                  : `Get lifetime access · ${priceDisplay}`}
-            </button>
-            <Link to="/philosophy" className="secondary-button hero-secondary">
-              Why Aegis exists
-              <ArrowRight size={16} />
+          <div className="home-wrap">
+            <div className="home-hero-copy">
+              <h1 id="home-title">
+                Your attention.
+                <br />
+                <em>Your rules.</em>
+              </h1>
+              <p>
+                Choose which AI chatbots, search tools and generators to block
+                on your Mac, Windows PC or browser.
+              </p>
+              <div className="home-actions">
+                <Link to="/install" className="home-button">
+                  <Download size={18} aria-hidden /> Get the app
+                </Link>
+                <a className="home-try" href="#how-it-works">
+                  Try a policy <ArrowDown size={17} aria-hidden />
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="home-coverage" aria-label="Rule pack facts">
+          <div className="home-wrap">
+            <Link to="/catalog">
+              <strong>{serviceCount}</strong> AI services{' '}
+              <ArrowUpRight size={15} aria-hidden />
+            </Link>
+            <span>
+              <strong>{strictDomainCount}</strong> tracked domains
+            </span>
+            <span>
+              <strong>{policies.length}</strong> policy presets
+            </span>
+            <Link to="/privacy">
+              <LockKeyhole size={20} aria-hidden /> No browsing history
+              collected <ArrowUpRight size={15} aria-hidden />
             </Link>
           </div>
+        </section>
 
-          <div className="mode-strip" aria-label="Policy modes">
-            {rulePack.policies.slice(0, 6).map((policy) => (
-              <Link key={policy.id} to="/app/protection" className="mode-pill">
-                {policy.name}
-              </Link>
+        <PolicyPreview />
+
+        <section
+          className="home-platforms home-wrap"
+          aria-labelledby="home-platforms-title"
+        >
+          <div>
+            <p className="home-label">Installation</p>
+            <h2 id="home-platforms-title">Where do you want to block AI?</h2>
+          </div>
+          <div className="home-choices">
+            {platforms.map(({ title, body, detail, link, to, Icon }, index) => (
+              <details key={title} name="platform" open={index === 0}>
+                <summary>
+                  <Icon size={23} aria-hidden />
+                  {title}
+                  <ChevronDown size={18} aria-hidden />
+                </summary>
+                <div>
+                  <p>{body}</p>
+                  <p>{detail}</p>
+                  <Link className="home-inline" to={to}>
+                    {link} <ArrowRight size={16} aria-hidden />
+                  </Link>
+                </div>
+              </details>
             ))}
           </div>
+        </section>
 
-          <LiveDomainCheck />
-
-          <div className="hero-stats" aria-label="Coverage statistics">
+        <section className="home-license" aria-labelledby="home-license-title">
+          <div className="home-wrap">
             <div>
-              <strong>
-                <CountUp end={defaultDomainCount} />
-              </strong>
-              <span>domains blocked by default</span>
+              <p className="home-label">For your existing blocker</p>
+              <h2 id="home-license-title">Lifetime rule downloads</h2>
+              <p>
+                Get all five export formats and future rule pack updates for a
+                single payment of {priceDisplay}.
+              </p>
             </div>
-            <div>
-              <strong>
-                <CountUp end={strictDomainCount} />
-              </strong>
-              <span>domains in strict mode</span>
-            </div>
-            <div>
-              <strong>
-                <CountUp end={serviceCount} />
-              </strong>
-              <span>AI services tracked</span>
-            </div>
-            <div>
-              <strong>
-                <CountUp end={5} />
-              </strong>
-              <span>export formats</span>
+            <div className="home-license-actions">
+              <button
+                className="home-button"
+                type="button"
+                onClick={buyNow}
+                disabled={checkoutLoading}
+              >
+                {licensed
+                  ? 'Open your dashboard'
+                  : checkoutLoading
+                    ? 'Starting…'
+                    : session
+                      ? 'Get lifetime access'
+                      : 'Sign in to buy'}{' '}
+                <ArrowRight size={17} aria-hidden />
+              </button>
+              <Link to="/pricing" className="home-inline">
+                What’s included <ArrowUpRight size={15} aria-hidden />
+              </Link>
             </div>
           </div>
-        </div>
-      </section>
-
-      <DomainTicker />
-
-      <section className="landing-section" id="how-it-works" data-reveal>
-        <p className="eyebrow">How it works</p>
-        <h2>Protected in three steps</h2>
-        <div className="steps-grid">
-          <article className="step-card spotlight">
-            <span className="step-number">1</span>
-            <KeyRound size={22} />
-            <h3>Sign in with your email</h3>
-            <p>No passwords to remember — a magic link signs you in securely.</p>
-          </article>
-          <article className="step-card spotlight">
-            <span className="step-number">2</span>
-            <BadgeCheck size={22} />
-            <h3>Pay once with Stripe</h3>
-            <p>
-              One-time payment, processed by Stripe. Your license activates
-              automatically.
-            </p>
-          </article>
-          <article className="step-card spotlight">
-            <span className="step-number">3</span>
-            <Download size={22} />
-            <h3>Download rules for your device</h3>
-            <p>
-              Pick iPhone, computer, or router and import the file into your
-              blocker of choice.
-            </p>
-          </article>
-        </div>
-      </section>
-
-      <section className="landing-section" id="philosophy" data-reveal>
-        <p className="eyebrow">The idea</p>
-        <h2>Not &ldquo;AI bad.&rdquo; AI on your terms.</h2>
-        <div className="belief-grid">
-          <p>
-            <strong>I</strong> choose when AI enters my attention.
-          </p>
-          <p>
-            <strong>Families</strong> choose what tools their kids can reach.
-          </p>
-          <p>
-            <strong>Schools</strong> choose what counts as fair assistance.
-          </p>
-          <p>
-            <strong>Workers</strong> choose focus over ambient automation.
-          </p>
-        </div>
-        <Link to="/philosophy" className="secondary-button belief-cta">
-          Read the philosophy
-          <ArrowRight size={16} />
-        </Link>
-      </section>
-
-      <section className="cta-band spotlight" data-reveal>
-        <div>
-          <h2>
-            <ShinyText text="Every rule, in the open" />
-          </h2>
-          <p>
-            {serviceCount} services, each with a last-verified date and a
-            breakage-risk label. No black box — see exactly what Aegis blocks and
-            why.
-          </p>
-        </div>
-        <div className="cta-band-actions">
-          <Link to="/catalog" className="secondary-button">
-            Browse the catalog
-          </Link>
-          <Link to="/pricing" className="primary-button">
-            See pricing
-            <ArrowRight size={16} />
-          </Link>
-        </div>
-      </section>
+        </section>
+      </main>
     </div>
-  );
+  )
 }

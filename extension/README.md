@@ -12,6 +12,23 @@ block) right from the popup, and the rule pack keeps itself current: the worker
 refreshes it from this repository every six hours, so new AI domains get blocked
 without waiting for an extension update.
 
+## Install the preview without a terminal
+
+Download `Aegis-Browser-Extension.zip` from the preview build artifacts and unzip
+it. Open Chrome/Edge/Brave's Extensions page, turn on Developer mode, choose
+**Load unpacked**, and select the extracted folder containing `manifest.json`.
+Pin Aegis and choose your policy. A browser-store listing is not published yet.
+
+The popup confirms rules applied by the browser. Errors leave the previous rules
+in place and offer Retry. Pause for 5 minutes, 15 minutes, 1 hour, or until you
+resume; **custom blocks remain active during policy pauses**. Timed pauses recover
+when the browser wakes or starts. Changes apply to new requests; reload pages
+that were already open. The popup does not claim to measure browsing activity.
+
+`controller.js` serializes updates and records only confirmed rule snapshots.
+`state.js` validates settings and bounds exceptions. Slow network refreshes run
+outside the update queue, and newer bundled packs supersede older cached packs.
+
 ## How it works
 
 ```

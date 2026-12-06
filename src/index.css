@@ -87,3 +87,26 @@ input:focus-visible {
     animation: none !important;
   }
 }
+
+select, textarea { font: inherit; }
+select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid rgba(15, 159, 143, .5); outline-offset: 3px; }
+.route-loading { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; gap: 20px; text-align: center; }
+.route-loading h1 { font-size: 28px; }
+.route-loading p { max-width: 480px; color: var(--muted); line-height: 1.7; }
+
+.page-placeholder {
+  min-height: 80svh;
+  padding: 48px clamp(18px, 5vw, 72px);
+}
+.workspace .page-placeholder {padding: 12px 0;}
+.page-placeholder > div {
+  margin-bottom: 22px;
+  border-radius: 16px;
+  background: #e7efe8;
+  height: 180px;
+}
+.page-placeholder > div:first-of-type {width: 42%; height: 40px;}
+@media (prefers-reduced-motion: no-preference) {
+  .page-placeholder {animation: loading-page 1.4s ease infinite alternate;}
+  @keyframes loading-page {from {opacity:.4;} to {opacity:.9;}}
+}

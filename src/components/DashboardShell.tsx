@@ -3,7 +3,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   LockKeyhole,
-  MousePointerClick,
+  LayoutDashboard,
+  Library,
+  FileDown,
+  HardDrive,
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
@@ -15,20 +18,33 @@ import { useRules } from '../lib/rules-context'
 import { useSaas } from '../lib/saas-context'
 import { usePathname } from '../router'
 import { Link } from './Link'
+import './dashboard.css'
 
 const navItems = [
-  { to: '/app', label: 'Setup', Icon: MousePointerClick },
+  { to: '/app', label: 'Overview', Icon: LayoutDashboard },
   { to: '/app/protection', label: 'Protection', Icon: ShieldCheck },
-  { to: '/app/blocklists', label: 'Blocklists', Icon: WifiOff },
+  { to: '/app/blocklists', label: 'Exports', Icon: FileDown },
+  { to: '/app/library', label: 'Library', Icon: Library },
   { to: '/app/account', label: 'Account', Icon: UserRound },
 ]
 
-type CheckoutBanner = 'activating' | 'active' | 'cancelled' | null
+type CheckoutBanner = 'activating' | 'pending' | 'active' | 'cancelled' | null
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname().replace(/\/$/, '') || '/'
   const { licensed, session, checkoutLoading, startCheckout, refreshEntitlement, showToast } = useSaas()
-  const { activeDomains, exportFormat } = useRules()
+  const { activeDomains, activeAllowed, exportFormat } = useRules()
+  const [online, setOnline] = useState(navigator.onLine)
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
 
   // Returning from Stripe: read the redirect marker once, then poll the
   // entitlement until the webhook lands (usually seconds).
@@ -42,7 +58,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     return checkout === 'cancelled' ? 'cancelled' : null
   })
 
-  if (checkoutBanner === 'activating' && licensed) {
+  if ((checkoutBanner === 'activating' || checkoutBanner === 'pending') && licensed) {
     setCheckoutBanner('active')
   }
 
@@ -64,6 +80,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
       if (attempts >= 12) {
         window.clearInterval(timer)
+        setCheckoutBanner('pending')
       }
     }, 2500)
 
@@ -73,42 +90,60 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const downloadRules = () => {
     downloadText(
       `aegis-ai-blocker-${exportFormat}.${extensionForFormat(exportFormat)}`,
-      buildExport(exportFormat, activeDomains),
+      buildExport(exportFormat, activeDomains, activeAllowed),
     )
     showToast('Rules downloaded')
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell aegis-dashboard">
+      <a className="skip-link" href="#dashboard-content">
+        Skip to workspace
+      </a>
       <aside className="sidebar" aria-label="Aegis navigation">
         <Link to="/" className="brand-lockup brand-link">
           <div className="brand-mark" aria-hidden="true">
             <ShieldCheck size={25} strokeWidth={2.25} />
           </div>
           <div>
-            <p className="brand-name">Aegis AI Blocker</p>
-            <p className="brand-subtitle">Rule pack {rulePack.version}</p>
+            <p className="brand-name">
+              aegis<span className="brand-dot">.</span>
+            </p>
           </div>
         </Link>
 
         <nav className="nav-list" aria-label="Dashboard pages">
           {navItems.map(({ to, label, Icon }) => (
-            <Link key={to} to={to} className={`nav-item ${pathname === to ? 'active' : ''}`}>
+            <Link
+              key={to}
+              to={to}
+              aria-current={pathname === to ? 'page' : undefined}
+              className={`nav-item ${pathname === to ? 'active' : ''}`}
+            >
               <Icon size={18} />
               {label}
             </Link>
           ))}
         </nav>
 
+        <div className="sidebar-pack">
+          <span className="eyebrow">THE RULE LIBRARY</span>
+          <strong>Pack {rulePack.version}</strong>
+          <p>Updated {rulePack.updatedAt}</p>
+          <Link to="/catalog">Explore the catalog ↗</Link>
+        </div>
         <section className="license-panel">
           <div className="license-icon" aria-hidden="true">
             {licensed ? <ShieldCheck size={20} /> : <LockKeyhole size={20} />}
           </div>
           <p className="panel-title">Lifetime license</p>
-          <p className="license-state">{licensed ? 'Active — verified by server' : 'Purchase required'}</p>
+          <p className="license-state">
+            {licensed ? 'Active — verified by server' : 'Purchase required'}
+          </p>
           <button
             className="soft-button"
             type="button"
+            disabled={checkoutLoading}
             onClick={licensed ? downloadRules : () => void startCheckout()}
           >
             {licensed ? 'Download rules' : checkoutLoading ? 'Starting…' : 'Buy lifetime'}
@@ -120,7 +155,17 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </section>
       </aside>
 
-      <section className="workspace">
+      <section className="workspace" id="dashboard-content" tabIndex={-1}>
+        <div className="workspace-bar">
+          <span>
+            Workspace <span aria-hidden="true">/</span>{' '}
+            <strong>{navItems.find((item) => item.to === pathname)?.label}</strong>
+          </span>
+          <span>
+            {online ? <HardDrive size={15} /> : <WifiOff size={15} />}
+            {online ? 'Editing in this browser' : 'Offline · local changes only'}
+          </span>
+        </div>
         {checkoutBanner && (
           <div
             className={`checkout-banner ${checkoutBanner === 'cancelled' ? 'cancelled' : ''}`}
@@ -130,7 +175,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             {checkoutBanner === 'activating' && (
               <>
                 <span className="banner-spinner" aria-hidden="true" />
-                Payment received — activating your lifetime license…
+                Confirming your purchase and lifetime license…
               </>
             )}
             {checkoutBanner === 'active' && (
@@ -142,7 +187,23 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             {checkoutBanner === 'cancelled' && (
               <>
                 <AlertTriangle size={18} />
-                Checkout was cancelled — no payment was taken.
+                Checkout was cancelled. You can restart it when you are ready.
+              </>
+            )}
+            {checkoutBanner === 'pending' && (
+              <>
+                <AlertTriangle size={18} />
+                Your license is still being confirmed. Check your account or try again shortly.
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => {
+                    void refreshEntitlement()
+                    setCheckoutBanner('activating')
+                  }}
+                >
+                  Check again
+                </button>
               </>
             )}
           </div>
@@ -152,4 +213,3 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     </main>
   )
 }
-

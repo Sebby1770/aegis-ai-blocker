@@ -11,7 +11,7 @@ function LegalShell({ title, updated, children }: { title: string; updated: stri
 
 export function Privacy() {
   return (
-    <LegalShell title="Privacy Policy" updated="12 July 2026">
+    <LegalShell title="Privacy Policy" updated="6 December 2026">
       <h2>Who runs Aegis</h2>
       <p>
         Aegis AI Blocker is operated by Sebastian Forbes, a sole trader based in Australia, who is the
@@ -21,8 +21,7 @@ export function Privacy() {
 
       <h2>The short version</h2>
       <p>
-        Aegis sells blocklists. We collect the minimum needed to run accounts and licenses: your email
-        address and your purchase record. We run no analytics scripts, no ads, and no tracking pixels,
+        We use your email and purchase record to manage your account and license. You can also choose to save policies to your account. We run no analytics scripts, no ads, and no tracking pixels,
         and your browsing activity never leaves your device.
       </p>
 
@@ -37,6 +36,13 @@ export function Privacy() {
           which provider (Stripe or the App Store).
         </li>
         <li>
+          <strong>Optional policy backups.</strong> Saving to your account sends the name, date,
+          selected categories, strict mode, export format, rule pack version and personal domain
+          exceptions to Supabase. The library keeps your ten most recent account saves. You can
+          delete them individually. We retain up to 100 removed copy IDs and timestamps per
+          account to prevent duplicate saves during retries. Browser saves stay on your device.
+        </li>
+        <li>
           <strong>Payment events.</strong> Stripe processes all payments. We never see or store card
           numbers — we store only the event references Stripe sends to confirm or refund a purchase.
         </li>
@@ -44,8 +50,8 @@ export function Privacy() {
 
       <h2>What we never collect</h2>
       <ul>
-        <li>Your browsing history. Rules are generated and tested entirely in your browser.</li>
-        <li>The websites your devices block. Blocking happens on your device or router, not our servers.</li>
+        <li>Your browsing history and the websites you type into the policy checker.</li>
+        <li>A record of which websites your devices block when you browse.</li>
         <li>Analytics, advertising, or fingerprinting data of any kind.</li>
       </ul>
 
@@ -77,8 +83,7 @@ export function Privacy() {
 
       <h2>Cookies and local storage</h2>
       <p>
-        We use browser local storage for one purpose: keeping you signed in. No third-party cookies are
-        set.
+        We use browser storage for your sign-in session, current policy and locally saved policies. Local policies remain on this browser after sign-out. You can delete saved copies in the library or clear site data.
       </p>
 
       <h2>Changes</h2>

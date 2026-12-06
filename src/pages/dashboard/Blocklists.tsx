@@ -6,12 +6,16 @@ import {
   buildIosProfileGuide,
   exportLabels,
   extensionForFormat,
+  isDomainBlocked,
+  toValidDomain,
   type ExportFormat,
 } from '../../lib/blocklists'
 import { downloadText } from '../../lib/download'
 import { useRules } from '../../lib/rules-context'
 import type { ExceptionKind } from '../../lib/rules-context'
 import { useSaas } from '../../lib/saas-context'
+import { PolicyBackup } from './PolicyBackup'
+import './policy-workspace.css'
 
 const formats: ExportFormat[] = ['adguard', 'hosts', 'dnsmasq', 'plain', 'safari']
 
@@ -46,8 +50,12 @@ export function Blocklists() {
       return
     }
 
-    await navigator.clipboard.writeText(buildExport(exportFormat, activeDomains, activeAllowed))
-    showToast('Rules copied')
+    try {
+      await navigator.clipboard.writeText(buildExport(exportFormat, activeDomains, activeAllowed))
+      showToast('Rules copied')
+    } catch {
+      showToast('Clipboard access was unavailable. Use Download file instead.')
+    }
   }
 
   const downloadRules = () => {
@@ -67,7 +75,7 @@ export function Blocklists() {
       return
     }
 
-    downloadText('aegis-ios-profile-notes.txt', buildIosProfileGuide(activeDomains))
+    downloadText('aegis-ios-profile-notes.txt', buildIosProfileGuide(activeDomains, activeAllowed))
     showToast('iOS notes downloaded')
   }
 
@@ -95,14 +103,13 @@ export function Blocklists() {
           <FileDown size={20} />
         </div>
 
-        <div className="format-tabs" role="tablist" aria-label="Export format">
+        <div className="format-tabs" role="group" aria-label="Export format">
           {formats.map((format) => (
             <button
               key={format}
               className={format === exportFormat ? 'active' : ''}
               type="button"
-              role="tab"
-              aria-selected={format === exportFormat}
+              aria-pressed={format === exportFormat}
               onClick={() => setExportFormat(format)}
             >
               {exportLabels[format]}
@@ -111,21 +118,31 @@ export function Blocklists() {
         </div>
 
         <p className="format-hint">{formatHints[exportFormat]}</p>
+        <div className="export-details">
+          <span><strong>{activeDomains.length}</strong> blocking domains</span>
+          <span><strong>{activeAllowed.length}</strong> allow exceptions</span>
+          <span>Preview: first 12 lines</span>
+        </div>
+        {(exportFormat === 'hosts' || exportFormat === 'plain') && <p className="format-warning" role="note">
+          {exportFormat === 'hosts' ? 'Hosts files match exact names only; unlisted subdomains are not blocked.' : 'Plain lists rely on your blocker’s matching behavior.'}
+          {activeAllowed.length > 0 && ' This format cannot express allow rules. If your blocker blocks a parent domain, add the allowed subdomains to its own allowlist or choose AdGuard / Safari.'}
+        </p>}
+        {exportFormat === 'safari' && <p className="format-warning" role="note">Safari JSON requires a compatible content-blocker extension. Downloading this file does not install a blocker.</p>}
 
         <pre className="export-preview" aria-label="Export preview">
           {licensed ? exportPreview : `${exportPreview}\n# Sign in and buy lifetime access to export the full list.`}
         </pre>
 
         <div className="button-row">
-          <button className="primary-button" type="button" onClick={downloadRules}>
+          <button className="primary-button" type="button" disabled={checkoutLoading} onClick={downloadRules}>
             {licensed ? <Download size={17} /> : <KeyRound size={17} />}
             {licensed ? 'Download file' : checkoutLoading ? 'Starting…' : 'Buy to download'}
           </button>
-          <button className="secondary-button" type="button" onClick={copyRules}>
+          <button className="secondary-button" type="button" disabled={checkoutLoading} onClick={copyRules}>
             <Clipboard size={17} />
             Copy to clipboard
           </button>
-          <button className="secondary-button" type="button" onClick={downloadProfile}>
+          <button className="secondary-button" type="button" disabled={checkoutLoading} onClick={downloadProfile}>
             <Download size={17} />
             iOS setup notes
           </button>
@@ -140,6 +157,7 @@ export function Blocklists() {
       </section>
 
       <ExceptionsPanel />
+      <PolicyBackup />
     </>
   )
 }
@@ -209,6 +227,7 @@ function ExceptionList({
   addException: (kind: ExceptionKind, domain: string) => string | null
   removeException: (kind: ExceptionKind, domain: string) => void
 }) {
+  const { allowDomains } = useRules()
   const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const listId = `exception-list-${kind}`
@@ -217,6 +236,15 @@ function ExceptionList({
     event.preventDefault()
     const trimmed = draft.trim()
     if (!trimmed) {
+      return
+    }
+    const normalized = toValidDomain(trimmed)
+    if (normalized && domains.includes(normalized)) {
+      setError(`${normalized} is already in this list.`)
+      return
+    }
+    if (normalized && kind === 'block' && isDomainBlocked(normalized, allowDomains).blocked) {
+      setError(`${normalized} is covered by an allow exception. Remove that exception before adding a block.`)
       return
     }
     const added = addException(kind, trimmed)

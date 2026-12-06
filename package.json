@@ -1,7 +1,7 @@
 {
   "name": "aegis-ai-blocker",
   "private": true,
-  "version": "2.3.3",
+  "version": "2.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,14 @@
     "generate:rules": "node scripts/generate-blocklists.mjs",
     "verify:buy-flow": "node scripts/verify-buy-flow.mjs",
     "audit:deps": "npm audit --audit-level=high",
-    "verify": "npm run generate:rules && npm run lint && npm run typecheck:api && npm run test && npm run build"
+    "verify": "npm run generate:rules && npm run lint && npm run typecheck:api && npm run test && npm run build",
+    "desktop:renderer": "tsc -b && vite build --config vite.desktop.config.ts",
+    "desktop:helper": "node scripts/build-desktop-helper.mjs",
+    "desktop:build": "npm run desktop:renderer && npm run desktop:helper && node scripts/stage-desktop.mjs",
+    "desktop:dev": "npm run desktop:build && electron .",
+    "desktop:package": "npm run desktop:build && electron-builder --config electron-builder.yml --publish never",
+    "test:desktop": "vitest run desktop src/desktop && cd desktop/helper && go test ./...",
+    "package:extension": "node scripts/package-extension.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.1",
@@ -30,6 +37,8 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
     "eslint": "^10.3.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
@@ -38,5 +47,12 @@
     "typescript-eslint": "^8.59.2",
     "vite": "^8.0.12",
     "vitest": "^4.1.8"
+  },
+  "main": "desktop/main.mjs",
+  "overrides": {
+    "tar": "8.1.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }

@@ -10,6 +10,8 @@ export type RulesContextValue = RulesSettings & {
   activeDomains: string[]
   activeAllowed: string[]
   activeServiceCount: number
+  replaceSettings: (settings: RulesSettings) => void
+  resetSettings: () => void
   toggleCategory: (id: string) => void
   setStrictMode: (value: boolean) => void
   setExportFormat: (format: ExportFormat) => void
