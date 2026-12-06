@@ -1,0 +1,53 @@
+# Saved policies
+
+The dashboard saves policies in browser storage by default. A signed-in user can
+choose account storage to open a copy on another device. Apply the
+[policy history migration](../supabase/migrations/20261206083358_policy_history.sql)
+to the target Supabase project before enabling the account library. It uses the
+existing server-side Supabase credentials. Fresh installations can also use the
+complete [schema](../supabase/schema.sql).
+
+## Account API
+
+Send a Supabase access token in the `Authorization: Bearer <token>` header.
+The server derives the owner from the verified token. All responses have
+`Cache-Control: no-store`.
+
+| Request | Body | Result |
+| --- | --- | --- |
+| `GET /api/policy-history` | None | List the ten most recent saves, newest first |
+| `POST /api/policy-history` | `{ "action": "save", "requestId": "<uuid>", "name": "Focus", "backup": <policy object> }` | Save a copy and return the updated list |
+| `POST /api/policy-history` | `{ "action": "delete", "id": "<uuid>" }` | Remove a copy belonging to the caller and return the updated list |
+
+Each successful request returns `{ "entries": [...] }`. Each entry contains
+`id`, `name`, the server timestamp `createdAt`, and a `backup` object in
+the same versioned format as the dashboard settings file. Send POST requests
+as JSON. Names are trimmed and limited to 80 characters. The server accepts a
+backup up to 256 KiB plus 1 KiB for the request envelope. Older packs or settings
+that require cleanup must be reviewed in the dashboard before saving.
+
+Use a new UUID for each intentional save. Reuse the same UUID when retrying it.
+The first successful payload wins. An eleventh save replaces the oldest copy.
+Deleting a missing or inaccessible ID returns the caller's current list.
+Writes run in a transaction under a per-account lock. Removal clears the name
+and settings immediately. Up to 100 removed request IDs and timestamps per
+account prevent retries from restoring those copies. Deleting the auth account
+also removes all backups and receipts.
+
+The table has row-level security enabled. Only the server role has permission
+to read the table or execute its history function. The server stores the selected
+categories, strict mode, preset, export format, and allow and block exceptions.
+It strips unrelated fields and omits names and exceptions from error logs.
+
+Errors include a request ID. Invalid input returns 400, invalid or missing
+credentials return 401, disallowed origins return 403, and oversized input
+returns 413. The endpoint allows 30 requests per minute per IP and returns 429
+with `Retry-After` once the limit is reached. Storage failures return 503.
+
+## Licensed exports
+
+Use `GET /api/export?policyId=<uuid>` with the same bearer token to generate a
+file with the saved preferences and current rule pack. A valid export license
+is required. An optional `format` overrides the saved file format. The saved
+strict-mode choice applies automatically, so combining `policyId` with
+`strict` returns 400. Missing or inaccessible copies return 404.

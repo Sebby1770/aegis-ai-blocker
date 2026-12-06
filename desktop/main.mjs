@@ -89,6 +89,7 @@ async function getStatus(error) {
       ...base,
       enabled: false,
       domains: [],
+      unavailable: true,
       error:
         error ||
         'Protection status could not be read. Reopen the app or reinstall the latest build.',

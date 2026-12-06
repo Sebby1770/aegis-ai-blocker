@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { guardRequest, requestId, sendError } from './_lib/http.js'
+import { getPolicyBackup } from './_lib/policy-history.js'
 import { logEvent } from './_lib/log.js'
 import { authenticateBearer, supabaseAdmin, writeAuditLog } from './_lib/supabase.js'
 import type { ApiRequest, ApiResponse } from './_lib/types.js'
@@ -8,15 +9,20 @@ import {
   extensionForFormat,
   getActiveDomains,
   rulePack,
-  type ExportFormat,
+  resolveRules,
 } from '../src/lib/blocklists.js'
 
-const querySchema = z.object({
-  format: z.enum(['adguard', 'hosts', 'dnsmasq', 'plain', 'safari']).default('adguard'),
-  strict: z.enum(['0', '1']).default('0'),
-})
+const querySchema = z
+  .object({
+    format: z.enum(['adguard', 'hosts', 'dnsmasq', 'plain', 'safari']).optional(),
+    strict: z.enum(['0', '1']).optional(),
+    policyId: z.uuid().optional(),
+  })
+  .refine((query) => !query.policyId || query.strict === undefined)
 
-const allCategoriesEnabled = Object.fromEntries(rulePack.categories.map((category) => [category.id, true]))
+const allCategoriesEnabled = Object.fromEntries(
+  rulePack.categories.map((category) => [category.id, true]),
+)
 
 // Canonical, server-side rule downloads for licensed accounts. The dashboard
 // generates files in the browser for instant UX; this endpoint exists for
@@ -42,7 +48,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const url = new URL(req.url ?? '/', 'http://localhost')
     const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams))
 
-    if (!parsed.success) {
+    if (
+      !parsed.success ||
+      ['format', 'strict', 'policyId'].some((key) => url.searchParams.getAll(key).length > 1)
+    ) {
       return sendError(res, 400, 'invalid_request')
     }
 
@@ -62,9 +71,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendError(res, 403, 'license_required')
     }
 
-    const format = parsed.data.format as ExportFormat
-    const strict = parsed.data.strict === '1'
-    const body = buildExport(format, getActiveDomains(allCategoriesEnabled, strict))
+    const { policyId } = parsed.data
+    const saved = policyId ? await getPolicyBackup(user.id, policyId) : null
+    if (policyId && !saved) return sendError(res, 404, 'policy_not_found')
+
+    const format = parsed.data.format ?? saved?.settings.exportFormat ?? 'adguard'
+    const strict = saved?.settings.strictMode ?? parsed.data.strict === '1'
+    const { blocked, allowed } = saved
+      ? resolveRules(saved.settings)
+      : { blocked: getActiveDomains(allCategoriesEnabled, strict), allowed: [] }
+    const body = buildExport(format, blocked, allowed)
     const filename = `aegis-ai-blocker-${format}${strict ? '-strict' : ''}.${extensionForFormat(format)}`
 
     await writeAuditLog({
@@ -73,10 +89,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       subjectType: 'rule_pack',
       subjectId: rulePack.version,
       userId: user.id,
-      metadata: { format, strict },
+      metadata: { format, strict, savedPolicy: Boolean(saved) },
     })
 
-    res.setHeader('Content-Type', format === 'safari' ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8')
+    res.setHeader(
+      'Content-Type',
+      format === 'safari' ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+    )
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
     res.setHeader('X-Rule-Pack-Version', rulePack.version)
     res.statusCode = 200

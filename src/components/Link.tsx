@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react'
+import { preloadDashboardPage } from '../dashboard-routes'
 import { navigate } from '../router'
 
 type LinkProps = {
@@ -21,7 +22,14 @@ export function Link({ to, className, children, onNavigate, 'aria-current': aria
   }
 
   return (
-    <a href={to} className={className} onClick={handleClick} aria-current={ariaCurrent}>
+    <a
+      href={to}
+      className={className}
+      onClick={handleClick}
+      onFocus={() => preloadDashboardPage(to)}
+      onPointerEnter={() => preloadDashboardPage(to)}
+      aria-current={ariaCurrent}
+    >
       {children}
     </a>
   )

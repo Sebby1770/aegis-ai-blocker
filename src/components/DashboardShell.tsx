@@ -3,7 +3,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   LockKeyhole,
-  MousePointerClick,
+  LayoutDashboard,
+  Library,
+  FileDown,
+  HardDrive,
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
@@ -18,9 +21,10 @@ import { Link } from './Link'
 import './dashboard.css'
 
 const navItems = [
-  { to: '/app', label: 'Overview', Icon: MousePointerClick },
+  { to: '/app', label: 'Overview', Icon: LayoutDashboard },
   { to: '/app/protection', label: 'Protection', Icon: ShieldCheck },
-  { to: '/app/blocklists', label: 'Exports & backup', Icon: WifiOff },
+  { to: '/app/blocklists', label: 'Exports', Icon: FileDown },
+  { to: '/app/library', label: 'Library', Icon: Library },
   { to: '/app/account', label: 'Account', Icon: UserRound },
 ]
 
@@ -93,34 +97,49 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <main className="app-shell aegis-dashboard">
-      <a className="skip-link" href="#dashboard-content">Skip to workspace</a>
+      <a className="skip-link" href="#dashboard-content">
+        Skip to workspace
+      </a>
       <aside className="sidebar" aria-label="Aegis navigation">
         <Link to="/" className="brand-lockup brand-link">
           <div className="brand-mark" aria-hidden="true">
             <ShieldCheck size={25} strokeWidth={2.25} />
           </div>
           <div>
-            <p className="brand-name">aegis<span className="brand-dot">.</span></p>
-            <p className="brand-subtitle">YOUR SPACE. YOUR RULES.</p>
+            <p className="brand-name">
+              aegis<span className="brand-dot">.</span>
+            </p>
           </div>
         </Link>
 
         <nav className="nav-list" aria-label="Dashboard pages">
           {navItems.map(({ to, label, Icon }) => (
-            <Link key={to} to={to} aria-current={pathname === to ? 'page' : undefined} className={`nav-item ${pathname === to ? 'active' : ''}`}>
+            <Link
+              key={to}
+              to={to}
+              aria-current={pathname === to ? 'page' : undefined}
+              className={`nav-item ${pathname === to ? 'active' : ''}`}
+            >
               <Icon size={18} />
               {label}
             </Link>
           ))}
         </nav>
 
-        <div className="sidebar-pack"><span className="eyebrow">THE RULE LIBRARY</span><strong>Pack {rulePack.version}</strong><p>Updated {rulePack.updatedAt}</p><Link to="/catalog">Explore the catalog ↗</Link></div>
+        <div className="sidebar-pack">
+          <span className="eyebrow">THE RULE LIBRARY</span>
+          <strong>Pack {rulePack.version}</strong>
+          <p>Updated {rulePack.updatedAt}</p>
+          <Link to="/catalog">Explore the catalog ↗</Link>
+        </div>
         <section className="license-panel">
           <div className="license-icon" aria-hidden="true">
             {licensed ? <ShieldCheck size={20} /> : <LockKeyhole size={20} />}
           </div>
           <p className="panel-title">Lifetime license</p>
-          <p className="license-state">{licensed ? 'Active — verified by server' : 'Purchase required'}</p>
+          <p className="license-state">
+            {licensed ? 'Active — verified by server' : 'Purchase required'}
+          </p>
           <button
             className="soft-button"
             type="button"
@@ -137,7 +156,16 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       </aside>
 
       <section className="workspace" id="dashboard-content" tabIndex={-1}>
-        <div className="workspace-bar"><span>PERSONAL WORKSPACE</span><span>{online ? 'Settings stay in this browser' : 'Offline · account services unavailable'}</span></div>
+        <div className="workspace-bar">
+          <span>
+            Workspace <span aria-hidden="true">/</span>{' '}
+            <strong>{navItems.find((item) => item.to === pathname)?.label}</strong>
+          </span>
+          <span>
+            {online ? <HardDrive size={15} /> : <WifiOff size={15} />}
+            {online ? 'Editing in this browser' : 'Offline · local changes only'}
+          </span>
+        </div>
         {checkoutBanner && (
           <div
             className={`checkout-banner ${checkoutBanner === 'cancelled' ? 'cancelled' : ''}`}
@@ -162,7 +190,22 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 Checkout was cancelled. You can restart it when you are ready.
               </>
             )}
-            {checkoutBanner === 'pending' && <><AlertTriangle size={18} />Your license is still being confirmed. Check your account or try again shortly.<button type="button" className="secondary-button" onClick={() => { void refreshEntitlement(); setCheckoutBanner('activating') }}>Check again</button></>}
+            {checkoutBanner === 'pending' && (
+              <>
+                <AlertTriangle size={18} />
+                Your license is still being confirmed. Check your account or try again shortly.
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => {
+                    void refreshEntitlement()
+                    setCheckoutBanner('activating')
+                  }}
+                >
+                  Check again
+                </button>
+              </>
+            )}
           </div>
         )}
         {children}
@@ -170,4 +213,3 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     </main>
   )
 }
-

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Apple,
   ArrowRight,
@@ -67,10 +67,23 @@ const browsers = {
   Brave: 'brave://extensions',
 }
 
+function requestedPlatform(): Platform {
+  const value = new URLSearchParams(window.location.search).get('platform')
+  return platforms.find(({ id }) => id === value)?.id ?? 'mac'
+}
+
 export function Install() {
-  const [platform, setPlatform] = useState<Platform>('mac')
+  const [platform, setPlatform] = useState<Platform>(requestedPlatform)
   const [browser, setBrowser] = useState<keyof typeof browsers>('Chrome')
   const [copyStatus, setCopyStatus] = useState('')
+  useEffect(() => {
+    function syncPlatform() {
+      setPlatform(requestedPlatform())
+      setCopyStatus('')
+    }
+    window.addEventListener('popstate', syncPlatform)
+    return () => window.removeEventListener('popstate', syncPlatform)
+  }, [])
   const selected = platforms.find((entry) => entry.id === platform)!
   const configuredUrl = links[platform]
   const isBrowser = platform === 'browser'
@@ -179,6 +192,9 @@ export function Install() {
               type="button"
               aria-pressed={platform === id}
               onClick={() => {
+                const url = new URL(window.location.href)
+                url.searchParams.set('platform', id)
+                window.history.replaceState(window.history.state, '', url)
                 setPlatform(id)
                 setCopyStatus('')
               }}

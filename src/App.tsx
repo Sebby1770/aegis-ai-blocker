@@ -10,14 +10,11 @@ import { SaasProvider } from './lib/saas'
 import { useSaas } from './lib/saas-context'
 import { Landing } from './pages/Landing'
 import { NotFound } from './pages/NotFound'
+import { dashboardRoutes } from './dashboard-routes'
 import { usePathname } from './router'
 
 const Catalog = lazy(() => import('./pages/Catalog').then((module) => ({ default: module.Catalog })))
 const Changelog = lazy(() => import('./pages/Changelog').then((module) => ({ default: module.Changelog })))
-const Account = lazy(() => import('./pages/dashboard/Account').then((module) => ({ default: module.Account })))
-const Blocklists = lazy(() => import('./pages/dashboard/Blocklists').then((module) => ({ default: module.Blocklists })))
-const Protection = lazy(() => import('./pages/dashboard/Protection').then((module) => ({ default: module.Protection })))
-const Setup = lazy(() => import('./pages/dashboard/Setup').then((module) => ({ default: module.Setup })))
 const Faq = lazy(() => import('./pages/Faq').then((module) => ({ default: module.Faq })))
 const Features = lazy(() => import('./pages/Features').then((module) => ({ default: module.Features })))
 const Privacy = lazy(() => import('./pages/Legal').then((module) => ({ default: module.Privacy })))
@@ -41,6 +38,7 @@ const pageTitles: Record<string, string> = {
   '/app': 'Overview — Aegis AI Blocker',
   '/app/protection': 'Protection — Aegis AI Blocker',
   '/app/blocklists': 'Blocklists — Aegis AI Blocker',
+  '/app/library': 'Saved policies — Aegis AI Blocker',
   '/app/account': 'Account — Aegis AI Blocker',
   '/privacy': 'Privacy Policy — Aegis AI Blocker',
   '/terms': 'Terms of Service — Aegis AI Blocker',
@@ -71,11 +69,23 @@ const pageDescriptions: Record<string, string> = {
   '/security': 'How to report a vulnerability privately, and the security controls Aegis runs in production.',
 }
 
-const dashboardPages: Record<string, React.ComponentType> = {
-  '/app': Setup,
-  '/app/protection': Protection,
-  '/app/blocklists': Blocklists,
-  '/app/account': Account,
+const dashboardPages = Object.fromEntries(
+  Object.entries(dashboardRoutes).map(([path, load]) => [path, lazy(load)]),
+)
+
+// Run the observer after the lazy page has committed, including on a direct visit.
+function PageContent({ route, children }: { route: string; children: React.ReactNode }) {
+  useScrollReveal(route)
+  return <div className="page-content">{children}</div>
+}
+
+function PageLoading() {
+  return (
+    <div className="page-placeholder" role="status">
+      <span className="sr-only">Loading page…</span>
+      <div /><div /><div />
+    </div>
+  )
 }
 
 function Routes() {
@@ -83,8 +93,6 @@ function Routes() {
   const { toast } = useSaas()
   const route = pathname.replace(/\/$/, '') || '/'
   const isDashboard = route === '/app' || route.startsWith('/app/')
-
-  useScrollReveal(route)
 
   useEffect(() => {
     document.title = pageTitles[route] ?? 'Aegis AI Blocker'
@@ -102,11 +110,7 @@ function Routes() {
   if (isDashboard) {
     const DashboardPage = dashboardPages[route] ?? NotFound
 
-    page = (
-      <DashboardShell>
-        <DashboardPage />
-      </DashboardShell>
-    )
+    page = <DashboardPage />
   } else {
     switch (route) {
       case '/':
@@ -153,11 +157,21 @@ function Routes() {
     }
   }
 
+  const content = (
+    <RouteBoundary key={route}>
+      <Suspense fallback={<PageLoading />}>
+        <PageContent route={route}>{page}</PageContent>
+      </Suspense>
+    </RouteBoundary>
+  )
+
   return (
     <>
-      {!isDashboard && <SiteChrome />}
-      <RouteBoundary key={route}><Suspense fallback={<div className="route-loading" role="status">Opening your workspace…</div>}>{page}</Suspense></RouteBoundary>
-      {!isDashboard && <Footer />}
+      {isDashboard ? (
+        <DashboardShell>{content}</DashboardShell>
+      ) : (
+        <><SiteChrome />{content}<Footer /></>
+      )}
       <div className={`toast ${toast ? 'show' : ''}`} role="status" aria-live="polite">
         {toast}
       </div>

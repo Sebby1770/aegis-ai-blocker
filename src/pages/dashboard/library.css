@@ -1,0 +1,219 @@
+.library-header {
+  flex-wrap: wrap;
+}
+.library-location,
+.library-composer form > div,
+.library-list header,
+.library-row,
+.library-confirm,
+.library-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.library-location {
+  background: #e7ede5;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 12px;
+}
+.library-location button,
+.library-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  color: #4a6354;
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  font-weight: 550;
+  font-size: 13px;
+  cursor: pointer;
+}
+.library-location [aria-pressed='true'] {
+  background: #fff;
+  box-shadow: 0 2px 6px #15342912;
+  color: #183f2f;
+}
+.library-composer {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 1.1fr);
+  padding: 30px;
+  gap: 30px;
+  margin-bottom: 20px;
+  border-radius: 18px;
+  background: linear-gradient(125deg, #123b2e, #2b5e48);
+  color: #fff;
+}
+.library-composer h2 {
+  font-size: 29px;
+  font-weight: 550;
+  letter-spacing: -0.8px;
+  color: inherit;
+  margin: 12px 0;
+}
+.library-composer p {
+  color: #c6dccd;
+  max-width: 480px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.library-composer form p {
+  font-size: 12px;
+  margin-top: 10px;
+}
+.library-composer label {
+  display: block;
+  font-size: 14px;
+  font-weight: 550;
+  margin-bottom: 10px;
+}
+.library-composer input {
+  width: 100%;
+  min-width: 0;
+  padding: 13px;
+  border-radius: 9px;
+  border: 1px solid #fff4;
+  background: #ffffff14;
+  color: white;
+  font-size: 15px;
+}
+.library-composer input::placeholder {
+  color: #c3d8cc;
+}
+.library-composer :focus-visible {
+  outline-color: #daffb0;
+}
+.aegis-dashboard .library-composer button.primary-button {
+  width: auto;
+  background: #d4efb5;
+  color: #17382a;
+  flex-shrink: 0;
+}
+.aegis-dashboard .library-composer button:disabled {
+  cursor: default;
+}
+.library-list header {
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.library-list h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.library-empty {
+  padding: 45px 15px;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  color: #57735f;
+}
+.library-empty h3,
+.library-row h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.library-empty p,
+.library-foot,
+.library-row time,
+.library-progress {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.library-item {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.library-item:last-child {
+  padding-bottom: 0;
+}
+.library-row > div {
+  flex: 1;
+  min-width: 0;
+}
+.library-row time {
+  display: block;
+  margin-top: 4px;
+}
+.library-icon {
+  padding: 11px;
+}
+.library-icon:hover {
+  background: #e8efe6;
+}
+.library-row .library-icon:hover {
+  color: #963b2b;
+  background: #feece8;
+}
+.library-item fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.library-confirm,
+.library-error {
+  flex-wrap: wrap;
+  padding: 16px;
+  background: #fff1ea;
+  color: #813920;
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+.library-confirm button,
+.library-error button {
+  font-size: 13px;
+  background: none;
+  border: 0;
+  padding: 7px;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.library-foot,
+.library-export {
+  margin-top: 18px;
+}
+.library-foot a {
+  color: #215839;
+  text-underline-offset: 3px;
+}
+@media (max-width: 780px), (min-width: 851px) and (max-width: 1024px) {
+  .library-composer {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px;
+    gap: 20px;
+  }
+  .library-row {
+    gap: 6px;
+  }
+  .library-row .secondary-button {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .library-row time {
+    font-size: 11px;
+  }
+  .library-location {
+    width: 100%;
+  }
+  .library-location button {
+    flex: 1;
+    padding: 11px 5px;
+  }
+  .library-list.panel {
+    padding: 18px;
+  }
+}

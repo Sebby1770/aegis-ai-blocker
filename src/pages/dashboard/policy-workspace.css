@@ -239,3 +239,23 @@
     align-items: flex-start;
   }
 }
+
+.domain-difference {
+  margin-block: 12px;
+  color: #385641;
+  font-size: 13px;
+  font-weight: 600;
+}
+.domain-difference summary {
+  cursor: pointer;
+}
+.domain-difference ul {
+  max-height: 180px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-weight: 400;
+}
+.policy-import-preview .button-row {
+  margin-top: 16px;
+}

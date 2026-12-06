@@ -66,10 +66,9 @@ export function Protection() {
     <>
       <header className="topbar">
         <div>
-          <h1>Choose your AI policy</h1>
+          <h1>Protection</h1>
           <p className="topbar-copy">
-            Pick the boundary that matches the moment — or fine-tune categories below. Every export
-            you download follows this policy.
+            Choose a preset or adjust individual categories for your next export.
           </p>
         </div>
         <button className="strict-chip" type="button" aria-pressed={strictMode} onClick={() => setStrictMode(!strictMode)}>
@@ -87,8 +86,7 @@ export function Protection() {
       <section className="panel policy-panel" aria-label="Policy modes">
         <div className="panel-heading">
           <div>
-            <p className="eyebrow">Modes</p>
-            <h2>Choose a value, not a domain list</h2>
+            <h2>Policy presets</h2>
           </div>
           <span className={`policy-status ${activePolicyId === CUSTOM_POLICY_ID ? 'custom' : ''}`}>
             {activePolicy ? activePolicy.name : 'Custom policy'}

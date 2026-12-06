@@ -10,7 +10,14 @@
   top: 0;
   height: 100svh;
   padding: 30px 20px 20px;
-  background: #fbfcfa;
+  background: #102e26;
+  flex-direction: column;
+  align-items: stretch;
+  color: #f3f8f0;
+  overflow-y: auto;
+  --ink: #f6faef;
+  --muted: #acc5b9;
+  --line: #ffffff24;
   gap: 34px;
 }
 .aegis-dashboard .brand-lockup {
@@ -21,7 +28,8 @@
   height: 40px;
   border: 0;
   background: transparent;
-  color: #235d48;
+  color: #cbefad;
+  box-shadow: none;
 }
 .aegis-dashboard .brand-name {
   font-size: 32px;
@@ -29,7 +37,7 @@
   line-height: 1;
 }
 .brand-dot {
-  color: #5d9474;
+  color: #c6eba5;
 }
 .aegis-dashboard .brand-subtitle {
   font-size: 8px;
@@ -37,21 +45,24 @@
   margin-top: 8px;
 }
 .aegis-dashboard .nav-list {
+  display: grid;
   gap: 8px;
 }
 .aegis-dashboard .nav-item {
   font-size: 13px;
   min-height: 46px;
+  color: #c3d5cd;
   border-radius: 9px;
   font-weight: 550;
 }
 .aegis-dashboard .nav-item.active {
-  background: #e7efe6;
+  background: #d3efb7;
   color: #254c37;
   font-weight: 700;
 }
-.aegis-dashboard .nav-item:hover {
-  background: #eef3ea;
+.aegis-dashboard .nav-item:not(.active):hover {
+  background: #245041;
+  color: white;
 }
 .sidebar-pack {
   display: grid;
@@ -72,12 +83,14 @@
   color: var(--muted);
 }
 .sidebar-pack a {
-  color: #315f43;
+  color: #cff1b2;
   text-underline-offset: 4px;
 }
 .aegis-dashboard .license-panel {
+  margin-top: auto;
+  min-width: 0;
   border-radius: 12px;
-  background: #f1f5ed;
+  background: #193f33;
   padding: 17px;
 }
 .aegis-dashboard .license-state {
@@ -96,7 +109,7 @@
   padding: 0 40px 40px;
   max-width: 1440px;
   width: 100%;
-  margin: auto;
+  margin: 0 auto;
 }
 .workspace-bar {
   display: flex;
@@ -110,13 +123,32 @@
   color: var(--muted);
 }
 .workspace-bar > span:first-child {
-  letter-spacing: 1.5px;
+  gap: 12px;
+}
+.workspace-bar > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.workspace-bar strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+.aegis-dashboard .sidebar-pack .eyebrow,
+.aegis-dashboard .sidebar-whats-new {
+  color: #b6cdb9;
 }
 .aegis-dashboard .panel {
   border-radius: 14px;
   box-shadow: 0 3px 6px #233e2810;
 }
+.aegis-dashboard a.primary-button,
+.aegis-dashboard a.secondary-button {
+  text-decoration: none;
+}
 .aegis-dashboard .primary-button {
+  color: #fff;
   background: #285a42;
   box-shadow: none;
   border-radius: 8px;
@@ -147,103 +179,11 @@
   margin-bottom: 30px;
 }
 .overview-heading h1 {
-  margin-top: 13px;
   line-height: 1.18;
 }
 .overview-heading .secondary-button {
   font-size: 12px;
   flex-shrink: 0;
-}
-.overview-policy {
-  display: grid;
-  grid-template-columns: 1fr 1.1fr;
-  background: #183e30;
-  color: #e9f1e8;
-  border-radius: 17px;
-  padding: 29px 32px 0;
-  gap: 28px;
-  overflow: hidden;
-  position: relative;
-}
-.overview-policy-copy h2 {
-  font-size: 30px;
-  color: #f6f9f1;
-  margin: 19px 0 9px;
-  font-weight: 500;
-  letter-spacing: -0.6px;
-}
-.overview-policy-copy p {
-  color: #b0c4b6;
-  font-size: 13px;
-  line-height: 1.6;
-  max-width: 340px;
-}
-.overview-policy-copy a {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: #e7f1dd;
-  margin-top: 20px;
-  text-decoration: none;
-}
-.workspace-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  color: #c6d8c3;
-}
-.workspace-tag > span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #b0cd96;
-}
-.overview-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-self: center;
-  gap: 24px;
-  margin: 0;
-}
-.overview-stats div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 12px;
-}
-.overview-stats dd {
-  margin: 0;
-  color: #eef5e7;
-  font-size: 38px;
-  font-weight: 400;
-  letter-spacing: -1.5px;
-}
-.overview-stats dt {
-  font-size: 10px;
-  color: #b8cabb;
-  line-height: 1.5;
-}
-.overview-stats small {
-  font-size: 16px;
-  letter-spacing: -0.5px;
-  color: #92ac96;
-}
-.overview-policy-note {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  border-top: 1px solid #ffffff20;
-  color: #c1d1c4;
-  font-size: 11px;
-  padding: 15px 0;
-  line-height: 1.6;
-}
-.overview-policy-note svg {
-  flex-shrink: 0;
-  margin-top: 1px;
 }
 .overview-section-heading {
   display: flex;
@@ -504,13 +444,6 @@ button:disabled {
     padding-left: 25px;
     padding-right: 25px;
   }
-  .overview-policy {
-    grid-template-columns: 1fr;
-    gap: 25px;
-  }
-  .overview-stats {
-    max-width: 450px;
-  }
   .setup-workflow {
     grid-template-columns: minmax(0, 1.2fr) minmax(230px, 1fr);
   }
@@ -525,15 +458,17 @@ button:disabled {
   }
   .aegis-dashboard .sidebar {
     position: static;
+    overflow: visible;
     height: auto;
     padding: 18px 24px;
-    gap: 20px;
+    gap: 12px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
   .aegis-dashboard .nav-list {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
   }
   .aegis-dashboard .nav-item {
@@ -548,12 +483,6 @@ button:disabled {
   .workspace-bar {
     min-height: 55px;
     margin-bottom: 25px;
-  }
-  .overview-policy {
-    grid-template-columns: 1fr 1fr;
-  }
-  .overview-stats {
-    gap: 15px;
   }
 }
 @media (max-width: 620px) {
@@ -574,22 +503,14 @@ button:disabled {
     gap: 8px;
   }
   .workspace-bar > span:first-child {
-    letter-spacing: 0.5px;
+    display: none;
   }
   .overview-heading {
-    align-items: flex-start;
-    gap: 18px;
-    flex-direction: column;
+    align-items: center;
+    flex-direction: row;
   }
   .aegis-dashboard .topbar h1 {
     font-size: 30px;
-  }
-  .overview-policy {
-    grid-template-columns: 1fr;
-    padding: 25px 23px 0;
-  }
-  .overview-stats dd {
-    font-size: 34px;
   }
   .overview-section-heading > span {
     display: none;
@@ -612,5 +533,132 @@ button:disabled {
     flex-direction: column;
     padding: 23px;
     gap: 20px;
+  }
+}
+
+.aegis-dashboard .nav-item svg {
+  display: block;
+  flex-shrink: 0;
+}
+.aegis-dashboard .sidebar a:focus-visible {
+  outline-color: #bbe7a8;
+}
+.aegis-dashboard .sidebar .soft-button {
+  background: #d4edbd;
+  color: #1a412e;
+}
+.aegis-dashboard .sidebar .brand-name {
+  color: #fff;
+}
+.aegis-dashboard .sidebar .panel-title {
+  color: #fff;
+}
+.aegis-dashboard .sidebar .license-state {
+  color: #bed2c9;
+}
+.aegis-dashboard .workspace {
+  align-self: start;
+}
+.aegis-dashboard .workspace-bar {
+  margin-bottom: 26px;
+}
+.aegis-dashboard .panel-heading h2 {
+  letter-spacing: -0.5px;
+  font-weight: 600;
+}
+@media (max-width: 715px) {
+  .aegis-dashboard .nav-item {
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 0;
+    font-size: 11px;
+    min-width: 0;
+  }
+  .aegis-dashboard .sidebar {
+    padding: 12px;
+  }
+  .aegis-dashboard .brand-name {
+    font-size: 25px;
+  }
+  .aegis-dashboard .brand-mark {
+    height: 30px;
+  }
+  .aegis-dashboard .brand-lockup {
+    gap: 2px;
+  }
+  .aegis-dashboard .workspace-bar {
+    min-height: 40px;
+    margin-bottom: 20px;
+  }
+  .workspace-bar > span {
+    font-size: 11px;
+  }
+  .overview-heading .topbar-copy {
+    display: none;
+  }
+  .aegis-dashboard .overview-heading {
+    margin-bottom: 18px;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .overview-heading .secondary-button {
+    min-height: 40px;
+    padding: 9px 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aegis-dashboard .nav-item,
+  .aegis-dashboard button {
+    transition:
+      color 0.16s,
+      background-color 0.16s,
+      border-color 0.16s,
+      box-shadow 0.16s,
+      transform 0.16s;
+  }
+  .aegis-dashboard button:active:not(:disabled) {
+    transform: scale(0.984);
+  }
+  .aegis-dashboard .page-content {
+    animation: workspace-enter 0.22s ease-out;
+  }
+}
+@keyframes workspace-enter {
+  from {
+    opacity: 0.5;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 851px) and (max-width: 1050px) {
+  .aegis-dashboard .sidebar {
+    border-right: 1px solid var(--line);
+    padding-inline: 14px;
+  }
+}
+.aegis-dashboard .exception-column {
+  min-width: 0;
+}
+.aegis-dashboard .exception-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.aegis-dashboard .exception-chip button {
+  flex-shrink: 0;
+}
+@media (max-width: 360px), (min-width: 851px) and (max-width: 960px) {
+  .aegis-dashboard .exceptions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aegis-dashboard .exception-form {
+    flex-wrap: wrap;
+  }
+  .aegis-dashboard .exception-form input {
+    flex-basis: 140px;
   }
 }

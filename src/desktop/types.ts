@@ -4,6 +4,7 @@ export type DesktopStatus = {
   domains: string[]
   version: string
   error?: string
+  unavailable?: boolean
   demo?: boolean
 }
 export type DesktopBridge = {

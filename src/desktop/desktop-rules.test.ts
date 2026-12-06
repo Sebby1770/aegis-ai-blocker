@@ -3,7 +3,7 @@ import { defaultSettings } from '../lib/rules-storage'
 import {
   checkDesktopDomain,
   desktopDomains,
-  sameDomains,
+  compareDesktopRules,
 } from './desktop-rules'
 
 describe('desktop protection', () => {
@@ -28,10 +28,16 @@ describe('desktop protection', () => {
     )
     expect(checkDesktopDomain('not a domain', []).valid).toBe(false)
   })
-  it('compares installed rules independently of order without mutating them', () => {
-    const installed = ['b.com', 'a.com']
-    expect(sameDomains(installed, ['a.com', 'b.com'])).toBe(true)
-    expect(sameDomains(installed, ['a.com'])).toBe(false)
-    expect(installed).toEqual(['b.com', 'a.com'])
+  it('distinguishes exact added, removed and unchanged rules regardless of order', () => {
+    const installed = ['www.example.com', 'example.com', 'keep.com']
+    const selected = ['keep.com', 'example.com', 'new.example.com']
+    expect(compareDesktopRules(installed, selected)).toEqual({
+      added: ['new.example.com'],
+      removed: ['www.example.com'],
+      kept: ['keep.com', 'example.com'],
+    })
+    expect(installed).toEqual(['www.example.com', 'example.com', 'keep.com'])
+    expect(compareDesktopRules([], selected).added).toEqual(selected)
+    expect(compareDesktopRules(installed, []).removed).toEqual(installed)
   })
 })

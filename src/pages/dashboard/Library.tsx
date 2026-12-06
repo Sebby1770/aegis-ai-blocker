@@ -1,0 +1,329 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Bookmark, Cloud, Download, HardDrive, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Link } from '../../components/Link'
+import { downloadText } from '../../lib/download'
+import { exportLabels, extensionForFormat } from '../../lib/blocklists'
+import { parsePolicyBackup, type PolicyImport } from '../../lib/policy-backup'
+import {
+  accessLibrary,
+  libraryLimit,
+  LibraryError,
+  prepareSave,
+  type LibraryChange,
+  type SavedPolicy,
+} from '../../lib/policy-library'
+import { policies } from '../../lib/policies'
+import { useRules } from '../../lib/rules-context'
+import { useSaas } from '../../lib/saas-context'
+import { RestorePreview } from './PolicyBackup'
+import './policy-workspace.css'
+import './library.css'
+
+export function Library() {
+  const [account, setAccount] = useState(false)
+  const { session, configured } = useSaas()
+
+  return (
+    <>
+      <header className="topbar library-header">
+        <div>
+          <h1>Saved policies</h1>
+          <p className="topbar-copy">
+            Keep a copy before changing your rules, or switch between setups.
+          </p>
+        </div>
+        <div className="library-location" role="group" aria-label="Save location">
+          <button type="button" aria-pressed={!account} onClick={() => setAccount(false)}>
+            <HardDrive size={16} />
+            This browser
+          </button>
+          <button type="button" aria-pressed={account} onClick={() => setAccount(true)}>
+            <Cloud size={16} />
+            Account
+          </button>
+        </div>
+      </header>
+      {account && !session ? (
+        <section className="panel library-empty">
+          <Cloud size={30} />
+          <h2>
+            {configured ? 'Access policies across browsers' : 'Account storage is unavailable here'}
+          </h2>
+          <p>
+            {configured
+              ? 'Sign in to save and restore policies from your account.'
+              : 'Save in this browser or download a settings file from Exports.'}
+          </p>
+          <Link className="secondary-button" to={configured ? '/app/account' : '/app/blocklists'}>
+            {configured ? 'Sign in' : 'Open exports'}
+          </Link>
+        </section>
+      ) : (
+        <PolicyList
+          key={account ? session?.user.id : 'browser'}
+          token={account && session ? session.access_token : null}
+        />
+      )}
+    </>
+  )
+}
+
+type Review = { id: string; policy: PolicyImport } | { id: string; deleting: true }
+
+function PolicyList({ token }: { token: string | null }) {
+  const rules = useRules()
+  const { licensed, showToast, userEmail } = useSaas()
+  const [name, setName] = useState('')
+  const [entries, setEntries] = useState<SavedPolicy[]>([])
+  const [review, setReview] = useState<Review | null>(null)
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [failedChange, setFailedChange] = useState<LibraryChange>()
+  const controller = useRef<AbortController | null>(null)
+  const current = policies.find((policy) => policy.id === rules.activePolicyId)?.name ?? 'Custom policy'
+
+  const run = useCallback(
+    async (change?: LibraryChange) => {
+      controller.current?.abort()
+      const request = new AbortController()
+      controller.current = request
+      setBusy(true)
+      setError('')
+      const timer = window.setTimeout(() => request.abort(), 15000)
+      try {
+        const next = await accessLibrary(token, request.signal, change)
+        if (controller.current !== request) return
+        setEntries(next)
+        setReview(null)
+        setFailedChange(undefined)
+        if (change) {
+          if (change.action === 'save') setName('')
+          showToast(change.action === 'save' ? 'Policy saved' : 'Saved copy deleted')
+        }
+      } catch (cause) {
+        if (controller.current !== request) return
+        setFailedChange(change)
+        setError(
+          cause instanceof LibraryError
+            ? cause.message
+            : 'Could not reach your library. Check your connection and retry.',
+        )
+      } finally {
+        clearTimeout(timer)
+        if (controller.current === request) setBusy(false)
+      }
+    },
+    [token, showToast],
+  )
+
+  useEffect(() => {
+    const start = window.setTimeout(() => void run(), 0)
+    return () => {
+      clearTimeout(start)
+      controller.current?.abort()
+      controller.current = null
+    }
+  }, [run])
+
+  function save(event: FormEvent) {
+    event.preventDefault()
+    if (busy || !name.trim()) return
+    try {
+      void run(prepareSave(name, rules))
+    } catch {
+      setError('Could not create a restorable copy. Check the size of your exceptions and try again.')
+    }
+  }
+
+  function preview(entry: SavedPolicy) {
+    try {
+      const policy = parsePolicyBackup(JSON.stringify(entry.backup))
+      setReview({ id: entry.id, policy })
+    } catch {
+      setError('This saved policy is damaged or incompatible. Your current settings are unchanged.')
+    }
+  }
+
+  async function exportSaved(entry: SavedPolicy, policy: PolicyImport) {
+    if (!token || busy) return
+    const request = new AbortController()
+    controller.current = request
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch('/api/export?policyId=' + entry.id, {
+        headers: { Authorization: 'Bearer ' + token },
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
+      })
+      if (!response.ok) throw new Error()
+      const format = policy.settings.exportFormat
+      const contents = await response.text()
+      if (!request.signal.aborted)
+        downloadText('aegis-' + format + '.' + extensionForFormat(format), contents)
+    } catch {
+      if (request.signal.aborted) return
+      setError('Download failed. Refresh your library and check your license before trying again.')
+    } finally {
+      if (controller.current === request) setBusy(false)
+    }
+  }
+
+  return (
+    <div className="policy-library">
+      <section className="library-composer" aria-label="Save current policy">
+        <div>
+          <p>Current policy</p>
+          <h2>{current}</h2>
+          <p>
+            {rules.activeDomains.length} block rules ·{' '}
+            {rules.allowDomains.length + rules.blockDomains.length} exceptions
+          </p>
+        </div>
+        <form onSubmit={save}>
+          <label htmlFor="save-policy">Name this copy</label>
+          <div>
+            <input
+              id="save-policy"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="e.g. Study days"
+              maxLength={80}
+              required
+              disabled={busy || !!failedChange}
+            />
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={busy || !name.trim() || !!failedChange}
+            >
+              <Plus size={16} />
+              Save
+            </button>
+          </div>
+          <p>
+            {token
+              ? 'Saves settings and domain exceptions to ' + userEmail + '.'
+              : 'Saved here until you clear this browser’s site data.'}{' '}
+            Keeps the latest {libraryLimit} copies.
+          </p>
+        </form>
+      </section>
+      <section className="panel library-list" aria-label="Saved copies" aria-busy={busy}>
+        <header>
+          <h2>{token ? 'Account copies' : 'Browser copies'}</h2>
+          <button
+            className="library-icon"
+            type="button"
+            aria-label="Refresh saved policies"
+            disabled={busy}
+            onClick={() => void run()}
+          >
+            <RefreshCw size={16} />
+          </button>
+        </header>
+        {error && (
+          <div className="library-error" role="alert">
+            {error}
+            <button type="button" disabled={busy} onClick={() => void run(failedChange)}>
+              Retry
+            </button>
+            {failedChange && (
+              <button type="button" disabled={busy} onClick={() => void run()}>
+                Reload copies
+              </button>
+            )}
+          </div>
+        )}
+        {busy && (
+          <p className="library-progress" role="status">
+            Updating library…
+          </p>
+        )}
+        {!busy && !error && entries.length === 0 && (
+          <div className="library-empty">
+            <Bookmark size={26} />
+            <h3>No saved policies yet</h3>
+            <p>Name your current policy above to save your first copy.</p>
+          </div>
+        )}
+        {entries.map((entry) => {
+          const selected = review?.id === entry.id ? review : null
+          return (
+            <article className="library-item" key={entry.id}>
+              <div className="library-row">
+                <div>
+                  <h3>{entry.name}</h3>
+                  <time dateTime={entry.createdAt}>
+                    {new Date(entry.createdAt).toLocaleString(undefined, {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                    })}
+                  </time>
+                </div>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  aria-expanded={!!selected && 'policy' in selected}
+                  disabled={busy}
+                  onClick={() => (selected && 'policy' in selected ? setReview(null) : preview(entry))}
+                >
+                  {selected && 'policy' in selected ? 'Close' : 'Review'}
+                </button>
+                <button
+                  className="library-icon"
+                  type="button"
+                  aria-label={'Delete ' + entry.name}
+                  disabled={busy}
+                  onClick={() => setReview({ id: entry.id, deleting: true })}
+                >
+                  <Trash2 size={17} />
+                </button>
+              </div>
+              {selected && 'policy' in selected && (
+                <fieldset disabled={busy}>
+                  <RestorePreview
+                    pending={selected.policy}
+                    cancel={() => setReview(null)}
+                    restore={() => {
+                      rules.replaceSettings(selected.policy.settings)
+                      setReview(null)
+                      showToast('Policy restored in this browser')
+                    }}
+                  />
+                  {token && licensed && (
+                    <button
+                      type="button"
+                      className="secondary-button library-export"
+                      onClick={() => void exportSaved(entry, selected.policy)}
+                    >
+                      <Download size={15} />
+                      Download {exportLabels[selected.policy.settings.exportFormat]}
+                    </button>
+                  )}
+                </fieldset>
+              )}
+              {selected && 'deleting' in selected && (
+                <div className="library-confirm">
+                  <p>Delete this saved copy? Your current rules will stay in place.</p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run({ action: 'delete', id: entry.id })}
+                  >
+                    Delete copy
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => setReview(null)}>
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </article>
+          )
+        })}
+      </section>
+      <p className="library-foot">
+        Moving a policy with a file? <Link to="/app/blocklists">Import or download settings</Link>
+      </p>
+    </div>
+  )
+}

@@ -17,10 +17,10 @@ It ships as:
   `declarativeNetRequest` engine — not just file export, but real-time blocking that updates the
   instant you switch modes, generated from the same rule pack ([extension/README.md](extension/README.md))
 - a React/Vite marketing site + web dashboard (home, philosophy, catalog, features, pricing, FAQ,
-  legal pages, and a four-page policy dashboard)
+  legal pages, and a policy dashboard with a saved policy library)
 - an installable PWA: offline-capable dashboard via a web app manifest and service worker
 - Vercel serverless API routes for Stripe Checkout, signed webhooks, entitlements, authenticated
-  rule exports, and health checks
+  rule exports, optional account backups, and health checks
 - a Supabase Postgres schema with row-level security, audit logs, and durable rate limiting
 - generated DNS/blocklist exports (AdGuard/uBlock, hosts, dnsmasq, plain, Safari content blocker)
 - per-domain exceptions: *always allow* a domain through a blocking policy (e.g. keep Copilot for
@@ -43,6 +43,18 @@ for installation, coverage limits, and the remaining signing/release steps.
 The web `/install` page guides users by platform. Manual imports remain available
 under Advanced. The dashboard also includes searchable service coverage, single
 and batch domain checks, and JSON policy backup/restore with an import preview.
+
+**Library** keeps the last ten named policies in this browser. Selecting **Account**
+and saving explicitly stores a separate copy, including domain exceptions, in
+Supabase. Review changes before restoring or delete a saved copy at any time.
+Apply the policy history migration before enabling account storage. See
+[policy history](docs/policy-history.md) for API details.
+
+Licensed clients can pass a saved account policy UUID to
+`GET /api/export?policyId=<uuid>` with a bearer token. The server applies its
+categories, strict mode, exceptions and preferred format against the current rule
+pack. Supply `format` to override the file type. Supplying `strict` with a saved
+policy is rejected. Unknown and other accounts’ policy IDs both return 404.
 
 ## Architecture
 

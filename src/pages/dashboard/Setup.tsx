@@ -1,19 +1,17 @@
 import { useState } from 'react'
 import {
-  Apple,
   ArrowRight,
   BookOpen,
   Check,
   Download,
   ExternalLink,
-  Globe,
   KeyRound,
   Monitor,
   Router,
-  ShieldCheck,
   Smartphone,
   SlidersHorizontal,
 } from 'lucide-react'
+import { PolicyOverview } from './PolicyOverview'
 import { Link } from '../../components/Link'
 import { MagicLinkForm } from '../../components/MagicLinkForm'
 import {
@@ -90,13 +88,10 @@ export function Setup() {
     activeDomains,
     activeAllowed,
     activePolicyId,
-    enabledCategories,
-    strictMode,
   } = useRules()
   const [deviceId, setDeviceId] = useState('browser')
   const device = devices.find((entry) => entry.id === deviceId) ?? devices[0]!
   const policy = rulePack.policies.find((entry) => entry.id === activePolicyId)
-  const categoryCount = Object.values(enabledCategories).filter(Boolean).length
 
   function downloadForDevice() {
     if (!licensed) {
@@ -123,85 +118,21 @@ export function Setup() {
     <>
       <header className="topbar overview-heading">
         <div>
-          <p className="eyebrow">YOUR PERSONAL WORKSPACE</p>
-          <h1>
-            A little less AI.
-            <br />A little more intention.
-          </h1>
-          <p className="topbar-copy">
-            Choose your boundaries. Set them up where you browse.
-          </p>
+          <h1>Overview</h1>
+          <p className="topbar-copy">Configure your rules here, then install them where you browse.</p>
         </div>
         <Link to="/app/protection" className="secondary-button">
           <SlidersHorizontal size={16} />
-          Edit your policy
+          Edit policy
         </Link>
       </header>
 
-      <section className="overview-policy" aria-label="Current policy summary">
-        <div className="overview-policy-copy">
-          <span className="workspace-tag">
-            <span />
-            CONFIGURATION READY
-          </span>
-          <h2>{policy?.name ?? 'Your custom policy'}</h2>
-          <p>
-            {policy?.tagline ??
-              'A personal combination of categories and exceptions.'}
-          </p>
-          <Link to="/app/protection">
-            Review what gets blocked <ArrowRight size={16} />
-          </Link>
-        </div>
-        <dl className="overview-stats">
-          <div>
-            <dt>Domains in your rules</dt>
-            <dd>{activeDomains.length}</dd>
-          </div>
-          <div>
-            <dt>Categories selected</dt>
-            <dd>
-              {categoryCount}
-              <small> / {rulePack.categories.length}</small>
-            </dd>
-          </div>
-          <div>
-            <dt>Allow exceptions</dt>
-            <dd>{activeAllowed.length}</dd>
-          </div>
-        </dl>
-        <p className="overview-policy-note">
-          <ShieldCheck size={15} />
-          {strictMode
-            ? 'Strict mode included.'
-            : 'Shared-platform strict rules excluded.'}{' '}
-          This dashboard configures rules; install them to enforce your policy.
-        </p>
-      </section>
+      <PolicyOverview />
 
       <section className="setup-app-first" aria-label="Install Aegis">
         <div>
-          <p className="eyebrow">THE EVERYDAY WAY TO USE AEGIS</p>
-          <h2>Your boundaries. One app.</h2>
-          <p>
-            Install Aegis, choose a policy, and turn protection on with a
-            button. The app handles your rules after you approve the system
-            permission prompt.
-          </p>
-          <div className="setup-app-platforms">
-            <span>
-              <Apple size={14} />
-              Mac
-            </span>
-            <span>
-              <Monitor size={14} />
-              Windows
-            </span>
-            <span>
-              <Globe size={14} />
-              Browser extension
-            </span>
-          </div>
+          <h2>Get Aegis on your devices</h2>
+          <p>Choose a policy in the Mac app, Windows app or browser extension. Each has its own settings.</p>
         </div>
         <Link to="/install" className="primary-button">
           Get the app <ArrowRight size={17} />
