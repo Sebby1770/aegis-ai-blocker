@@ -88,7 +88,7 @@ function PolicyPreview() {
     }
   }, [policy])
   const domain = canonicalHost(domainInput)
-  const desktop = useMemo(()=>desktopDomains(settingsForPolicy(policy,'hosts')), [policy])
+  const desktop = useMemo(() => desktopDomains(settingsForPolicy(policy, 'hosts')), [policy])
   const result = domain ? isDomainBlocked(domain, domains) : null
   const ResultIcon = !result
     ? CircleHelp
@@ -98,7 +98,7 @@ function PolicyPreview() {
 
   function usePolicy() {
     applyPolicy(policy.id)
-    navigate('/app/impact')
+    navigate('/app/impact', domain ?? '')
   }
 
   return (
@@ -220,7 +220,11 @@ function PolicyPreview() {
                   : `${policy.name} has no rule covering ${domain}. You can add one in the dashboard.`
                 : 'Try a domain like chatgpt.com or paste a URL.'}
             </p>
-            {domain && <p>Desktop · {desktop.includes(domain)?'Exact block entry':'No exact entry'} for {domain}</p>}
+            {domain && (
+              <p>
+                Desktop · {desktop.includes(domain) ? 'Exact block entry' : 'No exact entry'} for {domain}
+              </p>
+            )}
           </div>
         </div>
         <button className="home-button" type="button" onClick={usePolicy}>

@@ -28,10 +28,10 @@ import './impact.css'
 
 const intentions = { mustWork: 'Must keep working', mustBlock: 'Must block' }
 const targets = ['browser', 'desktop'] as const
-export function Impact() {
+export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: string }) {
   const rules = useRules()
   const [target, setTarget] = useState<(typeof targets)[number]>('browser')
-  const [query, setQuery] = useState('api.openai.com')
+  const [query, setQuery] = useState(initialHost)
   const [kind, setKind] = useState<Requirement>('mustWork')
   const [undo, setUndo] = useState<RulesSettings>()
   const [confirm, setConfirm] = useState(false)

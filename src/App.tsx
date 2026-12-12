@@ -11,7 +11,7 @@ import { useSaas } from './lib/saas-context'
 import { Landing } from './pages/Landing'
 import { NotFound } from './pages/NotFound'
 import { dashboardRoutes } from './dashboard-routes'
-import { usePathname } from './router'
+import { useRoute } from './router'
 
 const Catalog = lazy(() => import('./pages/Catalog').then((module) => ({ default: module.Catalog })))
 const Changelog = lazy(() => import('./pages/Changelog').then((module) => ({ default: module.Changelog })))
@@ -91,7 +91,7 @@ function PageLoading() {
 }
 
 function Routes() {
-  const pathname = usePathname()
+  const { pathname, reviewHost } = useRoute()
   const { toast } = useSaas()
   const route = pathname.replace(/\/$/, '') || '/'
   const isDashboard = route === '/app' || route.startsWith('/app/')
@@ -112,7 +112,7 @@ function Routes() {
   if (isDashboard) {
     const DashboardPage = dashboardPages[route] ?? NotFound
 
-    page = <DashboardPage />
+    page = <DashboardPage initialHost={reviewHost} />
   } else {
     switch (route) {
       case '/':
