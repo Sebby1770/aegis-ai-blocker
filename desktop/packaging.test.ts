@@ -5,6 +5,8 @@ import path from 'node:path'
 import { Arch } from 'electron-builder'
 // @ts-expect-error The packager hook runs as native Node JavaScript.
 import beforePack from './before-pack.cjs'
+// @ts-expect-error The packager hook runs as native Node JavaScript.
+import beforeBuild from './before-build.cjs'
 
 const temporary: string[] = []
 afterEach(async () => {
@@ -62,4 +64,15 @@ it('embeds both cleanup targets using native NSIS file paths', async () => {
       path.win32.join('${PROJECT_DIR}', 'desktop', 'bin', 'win-' + arch, 'aegis-helper.exe'),
     ),
   )
+})
+
+it('avoids collecting the web workspace when packaging the staged renderer', async () => {
+  const appDir = await mkdtemp(path.join(os.tmpdir(), 'aegis-staged-test-'))
+  temporary.push(appDir)
+  const manifest = path.join(appDir, 'package.json')
+  const app = { main: 'desktop/main.mjs' }
+  await writeFile(manifest, JSON.stringify(app))
+  await expect(beforeBuild({ appDir })).resolves.toBe(false)
+  await writeFile(manifest, JSON.stringify({ ...app, dependencies: { stripe: '*' } }))
+  await expect(beforeBuild({ appDir })).rejects.toThrow('dependency-free')
 })

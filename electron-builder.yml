@@ -2,7 +2,9 @@ appId: com.aegis.aiblocker
 productName: Aegis AI Blocker
 copyright: Copyright Aegis
 asar: true
-npmRebuild: false
+# beforeBuild must run so electron-builder skips parent workspace dependencies.
+npmRebuild: true
+beforeBuild: desktop/before-build.cjs
 beforePack: desktop/before-pack.cjs
 icon: desktop/assets/icon.png
 directories:
