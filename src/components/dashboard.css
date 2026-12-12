@@ -468,7 +468,7 @@ button:disabled {
   .aegis-dashboard .nav-list {
     display: grid;
     width: 100%;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 5px;
   }
   .aegis-dashboard .nav-item {
@@ -662,3 +662,5 @@ button:disabled {
     flex-basis: 140px;
   }
 }
+
+@media(max-width:440px){.aegis-dashboard .nav-list{grid-template-columns:repeat(3,minmax(0,1fr))}.aegis-dashboard .nav-item{flex-direction:row;gap:4px;min-height:38px}}

@@ -43,12 +43,13 @@ func TestValidation(t *testing.T) {
 	file := filepath.Join(dir, "request.json")
 	for _, raw := range []string{`{"domains":["x.com"],"path":"/tmp/hosts"}`, `{"domains":["x.com"]} {}`, `{"domains":[]}`, `{"domains":["x.com\n127.0.0.1 evil.com"]}`, `{"domains":["*.example.com"]}`, `{"domains":["localhost"]}`, strings.Repeat("x", 256*1024+1)} {
 		os.WriteFile(file, []byte(raw), 0600)
-		if _, e := readRequest(file); e == nil {
+		if _, e := readRequest(file, digest([]byte(raw))); e == nil {
 			t.Errorf("accepted invalid request")
 		}
 	}
 	os.WriteFile(file, []byte(`{"domains":["Example.COM","example.com"]}`), 0600)
-	values, e := readRequest(file)
+	data, _ := os.ReadFile(file)
+	values, e := readRequest(file, digest(data))
 	if e != nil || len(values) != 1 || values[0] != "example.com" {
 		t.Fatal(values, e)
 	}
@@ -127,5 +128,117 @@ func TestContentAppendedAfterAegis(t *testing.T) {
 	}
 	if string(off) != "127.0.0.1 localhost\n10.0.0.2 other.test\n" {
 		t.Fatalf("merged unrelated entries: %q", off)
+	}
+}
+
+func TestIntegrityChecks(t *testing.T) {
+	dir := t.TempDir()
+	request := filepath.Join(dir, "policy.json")
+	original := []byte(`{"domains":["work.test"]}`)
+	if err := os.WriteFile(request, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readRequest(request, digest([]byte("another policy"))); err == nil {
+		t.Fatal("accepted replaced request")
+	}
+	if _, err := readRequest(dir, digest(nil)); err == nil {
+		t.Fatal("accepted non-file input")
+	}
+	link := filepath.Join(dir, "link")
+	if os.Symlink(request, link) == nil {
+		if _, err := readRequest(link, digest(original)); err == nil {
+			t.Fatal("accepted symlink request")
+		}
+	}
+	target := filepath.Join(dir, "hosts")
+	before := []byte("# unrelated\n")
+	if err := os.WriteFile(target, before, 0600); err != nil {
+		t.Fatal(err)
+	}
+	ok, err := updateReviewed(target, []string{"work.test"}, digest(before))
+	if !ok || err != nil {
+		t.Fatal(err)
+	}
+	installed, info, _ := readHosts(target)
+	if info.Mode().Perm()&0077 != 0 && os.PathSeparator == '/' {
+		t.Fatal("permissions widened")
+	}
+	if _, err = updateReviewed(target, nil, digest(before)); err == nil {
+		t.Fatal("stale undo accepted")
+	}
+	after, _, _ := readHosts(target)
+	if !bytes.Equal(installed, after) {
+		t.Fatal("stale undo changed file")
+	}
+	if _, err = updateReviewed(target, nil, digest(installed)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPolicyCannotStrandOversizeFile(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "hosts")
+	before := bytes.Repeat([]byte("a"), maxHosts-1)
+	if err := os.WriteFile(target, before, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := update(target, []string{"a.test"}); err == nil {
+		t.Fatal("allowed oversized output")
+	}
+	after, _, err := readHosts(target)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("lost original file")
+	}
+}
+
+func TestCompetingWriter(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "hosts")
+	if err := os.WriteFile(target, []byte("# local\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	unlock, err := lockHosts(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	if _, err := update(target, []string{"a.test"}); err == nil {
+		t.Fatal("ignored concurrent writer")
+	}
+}
+
+func TestRecoveryRechecksAndCanCancel(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "hosts")
+	original := []byte("# local\n")
+	on, err := transform(original, []string{"example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(target, on, 0600); err != nil {
+		t.Fatal(err)
+	}
+	notCalled := func(string) error { t.Fatal("unexpected elevation"); return nil }
+	cancel := func(string) bool { return false }
+	approve := func(string) bool { return true }
+	if msg, err := recoverRules(target, cancel, notCalled); err != nil || msg != "" {
+		t.Fatal("cancel failed")
+	}
+	if _, err := recoverRules(target, approve, func(string) error { return nil }); err == nil {
+		t.Fatal("claimed removal without readback")
+	}
+	_, err = recoverRules(target, approve, func(expected string) error { _, err := updateReviewed(target, nil, expected); return err })
+	if err != nil {
+		t.Fatal(err)
+	}
+	final, _, _ := readHosts(target)
+	if !bytes.Equal(final, original) {
+		t.Fatal("recovery changed unrelated entries")
+	}
+	if _, err := recoverRules(target, approve, notCalled); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(target, []byte(begin+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := recoverRules(target, approve, notCalled); err == nil {
+		t.Fatal("accepted damaged section")
 	}
 }

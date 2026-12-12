@@ -2,14 +2,16 @@
 
 [![CI](https://github.com/Sebby1770/aegis-ai-blocker/actions/workflows/ci.yml/badge.svg)](https://github.com/Sebby1770/aegis-ai-blocker/actions/workflows/ci.yml)
 
-Aegis is a policy engine for intentional digital boundaries: choose a value — Focus, Child-safe,
-School exam, Workplace compliance — and Aegis turns it into ready-to-use AI blocklists for phones,
-desktop browsers, and home routers. It is sold as a one-time lifetime purchase.
+Aegis helps people block AI services while keeping the tools they need available.
+Choose a policy, list the sites that must work or stay blocked, and see which
+rules affect them before changing a browser or computer.
 
-Every block explains itself (which service, which category, exact vs. parent-domain match), every
-service carries a breakage-risk label and a last-verified date, and the whole catalog is public —
-trust is a visible feature, not a promise. Today Aegis enforces **block**; softer friction (warn,
-delay, schedule) and rituals are on the roadmap behind an always-on agent.
+**[Try the impact review](docs/impact-review.md)** · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
+
+The Focus example shows why checking matters. A Chromium rule for `openai.com`
+also matches `api.openai.com`. A desktop hosts file needs a separate entry for
+that name. Aegis shows the source of the block, previews an exception's scope
+and lets you undo a change. Each service lists its breakage risk and review date.
 
 It ships as:
 
@@ -47,8 +49,9 @@ and batch domain checks, and JSON policy backup/restore with an import preview.
 **Library** keeps the last ten named policies in this browser. Selecting **Account**
 and saving explicitly stores a separate copy, including domain exceptions, in
 Supabase. Review changes before restoring or delete a saved copy at any time.
-Apply the policy history migration before enabling account storage. See
-[policy history](docs/policy-history.md) for API details.
+Before deploying the new API, validate the December history, payment and pilot
+migrations in staging. Follow the [deployment order](docs/backend-pilot.md).
+The optional single-account browser pilot is disabled by default.
 
 Licensed clients can pass a saved account policy UUID to
 `GET /api/export?policyId=<uuid>` with a bearer token. The server applies its

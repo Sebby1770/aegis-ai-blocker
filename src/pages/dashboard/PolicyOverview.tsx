@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ArrowUpRight, BookmarkPlus, Check, ChevronDown, Search, ShieldCheck } from 'lucide-react'
 import { Link } from '../../components/Link'
 import { rulePack, toValidDomain } from '../../lib/blocklists'
@@ -6,9 +6,13 @@ import { explainDomain } from '../../lib/explain'
 import { policies } from '../../lib/policies'
 import { useRules } from '../../lib/rules-context'
 import './overview.css'
+import { compileImpact } from '../../lib/impact'
+import './impact.css'
 
 export function PolicyOverview() {
   const rules = useRules()
+  const model = useMemo(() => compileImpact(rules), [rules])
+  const conflicts = model.check('browser').filter((c) => c.verdict === 'conflict').length
   const [query, setQuery] = useState('chatgpt.com')
   const categoryCount = Object.values(rules.enabledCategories).filter(Boolean).length
   const current = policies.find((policy) => policy.id === rules.activePolicyId)
@@ -105,6 +109,22 @@ export function PolicyOverview() {
           ))}
         </section>
       </div>
+      <section className="impact-summary" data-warning={conflicts > 0}>
+        <div>
+          <strong>
+            {conflicts
+              ? conflicts + (conflicts === 1 ? ' browser conflict' : ' browser conflicts')
+              : 'Check the impact before installing'}
+          </strong>
+          <p>
+            {model.differences.length} catalog names differ between browser and desktop. Add checks
+            for tools you rely on.
+          </p>
+        </div>
+        <Link className="secondary-button" to="/app/impact">
+          Review impact <ArrowUpRight size={15} />
+        </Link>
+      </section>
       <section className="overview-lookup" aria-label="Policy preview">
         <div>
           <label htmlFor="preview-domain">Check a website</label>

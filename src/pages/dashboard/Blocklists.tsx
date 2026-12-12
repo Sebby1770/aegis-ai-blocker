@@ -1,5 +1,15 @@
+import { compileImpact, destinations } from '../../lib/impact'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Clipboard, Download, FileDown, KeyRound, Plus, ShieldBan, ShieldCheck, X } from 'lucide-react'
+import {
+  Clipboard,
+  Download,
+  FileDown,
+  KeyRound,
+  Plus,
+  ShieldBan,
+  ShieldCheck,
+  X,
+} from 'lucide-react'
 import { Link } from '../../components/Link'
 import {
   buildExport,
@@ -29,7 +39,11 @@ const formatHints: Record<ExportFormat, string> = {
 
 export function Blocklists() {
   const { licensed, checkoutLoading, startCheckout, showToast } = useSaas()
-  const { activeDomains, activeAllowed, exportFormat, setExportFormat } = useRules()
+  const rules = useRules()
+  const { activeDomains, activeAllowed, exportFormat, setExportFormat } = rules
+  const issues = compileImpact(rules)
+    .check(exportFormat)
+    .filter((c) => c.verdict !== 'pass')
 
   const exportPreview = buildExport(exportFormat, activeDomains, activeAllowed)
     .split('\n')
@@ -37,6 +51,10 @@ export function Blocklists() {
     .join('\n')
 
   const requireLicense = () => {
+    if (issues.length) {
+      showToast('Review the flagged requirements before exporting.')
+      return false
+    }
     if (licensed) {
       return true
     }
@@ -118,31 +136,77 @@ export function Blocklists() {
         </div>
 
         <p className="format-hint">{formatHints[exportFormat]}</p>
+        <p className="format-hint">{destinations[exportFormat]}</p>
+        {!!issues.length && (
+          <div className="format-warning" role="alert">
+            {issues.length} requirements conflict or cannot be confirmed.{' '}
+            <Link to="/app/impact">Review impact</Link> or change the format.
+            <details>
+              <summary>See affected hostnames</summary>
+              {issues.map((i) => (
+                <p key={i.host + i.kind}>
+                  {i.host} · {i.verdict}
+                </p>
+              ))}
+            </details>
+          </div>
+        )}
         <div className="export-details">
-          <span><strong>{activeDomains.length}</strong> blocking domains</span>
-          <span><strong>{activeAllowed.length}</strong> allow exceptions</span>
+          <span>
+            <strong>{activeDomains.length}</strong> blocking domains
+          </span>
+          <span>
+            <strong>{activeAllowed.length}</strong> allow exceptions
+          </span>
           <span>Preview: first 12 lines</span>
         </div>
-        {(exportFormat === 'hosts' || exportFormat === 'plain') && <p className="format-warning" role="note">
-          {exportFormat === 'hosts' ? 'Hosts files match exact names only; unlisted subdomains are not blocked.' : 'Plain lists rely on your blocker’s matching behavior.'}
-          {activeAllowed.length > 0 && ' This format cannot express allow rules. If your blocker blocks a parent domain, add the allowed subdomains to its own allowlist or choose AdGuard / Safari.'}
-        </p>}
-        {exportFormat === 'safari' && <p className="format-warning" role="note">Safari JSON requires a compatible content-blocker extension. Downloading this file does not install a blocker.</p>}
+        {(exportFormat === 'hosts' || exportFormat === 'plain') && (
+          <p className="format-warning" role="note">
+            {exportFormat === 'hosts'
+              ? 'Hosts files match exact names only; unlisted subdomains are not blocked.'
+              : 'Plain lists rely on your blocker’s matching behavior.'}
+            {activeAllowed.length > 0 &&
+              ' This format cannot express allow rules. If your blocker blocks a parent domain, add the allowed subdomains to its own allowlist or choose AdGuard / Safari.'}
+          </p>
+        )}
+        {exportFormat === 'safari' && (
+          <p className="format-warning" role="note">
+            Safari JSON requires a compatible content-blocker extension. Downloading this file does
+            not install a blocker.
+          </p>
+        )}
 
         <pre className="export-preview" aria-label="Export preview">
-          {licensed ? exportPreview : `${exportPreview}\n# Sign in and buy lifetime access to export the full list.`}
+          {licensed
+            ? exportPreview
+            : `${exportPreview}\n# Sign in and buy lifetime access to export the full list.`}
         </pre>
 
         <div className="button-row">
-          <button className="primary-button" type="button" disabled={checkoutLoading} onClick={downloadRules}>
+          <button
+            className="primary-button"
+            type="button"
+            disabled={checkoutLoading}
+            onClick={downloadRules}
+          >
             {licensed ? <Download size={17} /> : <KeyRound size={17} />}
             {licensed ? 'Download file' : checkoutLoading ? 'Starting…' : 'Buy to download'}
           </button>
-          <button className="secondary-button" type="button" disabled={checkoutLoading} onClick={copyRules}>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={checkoutLoading}
+            onClick={copyRules}
+          >
             <Clipboard size={17} />
             Copy to clipboard
           </button>
-          <button className="secondary-button" type="button" disabled={checkoutLoading} onClick={downloadProfile}>
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={checkoutLoading}
+            onClick={downloadProfile}
+          >
             <Download size={17} />
             iOS setup notes
           </button>
@@ -244,7 +308,9 @@ function ExceptionList({
       return
     }
     if (normalized && kind === 'block' && isDomainBlocked(normalized, allowDomains).blocked) {
-      setError(`${normalized} is covered by an allow exception. Remove that exception before adding a block.`)
+      setError(
+        `${normalized} is covered by an allow exception. Remove that exception before adding a block.`,
+      )
       return
     }
     const added = addException(kind, trimmed)

@@ -1,10 +1,11 @@
+import { guest, libraryKey as storageKey } from './workspace'
 import { z } from 'zod'
 import { createPolicyBackup, parsePolicyBackup } from './policy-backup'
 import type { RulesSettings } from './rules-storage'
 
 export class LibraryError extends Error {}
 
-const storageKey = 'aegis.policy-library.v1'
+let temporary: SavedPolicy[] = []
 export const libraryLimit = 10
 const entriesSchema = z
   .array(
@@ -17,6 +18,12 @@ const entriesSchema = z
   )
   .max(libraryLimit)
 export type SavedPolicy = z.infer<typeof entriesSchema>[number]
+const metadata = z.object({
+  id: z.uuid(),
+  name: z.string().max(80),
+  createdAt: z.iso.datetime({ offset: true }),
+})
+export type LibraryEntry = z.infer<typeof metadata> & { backup?: SavedPolicy['backup'] }
 export type LibraryChange =
   | { action: 'save'; name: string; requestId: string; backup: SavedPolicy['backup'] }
   | { action: 'delete'; id: string }
@@ -25,11 +32,18 @@ export function prepareSave(name: string, rules: RulesSettings): LibraryChange {
   const raw = createPolicyBackup(rules)
   // Never evict an older save for a new copy the importer cannot restore.
   parsePolicyBackup(raw)
-  return { action: 'save', name: name.trim(), requestId: crypto.randomUUID(), backup: JSON.parse(raw) }
+  return {
+    action: 'save',
+    name: name.trim(),
+    requestId: crypto.randomUUID(),
+    backup: JSON.parse(raw),
+  }
 }
 
 function updateBrowserLibrary(change?: LibraryChange) {
-  const entries = entriesSchema.parse(JSON.parse(localStorage.getItem(storageKey) ?? '[]'))
+  const entries = guest
+    ? temporary
+    : entriesSchema.parse(JSON.parse(localStorage.getItem(storageKey) ?? '[]'))
   if (!change) return entries
   const next =
     change.action === 'delete'
@@ -43,7 +57,8 @@ function updateBrowserLibrary(change?: LibraryChange) {
           },
           ...entries.filter((entry) => entry.id !== change.requestId),
         ].slice(0, libraryLimit)
-  localStorage.setItem(storageKey, JSON.stringify(next))
+  if (guest) temporary = next
+  else localStorage.setItem(storageKey, JSON.stringify(next))
   return next
 }
 
@@ -54,7 +69,11 @@ const errors: Record<number, string> = {
   429: 'Too many requests. Please try again in a minute.',
 }
 
-export async function accessLibrary(token: string | null, signal: AbortSignal, change?: LibraryChange) {
+export async function accessLibrary(
+  token: string | null,
+  signal: AbortSignal,
+  change?: LibraryChange,
+): Promise<LibraryEntry[]> {
   if (token === null) {
     try {
       // Serialize read-modify-write across dashboard tabs where supported.
@@ -67,9 +86,12 @@ export async function accessLibrary(token: string | null, signal: AbortSignal, c
       )
     }
   }
-  const response = await fetch('/api/policy-history', {
+  const response = await fetch('/api/policy-history?v=2', {
     method: change ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + token, ...(change && { 'Content-Type': 'application/json' }) },
+    headers: {
+      Authorization: 'Bearer ' + token,
+      ...(change && { 'Content-Type': 'application/json' }),
+    },
     body: change ? JSON.stringify(change) : undefined,
     signal,
   })
@@ -77,5 +99,26 @@ export async function accessLibrary(token: string | null, signal: AbortSignal, c
     throw new LibraryError(
       errors[response.status] ?? 'Account storage is unavailable. Please try again.',
     )
-  return entriesSchema.parse((await response.json()).entries)
+  return metadata
+    .array()
+    .max(libraryLimit)
+    .parse((await response.json()).entries)
+}
+
+export async function loadCopy(entry: LibraryEntry, token: string | null, signal: AbortSignal) {
+  if (entry.backup && !token) return entry.backup
+  if (!token) throw new LibraryError('Missing local copy.')
+  const response = await fetch('/api/policy-history?v=2&id=' + encodeURIComponent(entry.id), {
+    headers: { Authorization: 'Bearer ' + token },
+    signal,
+  })
+  if (!response.ok)
+    throw new LibraryError(
+      response.status === 404
+        ? 'Copy no longer available. Refresh your list.'
+        : 'Could not retrieve this copy.',
+    )
+  const result = entriesSchema.element.parse((await response.json()).entry)
+  if (result.id !== entry.id) throw new LibraryError('Unexpected response. Refresh your library.')
+  return result.backup
 }

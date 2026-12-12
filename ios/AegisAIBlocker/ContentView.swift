@@ -5,7 +5,6 @@ struct ContentView: View {
     @State private var enabledCategories = Set(RuleStore.categories.map(\.id))
     @State private var strictMode = false
     @State private var testerValue = "chatgpt.com"
-    @State private var licenseActive = true
     @State private var copied = false
 
     private var activeDomains: [String] {
@@ -28,10 +27,11 @@ struct ContentView: View {
                     categorySection
                     testerSection
                     exportSection
-                    licenseSection
+                    guidanceSection
                 }
                 .padding(18)
             }
+            .onChange(of: exportText) { _, _ in copied = false }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Aegis AI Blocker")
             .toolbar {
@@ -57,9 +57,9 @@ struct ContentView: View {
                     .background(.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Protection live")
+                    Text("Rule preview")
                         .font(.title2.weight(.bold))
-                    Text("Known limitation: new AI services need rule updates.")
+                    Text("This companion prepares rules for a compatible blocker. It does not filter traffic on this device.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -79,7 +79,7 @@ struct ContentView: View {
 
     private var categorySection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Blocklists")
+            Text("Choose categories")
                 .font(.headline)
 
             ForEach(RuleStore.categories) { category in
@@ -116,11 +116,11 @@ struct ContentView: View {
                 .textFieldStyle(.roundedBorder)
 
             HStack {
-                Image(systemName: matchedDomain == nil ? "checkmark.circle.fill" : "nosign")
-                Text(matchedDomain.map { "Blocked by \($0)" } ?? "Allowed by current rules")
+                Image(systemName: "magnifyingglass")
+                Text(RuleStore.normalizedDomain(testerValue).isEmpty ? "Enter a valid website address." : (matchedDomain.map { "Would match \($0)" } ?? "No matching rule in the preview."))
                     .font(.subheadline.weight(.semibold))
             }
-            .foregroundStyle(matchedDomain == nil ? .teal : .red)
+            .foregroundStyle(.secondary)
         }
         .cardStyle()
     }
@@ -140,7 +140,7 @@ struct ContentView: View {
 
             HStack {
                 Button {
-                    UIPasteboard.general.string = exportText
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": exportText]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
                     copied = true
                 } label: {
                     Label(copied ? "Copied" : "Copy DNS rules", systemImage: "doc.on.doc")
@@ -156,25 +156,17 @@ struct ContentView: View {
         .cardStyle()
     }
 
-    private var licenseSection: some View {
+    private var guidanceSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "key.horizontal.fill")
-                    .foregroundStyle(.orange)
-                Text("Lifetime license")
-                    .font(.headline)
-                Spacer()
-                Text(licenseActive ? "Unlocked" : "Inactive")
-                    .font(.caption.weight(.bold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(licenseActive ? .teal.opacity(0.14) : .red.opacity(0.12), in: Capsule())
-            }
-
-            Button(licenseActive ? "Deactivate demo" : "Activate demo") {
-                licenseActive.toggle()
-            }
-            .buttonStyle(.bordered)
+            Label("How to use your export", systemImage: "square.and.arrow.up")
+                .font(.headline)
+            Text("Copy or share these rules, then import them into a compatible DNS filter. Turn the filter on and test it there.")
+            Text("The tester runs locally. It cannot confirm which rules another app installed. Copied rules stay on this device and expire from the clipboard after five minutes.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Text("Rule pack \(RuleStore.version)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .cardStyle()
     }

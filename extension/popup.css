@@ -66,3 +66,29 @@ a { color: #245c43; }
 .notice { background: #e8eddf; color: #234b36; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 [hidden] { display: none !important; }
+.receipt-bar, .actions, .requirement { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.receipt-bar { font-size: 10px; color: var(--muted); margin: 10px 1px 14px; }
+.receipt-bar button, .actions button, .requirement button, #apply-import, #save-proof {
+  padding: 7px 9px; border: 1px solid #b9c9b9; border-radius: 7px; background: #fffefa; font-size: 11px; color: #164835; font-weight: 650;
+}
+.review { border: 1px solid var(--line); background: #fffefa; padding: 13px; border-radius: 13px; }
+.review h1 { font-size: 14px; margin: 0 0 10px; }
+.review p, .scope, .exceptions a, .exceptions input[type=file] { font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; max-width: 100%; }
+#trace, .scope { color: #41594c; margin-bottom: 0; }
+.scope:empty { display: none; }
+.actions { margin-top: 9px; }
+.actions button { flex: 1; }
+.requirement { border-top: 1px solid var(--line); margin-top: 9px; padding-top: 8px; font-size: 11px; overflow-wrap: anywhere; }
+.requirement[data-conflict=true], #trace[data-blocked=true] { color: #844518; }
+.review summary { cursor: pointer; margin-top: 12px; font-size: 11px; color: #814d1b; font-weight: 650; }
+.review details p { margin: 6px 0; }
+pre { padding: 10px; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 175px; overflow-y: auto; font-size: 10px; line-height: 1.5; background: #e9eee4; border-radius: 8px; }
+#apply-import, #save-proof { display: block; background: var(--accent); color: white; margin: 10px 0; }
+@media (prefers-reduced-motion: no-preference) {
+  button, .protection { transition: background-color 150ms, border-color 150ms; }
+}
+
+.requirement button { white-space: nowrap; flex-shrink: 0; }
+#profile { display: block; font-size: 11px; margin-top: 8px; color: #e5efdd; }
+#review-exception { border: 0; background: transparent; color: var(--accent); padding: 9px 0 3px; font-size: 11px; font-weight: 650; }
+.protection[data-state="error"] .status-dot { background: #fbd6b2; }

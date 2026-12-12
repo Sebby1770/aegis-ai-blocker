@@ -1,0 +1,13 @@
+{
+  "attempts": [],
+  "setup": [],
+  "recoveriesMs": [],
+  "rejected": 0,
+  "unsupported": 0,
+  "unexpectedDisclosures": 0,
+  "requiredToolFailures": 0,
+  "lostRecovery": false,
+  "teams": [],
+  "comparisons": [],
+  "costs": null
+}

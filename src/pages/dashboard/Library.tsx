@@ -1,3 +1,5 @@
+import { guest } from '../../lib/workspace'
+import { sharingCopy, compileImpact } from '../../lib/impact'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Bookmark, Cloud, Download, HardDrive, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from '../../components/Link'
@@ -10,7 +12,8 @@ import {
   LibraryError,
   prepareSave,
   type LibraryChange,
-  type SavedPolicy,
+  type LibraryEntry,
+  loadCopy,
 } from '../../lib/policy-library'
 import { policies } from '../../lib/policies'
 import { useRules } from '../../lib/rules-context'
@@ -35,9 +38,14 @@ export function Library() {
         <div className="library-location" role="group" aria-label="Save location">
           <button type="button" aria-pressed={!account} onClick={() => setAccount(false)}>
             <HardDrive size={16} />
-            This browser
+            {guest ? 'Guest session' : 'This browser'}
           </button>
-          <button type="button" aria-pressed={account} onClick={() => setAccount(true)}>
+          <button
+            type="button"
+            disabled={guest}
+            aria-pressed={account}
+            onClick={() => setAccount(true)}
+          >
             <Cloud size={16} />
             Account
           </button>
@@ -73,14 +81,21 @@ type Review = { id: string; policy: PolicyImport } | { id: string; deleting: tru
 function PolicyList({ token }: { token: string | null }) {
   const rules = useRules()
   const { licensed, showToast, userEmail } = useSaas()
+  const [baseline, setBaseline] = useState<{
+    id: string
+    name: string
+    settings: PolicyImport['settings']
+  }>()
+  const [consent, setConsent] = useState(false)
   const [name, setName] = useState('')
-  const [entries, setEntries] = useState<SavedPolicy[]>([])
+  const [entries, setEntries] = useState<LibraryEntry[]>([])
   const [review, setReview] = useState<Review | null>(null)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const [failedChange, setFailedChange] = useState<LibraryChange>()
   const controller = useRef<AbortController | null>(null)
-  const current = policies.find((policy) => policy.id === rules.activePolicyId)?.name ?? 'Custom policy'
+  const current =
+    policies.find((policy) => policy.id === rules.activePolicyId)?.name ?? 'Custom policy'
 
   const run = useCallback(
     async (change?: LibraryChange) => {
@@ -94,10 +109,14 @@ function PolicyList({ token }: { token: string | null }) {
         const next = await accessLibrary(token, request.signal, change)
         if (controller.current !== request) return
         setEntries(next)
+        setBaseline(undefined)
         setReview(null)
         setFailedChange(undefined)
         if (change) {
-          if (change.action === 'save') setName('')
+          if (change.action === 'save') {
+            setName('')
+            setConsent(false)
+          }
           showToast(change.action === 'save' ? 'Policy saved' : 'Saved copy deleted')
         }
       } catch (cause) {
@@ -127,25 +146,63 @@ function PolicyList({ token }: { token: string | null }) {
 
   function save(event: FormEvent) {
     event.preventDefault()
-    if (busy || !name.trim()) return
+    if (busy || !name.trim() || (token && !consent)) return
     try {
-      void run(prepareSave(name, rules))
+      void run(prepareSave(name, token ? sharingCopy(rules) : rules))
     } catch {
-      setError('Could not create a restorable copy. Check the size of your exceptions and try again.')
+      setError(
+        'Could not create a restorable copy. Check the size of your exceptions and try again.',
+      )
     }
   }
 
-  function preview(entry: SavedPolicy) {
+  async function preview(entry: LibraryEntry, compare = false) {
+    const request = new AbortController()
+    controller.current?.abort()
+    controller.current = request
+    setBusy(true)
+    setError('')
     try {
-      const policy = parsePolicyBackup(JSON.stringify(entry.backup))
-      setReview({ id: entry.id, policy })
-    } catch {
-      setError('This saved policy is damaged or incompatible. Your current settings are unchanged.')
+      const backup = await loadCopy(
+        entry,
+        token,
+        AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
+      )
+      if (controller.current !== request) return
+      const policy = parsePolicyBackup(JSON.stringify(backup))
+      if (token) {
+        policy.settings.mustWork = rules.mustWork
+        policy.settings.mustBlock = rules.mustBlock
+      }
+      if (compare) setBaseline({ id: entry.id, name: entry.name, settings: policy.settings })
+      else {
+        setBaseline(undefined)
+        setReview({ id: entry.id, policy })
+      }
+    } catch (cause) {
+      if (controller.current === request)
+        setError(
+          cause instanceof LibraryError
+            ? cause.message
+            : 'Could not open this copy. Your settings are unchanged.',
+        )
+    } finally {
+      if (controller.current === request) setBusy(false)
     }
   }
 
-  async function exportSaved(entry: SavedPolicy, policy: PolicyImport) {
+  async function exportSaved(entry: LibraryEntry, policy: PolicyImport) {
     if (!token || busy) return
+    if (
+      compileImpact(policy.settings)
+        .check(policy.settings.exportFormat)
+        .some((c) => c.verdict !== 'pass')
+    ) {
+      setError(
+        'Your local requirements conflict with this copy or cannot be confirmed for its format. Review in Impact before exporting.',
+      )
+      return
+    }
     const request = new AbortController()
     controller.current = request
     setBusy(true)
@@ -194,7 +251,7 @@ function PolicyList({ token }: { token: string | null }) {
             <button
               className="primary-button"
               type="submit"
-              disabled={busy || !name.trim() || !!failedChange}
+              disabled={busy || !name.trim() || !!failedChange || (!!token && !consent)}
             >
               <Plus size={16} />
               Save
@@ -203,9 +260,27 @@ function PolicyList({ token }: { token: string | null }) {
           <p>
             {token
               ? 'Saves settings and domain exceptions to ' + userEmail + '.'
-              : 'Saved here until you clear this browser’s site data.'}{' '}
+              : guest
+                ? 'Temporary copies disappear on reload or exit.'
+                : 'Saved here until you clear this browser’s site data.'}{' '}
             Keeps the latest {libraryLimit} copies.
           </p>
+          {token && (
+            <>
+              <details className="sharing-fields">
+                <summary>Preview settings shared with your account</summary>
+                <pre>{JSON.stringify(sharingCopy(rules), null, 2)}</pre>
+              </details>
+              <label className="sharing-consent">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                />{' '}
+                Save the name, preferences and exceptions shown above. Checks stay local.
+              </label>
+            </>
+          )}
         </form>
       </section>
       <section className="panel library-list" aria-label="Saved copies" aria-busy={busy}>
@@ -265,7 +340,9 @@ function PolicyList({ token }: { token: string | null }) {
                   className="secondary-button"
                   aria-expanded={!!selected && 'policy' in selected}
                   disabled={busy}
-                  onClick={() => (selected && 'policy' in selected ? setReview(null) : preview(entry))}
+                  onClick={() =>
+                    selected && 'policy' in selected ? setReview(null) : preview(entry)
+                  }
                 >
                   {selected && 'policy' in selected ? 'Close' : 'Review'}
                 </button>
@@ -281,7 +358,31 @@ function PolicyList({ token }: { token: string | null }) {
               </div>
               {selected && 'policy' in selected && (
                 <fieldset disabled={busy}>
+                  {entries.length > 1 && (
+                    <label className="library-compare">
+                      Compare this copy with
+                      <select
+                        aria-label="Compare this copy with"
+                        value={baseline?.id ?? ''}
+                        onChange={(e) => {
+                          const other = entries.find((item) => item.id === e.target.value)
+                          if (other) void preview(other, true)
+                          else setBaseline(undefined)
+                        }}
+                      >
+                        <option value="">Current draft</option>
+                        {entries
+                          .filter((item) => item.id !== entry.id)
+                          .map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name} · {new Date(item.createdAt).toLocaleString()}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                  )}
                   <RestorePreview
+                    baseline={baseline}
                     pending={selected.policy}
                     cancel={() => setReview(null)}
                     restore={() => {

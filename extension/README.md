@@ -1,100 +1,38 @@
-# Aegis Enforcer (browser extension)
+# Aegis Enforcer for Chromium
 
-Where the website *exports* blocklists and the dashboard *builds* them, this
-extension **enforces** them — it actually blocks AI services live in your
-browser using Chrome's `declarativeNetRequest` engine (the same primitive
-uBlock Origin Lite uses).
+## Install and use
 
-Pick a value in the popup — Focus, Child-safe, School exam, Strict no-AI — and
-the matching AI domains are blocked in real time. Switch modes or hit Pause and
-enforcement updates instantly. Add per-domain exceptions (always allow / also
-block) right from the popup, and the rule pack keeps itself current: the worker
-refreshes it from this repository every six hours, so new AI domains get blocked
-without waiting for an extension update.
+Download the preview ZIP from the repository's installer workflow, extract it, open the browser's Extensions page, enable Developer mode and use **Load unpacked** on the folder containing `manifest.json`. Pin Aegis. The public store listing still requires review.
 
-## Install the preview without a terminal
+The first policy is Strict no-AI. Pick a preset, or import a v1 Aegis JSON backup under **Import a policy or view proof**. Review additions and removals first. Import resumes the policy and preserves existing local requirements. A different catalog version, unknown categories, conflicting requirements, malformed or overlapping entries or a list over 500 hosts prevents import. Custom policies use the category selection and strict setting in the backup.
 
-Download `Aegis-Browser-Extension.zip` from the preview build artifacts and unzip
-it. Open Chrome/Edge/Brave's Extensions page, turn on Developer mode, choose
-**Load unpacked**, and select the extracted folder containing `manifest.json`.
-Pin Aegis and choose your policy. A browser-store listing is not published yet.
+**Check a site** evaluates a hostname locally without visiting it. A parent block also covers its subdomains. A higher-priority allow exception applies to its named host and descendants. The editor shows the actual scope before you add one. For compatibility, an exception starting with `www.` uses the base domain. Requirements preserve the exact hostname. A browser exception cannot override an operating-system or network filter.
 
-The popup confirms rules applied by the browser. Errors leave the previous rules
-in place and offer Retry. Pause for 5 minutes, 15 minutes, 1 hour, or until you
-resume; **custom blocks remain active during policy pauses**. Timed pauses recover
-when the browser wakes or starts. Changes apply to new requests; reload pages
-that were already open. The popup does not claim to measure browsing activity.
+Choose **Must keep working** or **Must stay blocked** to check the candidate policy and future updates. These are tests only. A failed check keeps the previous browser rules and lets you review exceptions or discard pending edits. A pause keeps explicit custom blocks in place. Timed pauses recover on browser startup. An assertion that would fail during a pause or after resuming prevents that change.
 
-`controller.js` serializes updates and records only confirmed rule snapshots.
-`state.js` validates settings and bounds exceptions. Slow network refreshes run
-outside the update queue, and newer bundled packs supersede older cached packs.
+## Check and recover
 
-## How it works
+After a change Aegis reads Chromium's dynamic rules back and compares every semantic field against the candidate. The popup provides an exportable local receipt containing the revision, check time, kind, pack version, pack fingerprint and installed rule fingerprint. Protect these fingerprints as potentially identifying information. Readback establishes the installed dynamic rules for this extension profile. Use a separate controlled request to confirm an actual connection. Existing tabs may need reloading.
 
-```
-ai-services.json ──(npm run generate:rules)──▶ extension/rules/pack.json (bundled)
-                                                        │
-GitHub raw (same file, main branch) ──▶ pack-validate.js ┤  ◀── 6-hourly alarm
-                                                        ▼
-popup.js ──(policy/pause/exceptions via chrome.storage)─┤
-                                                        ▼
-                          background.js ──▶ enforce.js (pure, tested)
-                                                        │
-                                       declarativeNetRequest.updateDynamicRules
-                                                        ▼
-                                           live blocking in the browser
-```
+**Undo last change** recompiles the previous snapshot for the same pack, checks the expected fingerprint and records a new revision after readback. Expired pauses cannot be restored. On failed readback or a status write error, Aegis attempts to restore and recheck the earlier browser rules. If it cannot verify them the popup reports uncertainty. **Retry** reconciles the selected policy with the browser.
 
-- **`enforce.js`** — the pure brain. `resolveBlockedDomains(pack, state)` mirrors
-  the website's `resolveRules` (policy → categories, strict mode → strict-only
-  services, allow-exceptions win); `buildDnrRules` compiles the result into DNR
-  rules (block priority 1, allow priority 2). Unit-tested in `enforce.test.ts`.
-- **`pack-validate.js`** — the safety gate for the self-updating pack. Every
-  remote (and stored) pack passes through `sanitizePack` before it can touch
-  enforcement: malformed entries are dropped, domains are canonicalized with
-  `toValidDomain`, and hard caps bound the ruleset (≤20 policies, ≤500 services,
-  ≤50 domains per service, ≤2000 total domains) so a compromised or corrupted
-  download can never balloon the rules or crash the worker. Remote fetches are
-  additionally size-capped (≤1 MB body, streamed and abandoned if exceeded) and
-  version-guarded (a fetched pack is only accepted when newer than the current
-  one, so a compromised source cannot force a downgrade). Falls back to the
-  bundled pack when the remote copy fails validation. Unit-tested in
-  `pack-validate.test.ts`.
-- **`background.js`** — the service worker. Reapplies rules on install, startup,
-  and any settings change; refreshes the remote pack on a 6-hour
-  `chrome.alarms` schedule (network errors are swallowed — the current pack
-  keeps enforcing); sets the toolbar badge to the blocked-domain count.
-- **`popup.{html,css,js}`** — the mode picker, plus per-domain exceptions
-  (allow wins over block; adding a domain to one list removes it from the
-  other), the pack's version/freshness readout, and a manual refresh button.
-  Only writes to `chrome.storage`; the worker reacts.
-- **`config.js`** — the remote pack URL (GitHub raw, `main` branch).
-- **`rules/pack.json`** — generated from the same rule pack as everything else,
-  so enforcement can never drift from the dashboard. Never hand-edit it. It is
-  both the bundled fallback and the file the self-update fetches.
+Removing the extension removes its browser rules and local settings. Desktop hosts-file entries need separate removal in Aegis Desktop.
 
-## Install (unpacked, for development)
+## Privacy and permissions
 
-1. Run `npm run generate:rules` in the repo root to (re)generate `rules/pack.json`.
-2. Open `chrome://extensions`, enable **Developer mode**.
-3. Click **Load unpacked** and select this `extension/` folder.
-4. Pin **Aegis Enforcer** and open the popup to choose a policy.
+Aegis requests declarative network rules, local storage and alarms. It needs no host, tab or history permissions. The popup does not transmit pasted URLs, local requirements or browsing history. The optional pilot page requires explicit pairing with an operator-chosen dashboard. It exchanges a public key, pairing data and assignments, and reports the revision, status, adapter version, timestamp and artifact digest on a decision. Disconnect and revoke the profile on the dashboard to end pairing. This leaves the installed rules unchanged.
 
-Works in Chrome, Edge, Brave, and other Chromium browsers. Firefox support needs
-the standard `browser_specific_settings` block.
+Support and issue reporting are available at [GitHub Issues](https://github.com/Sebby1770/aegis-ai-blocker/issues). Remove private names, keys and receipts from public reports.
 
-## Defaults & scope
+## Signed catalog operations
 
-- Default policy on install is **Strict no-AI**, so it protects out of the box.
-- It requests **no host permissions at all**: block/allow `declarativeNetRequest`
-  rules are evaluated by the browser itself and need none. The extension cannot
-  read page content on any site, and it never sends data anywhere.
+This preview trusts the bundled catalog. The offline trust map in `config.js` is empty, so unsigned downloads and legacy cached packs cannot replace it. An operator can enable the signed channel as follows.
 
-## Icons
+1. Generate an Ed25519 private key offline. Keep it outside the checkout. Run the catalog review and regenerate the bundled pack. On an isolated signing machine run `node scripts/sign-extension-pack.mjs <offline-key.pem> <key-id> <counter> <ISO-expiry> <minimum-client-version> <new-output.json>`. This creates a new envelope and prints only public key material.
+2. Verify the public key independently. Pin the raw base64 key by ID in `RELEASE_KEYS` in a reviewed extension build and distribute that build through a trusted channel. Publish the envelope at the fixed HTTPS URL in `config.js`. Retain the signed envelope and exact pack by SHA-256 for recovery.
+3. With a key pinned, a six-hour alarm or manual check fetches a bounded envelope without credentials. The worker verifies its Ed25519 signature, payload SHA-256, schema, client minimum, expiry, increasing sequence, catalog version, limits, required hosts and Chromium readback before promotion. An installed signed pack can continue offline after its distribution expiry. A newer bundled version takes priority.
+4. For key rotation, ship both trusted public keys, switch to the new signer and then retire the old key in a further trusted extension update. For revocation, remove the compromised key and ship an independently trusted bundled pack. To restore earlier rule content, publish the reviewed known-good rules under a newer catalog version and a higher signed counter.
 
-`icons/icon-{16,48,128}.png` are generated — deterministic, dependency-free —
-by `node scripts/generate-extension-icons.mjs` (a minimal hand-rolled PNG
-encoder drawing the Aegis shield mark). They're wired into `manifest.json`
-(`icons` + `action.default_icon`), which satisfies the Chrome Web Store's PNG
-icon requirement. Re-run the script if the mark ever changes; never edit the
-PNGs by hand.
+## Maintainer checks
+
+Run `npm run generate:rules`, `npx vitest run extension`, `node scripts/test-chromium.mjs`, `node scripts/test-extension-popup.mjs` and `npm run package:extension`. The browser tests use fresh Chromium profiles. The archive uses an explicit file allowlist, fixed file timestamps and a SHA-256 sidecar. Compare repeat builds on the same platform. PowerShell and Unix ZIP tools can encode archives differently.

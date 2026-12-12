@@ -1,3 +1,4 @@
+import { compileImpact } from '../../lib/impact'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -76,24 +77,22 @@ const devices = [
 ]
 
 export function Setup() {
-  const {
-    session,
-    configured,
-    licensed,
-    checkoutLoading,
-    startCheckout,
-    showToast,
-  } = useSaas()
-  const {
-    activeDomains,
-    activeAllowed,
-    activePolicyId,
-  } = useRules()
+  const { session, configured, licensed, checkoutLoading, startCheckout, showToast } = useSaas()
+  const rules = useRules()
+  const { activeDomains, activeAllowed, activePolicyId } = rules
   const [deviceId, setDeviceId] = useState('browser')
   const device = devices.find((entry) => entry.id === deviceId) ?? devices[0]!
   const policy = rulePack.policies.find((entry) => entry.id === activePolicyId)
 
   function downloadForDevice() {
+    if (
+      compileImpact(rules)
+        .check(device.format)
+        .some((c) => c.verdict !== 'pass')
+    ) {
+      showToast('This format cannot meet all checks. Review requirements in Exports.')
+      return
+    }
     if (!licensed) {
       void startCheckout()
       return
@@ -119,7 +118,9 @@ export function Setup() {
       <header className="topbar overview-heading">
         <div>
           <h1>Overview</h1>
-          <p className="topbar-copy">Configure your rules here, then install them where you browse.</p>
+          <p className="topbar-copy">
+            Configure your rules here, then install them where you browse.
+          </p>
         </div>
         <Link to="/app/protection" className="secondary-button">
           <SlidersHorizontal size={16} />
@@ -132,7 +133,10 @@ export function Setup() {
       <section className="setup-app-first" aria-label="Install Aegis">
         <div>
           <h2>Get Aegis on your devices</h2>
-          <p>Choose a policy in the Mac app, Windows app or browser extension. Each has its own settings.</p>
+          <p>
+            Choose a policy in the Mac app, Windows app or browser extension. Each has its own
+            settings.
+          </p>
         </div>
         <Link to="/install" className="primary-button">
           Get the app <ArrowRight size={17} />
@@ -159,11 +163,7 @@ export function Setup() {
                 <p>One policy. A format for every environment.</p>
               </div>
             </div>
-            <div
-              className="setup-device-picker"
-              role="group"
-              aria-label="Device type"
-            >
+            <div className="setup-device-picker" role="group" aria-label="Device type">
               {devices.map(({ id, label, Icon }) => (
                 <button
                   key={id}
@@ -201,22 +201,14 @@ export function Setup() {
               </a>
             )}
           </div>
-          <aside
-            className="setup-download-card"
-            aria-label="Prepare your download"
-          >
+          <aside className="setup-download-card" aria-label="Prepare your download">
             <span className="setup-step-number">02 / PREPARE YOUR RULES</span>
             <div className="setup-download-icon">
               <Download size={26} />
             </div>
-            <h3>
-              {device.id === 'iphone'
-                ? 'iOS setup notes'
-                : exportLabels[device.format]}
-            </h3>
+            <h3>{device.id === 'iphone' ? 'iOS setup notes' : exportLabels[device.format]}</h3>
             <p>
-              {activeDomains.length} domains · {activeAllowed.length} allow
-              exceptions
+              {activeDomains.length} domains · {activeAllowed.length} allow exceptions
             </p>
             <div className="setup-file-line">
               <span>Policy</span>

@@ -1,9 +1,12 @@
+import { guest } from '../lib/workspace'
+import { compileImpact } from '../lib/impact'
 import { useEffect, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
   LockKeyhole,
   LayoutDashboard,
+  ScanSearch,
   Library,
   FileDown,
   HardDrive,
@@ -22,6 +25,7 @@ import './dashboard.css'
 
 const navItems = [
   { to: '/app', label: 'Overview', Icon: LayoutDashboard },
+  { to: '/app/impact', label: 'Impact', Icon: ScanSearch },
   { to: '/app/protection', label: 'Protection', Icon: ShieldCheck },
   { to: '/app/blocklists', label: 'Exports', Icon: FileDown },
   { to: '/app/library', label: 'Library', Icon: Library },
@@ -32,8 +36,10 @@ type CheckoutBanner = 'activating' | 'pending' | 'active' | 'cancelled' | null
 
 export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname().replace(/\/$/, '') || '/'
-  const { licensed, session, checkoutLoading, startCheckout, refreshEntitlement, showToast } = useSaas()
-  const { activeDomains, activeAllowed, exportFormat } = useRules()
+  const { licensed, session, checkoutLoading, startCheckout, refreshEntitlement, showToast } =
+    useSaas()
+  const rules = useRules()
+  const { activeDomains, activeAllowed, exportFormat } = rules
   const [online, setOnline] = useState(navigator.onLine)
 
   useEffect(() => {
@@ -88,6 +94,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   }, [checkoutBanner, licensed, refreshEntitlement, session])
 
   const downloadRules = () => {
+    if (
+      compileImpact(rules)
+        .check(exportFormat)
+        .some((c) => c.verdict !== 'pass')
+    ) {
+      showToast('Check your requirements in Exports before downloading.')
+      return
+    }
     downloadText(
       `aegis-ai-blocker-${exportFormat}.${extensionForFormat(exportFormat)}`,
       buildExport(exportFormat, activeDomains, activeAllowed),
@@ -163,7 +177,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </span>
           <span>
             {online ? <HardDrive size={15} /> : <WifiOff size={15} />}
-            {online ? 'Editing in this browser' : 'Offline · local changes only'}
+            {guest
+              ? 'Guest · temporary session'
+              : online
+                ? 'Editing in this browser'
+                : 'Offline · local changes only'}
           </span>
         </div>
         {checkoutBanner && (

@@ -217,3 +217,46 @@
     padding: 18px;
   }
 }
+
+.sharing-fields {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.sharing-fields summary {
+  cursor: pointer;
+}
+.sharing-fields pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow: auto;
+}
+.library-composer form label.sharing-consent {
+  display: block;
+  margin-top: 10px;
+  line-height: 1.55;
+}
+.library-composer form .sharing-consent input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  vertical-align: middle;
+}
+
+.library-compare {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #284834;
+  font-size: 14px;
+  margin: 15px 0;
+}
+.library-compare select {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  color: inherit;
+  background: white;
+}

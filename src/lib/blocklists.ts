@@ -1,3 +1,5 @@
+import { canonicalHost } from '../../extension/hostname.js'
+export { canonicalHost }
 import rulesData from '../data/ai-services.json'
 import { matchDomainTrie, trieFor } from './domain-trie'
 
@@ -118,7 +120,7 @@ export function resolveRules(settings: {
 }
 
 export function isDomainBlocked(input: string, domains: string[]) {
-  const normalized = normalizeDomain(input)
+  const normalized = canonicalHost(input)
 
   if (!normalized) {
     return { blocked: false, matchedDomain: '' }
@@ -130,31 +132,11 @@ export function isDomainBlocked(input: string, domains: string[]) {
 }
 
 export function normalizeDomain(input: string) {
-  const trimmed = input.trim().toLowerCase()
-
-  if (!trimmed) {
-    return ''
-  }
-
-  try {
-    const withProtocol = trimmed.includes('://') ? trimmed : `https://${trimmed}`
-    return new URL(withProtocol).hostname.replace(/^www\./, '')
-  } catch {
-    return trimmed.replace(/^www\./, '').split('/')[0] ?? ''
-  }
+  return canonicalHost(input, false) ?? ''
 }
 
-// A plausible multi-label hostname: valid label characters only, at least one
-// dot, an alphabetic TLD. `normalizeDomain` is intentionally lenient (it
-// percent-encodes junk so the live checker degrades gracefully), so it is not
-// enough on its own to validate something a user typed into an exceptions box.
-const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
-
-// Returns the normalized form of `input` only if it looks like a real domain,
-// otherwise null. Use this to validate user-entered exception domains.
 export function toValidDomain(input: string): string | null {
-  const normalized = normalizeDomain(input)
-  return normalized && DOMAIN_RE.test(normalized) ? normalized : null
+  return canonicalHost(input, false)
 }
 
 // `allowed` are exception domains the user wants permitted even if a broader
@@ -191,13 +173,13 @@ export function buildExport(format: ExportFormat, domains: string[], allowed: st
       return JSON.stringify(
         [
           ...domains.map((domain) => ({
-            trigger: { 'url-filter': `^https?://([^/]+\\.)?${escapeRegex(domain)}(/|$)` },
+            trigger: { 'url-filter': `^https?://([^/]+\\.)?${escapeRegex(domain)}(:[0-9]+)?(/|$)` },
             action: { type: 'block' },
           })),
           // ignore-previous-rules must come last: Safari applies the final
           // matching rule, so this lifts the block for an allowed domain.
           ...allowed.map((domain) => ({
-            trigger: { 'url-filter': `^https?://([^/]+\\.)?${escapeRegex(domain)}(/|$)` },
+            trigger: { 'url-filter': `^https?://([^/]+\\.)?${escapeRegex(domain)}(:[0-9]+)?(/|$)` },
             action: { type: 'ignore-previous-rules' },
           })),
         ],

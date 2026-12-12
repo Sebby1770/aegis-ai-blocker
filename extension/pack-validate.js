@@ -1,3 +1,5 @@
+import { canonicalHost } from './hostname.js'
+
 // Defensive validation for rule packs the extension did not bundle itself
 // (fetched over the network for self-updates). Pure functions, no extension
 // APIs, shared with the unit tests. A pack that fails validation is rejected
@@ -18,27 +20,8 @@ export const LIMITS = {
 // misconfigured source cannot exhaust the worker's memory with a giant payload.
 export const MAX_PACK_BYTES = 1_000_000
 
-const DOMAIN_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
-
-// Canonicalizes user- or network-supplied text into a bare lowercase domain,
-// or returns null when it cannot be one.
 export function toValidDomain(value) {
-  if (typeof value !== 'string') {
-    return null
-  }
-
-  let text = value.trim().toLowerCase()
-  if (!text || text.length > 253) {
-    return null
-  }
-
-  text = text.replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
-  text = text.split(/[/?#]/)[0]
-  text = text.replace(/^www\./, '')
-  text = text.split('@').pop() ?? ''
-  text = text.split(':')[0] ?? ''
-
-  return DOMAIN_PATTERN.test(text) ? text : null
+  return canonicalHost(value, false)
 }
 
 function sanitizeString(value, maxLength = 200) {
@@ -77,7 +60,7 @@ function sanitizeService(raw, remainingDomainBudget) {
 
   const domains = []
   for (const entry of raw.domains.slice(0, LIMITS.maxDomainsPerService)) {
-    const domain = toValidDomain(entry)
+    const domain = canonicalHost(entry)
     if (domain && !domains.includes(domain) && domains.length < remainingDomainBudget) {
       domains.push(domain)
     }

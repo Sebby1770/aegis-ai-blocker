@@ -7,7 +7,12 @@ to the target Supabase project before enabling the account library. It uses the
 existing server-side Supabase credentials. Fresh installations can also use the
 complete [schema](../supabase/schema.sql).
 
-## Account API
+For the current app, also apply both later December migrations in order.
+The dashboard uses [history v2](backend-pilot.md#history-v2) to list metadata and
+fetch selected copies. Local checks stay on the device and in explicitly exported
+settings files. Account storage excludes those checks.
+
+## Account API v1
 
 Send a Supabase access token in the `Authorization: Bearer <token>` header.
 The server derives the owner from the verified token. All responses have

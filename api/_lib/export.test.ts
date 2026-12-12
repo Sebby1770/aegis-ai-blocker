@@ -135,3 +135,10 @@ it('preserves the original AdGuard default and explicit strict-mode export', asy
   expect(await strict.text()).toContain('||grammarly.com^')
   expect(from).not.toHaveBeenCalledWith('policy_history')
 })
+
+it('rejects local requirements in account export queries', async () => {
+  for (const key of ['mustWork', 'mustBlock']) {
+    expect((await download('?' + key + '=private.example.com')).status).toBe(400)
+  }
+  expect(from).not.toHaveBeenCalled()
+})

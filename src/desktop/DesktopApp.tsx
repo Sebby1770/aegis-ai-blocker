@@ -9,6 +9,8 @@ import {
   CircleHelp,
   CirclePower,
   Crosshair,
+  ClipboardCheck,
+  History,
   GraduationCap,
   Info,
   ListFilter,
@@ -34,22 +36,29 @@ import {
   serializeSettings,
   type RulesSettings,
 } from '../lib/rules-storage'
+import { checkDesktopDomain, compareDesktopRules } from './desktop-rules'
+import { compileImpact } from '../lib/impact'
+import { MAX_DESKTOP_ENTRIES } from './import-policy'
+import { Checks } from './Checks'
 import {
-  checkDesktopDomain,
-  compareDesktopRules,
-  desktopDomains,
-} from './desktop-rules'
+  readReceipt,
+  confirmedReceipt,
+  recoveryKey,
+  canRestore,
+} from './recovery'
 import { RuleReview } from './RuleReview'
 import type { DesktopStatus } from './types'
 
 const storageKey = 'aegis.desktop.preferences.v1'
 const views = [
   { id: 'protection', label: 'Protection', Icon: Shield },
+  { id: 'checks', label: 'Policy checks', Icon: ClipboardCheck },
   { id: 'exceptions', label: 'Exceptions', Icon: ListFilter },
+  { id: 'recovery', label: 'Recovery', Icon: History },
   { id: 'help', label: 'Setup & help', Icon: CircleHelp },
 ] as const
 type View = (typeof views)[number]['id']
-type Operation = 'apply' | 'disable' | 'check'
+type Operation = 'apply' | 'disable' | 'check' | 'undo'
 const icons: Record<string, typeof Shield> = {
   'strict-no-ai': LockKeyhole,
   focus: Crosshair,
@@ -88,17 +97,28 @@ export function DesktopApp() {
   const [operation, setOperation] = useState<Operation | null>(
     bridge ? 'check' : null,
   )
-  const [review, setReview] = useState(false)
+  const [review, setReview] = useState<'apply' | 'undo' | null>(null)
+  const [receipt, setReceipt] = useState(() =>
+    readReceipt(() => localStorage.getItem(recoveryKey)),
+  )
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [query, setQuery] = useState('chatgpt.com')
   const [drafts, setDrafts] = useState({ allow: '', block: '' })
-  const selectedDomains = useMemo(() => desktopDomains(settings), [settings])
+  const impact = useMemo(() => compileImpact(settings), [settings])
+  const selectedDomains = useMemo(() => [...impact.desktop], [impact])
+  const checks = impact.check('desktop')
+  const conflicts = checks.filter(({ verdict }) => verdict !== 'pass').length
   const known = status && !status.unavailable ? status : null
   const changes = useMemo(
     () => (known ? compareDesktopRules(known.domains, selectedDomains) : null),
     [known, selectedDomains],
   )
+  const undoChanges =
+    receipt && known && canRestore(receipt, known)
+      ? compareDesktopRules(known.domains, receipt.previous)
+      : null
+  const reviewed = review === 'undo' ? undoChanges : changes
   const busy = operation !== null
   const pending = Boolean(
     changes && (changes.added.length || changes.removed.length),
@@ -109,7 +129,9 @@ export function DesktopApp() {
     settings.allowDomains.length + settings.blockDomains.length
   const test = checkDesktopDomain(query, known?.domains ?? [])
   const applyLabel = known?.enabled ? 'Apply changes' : 'Turn protection on'
-  const canApply = Boolean(known && pending && !busy && selectedDomains.length)
+  const canApply = Boolean(
+    known?.revision && pending && !busy && !conflicts && selectedDomains.length && selectedDomains.length <= MAX_DESKTOP_ENTRIES,
+  )
   const platform =
     status?.platform === 'win32'
       ? 'This Windows PC'
@@ -174,22 +196,47 @@ export function DesktopApp() {
     setError('')
     setMessage('')
     try {
-      const next =
+      if (kind === 'check') {
+        const next = await bridge.getStatus()
+        setStatus(next)
+        if (!next.error) setMessage('Protection status checked.')
+        return
+      }
+      if (!known?.revision || (kind === 'apply' && !canApply)) return
+      if (kind === 'undo' && !undoChanges) return
+      const expected =
         kind === 'apply'
-          ? await bridge.apply(selectedDomains)
-          : kind === 'disable'
-            ? await bridge.disable()
-            : await bridge.getStatus()
+          ? selectedDomains
+          : kind === 'undo'
+            ? receipt!.previous
+            : []
+      const next = expected.length
+        ? await bridge.apply(expected, known.revision)
+        : await bridge.disable(known.revision)
       setStatus(next)
-      if (!next.error) {
-        setMessage(
-          kind === 'apply'
-            ? 'Rules applied. Reopen any sites already in use.'
-            : kind === 'disable'
-              ? 'Aegis rules removed.'
-              : 'Protection status checked.',
+      if (next.error) return
+      const saved = confirmedReceipt(known, expected, next)
+      if (!saved) {
+        setError(
+          'Could not confirm this change. Check the installed rules before continuing.',
+        )
+        return
+      }
+      setReceipt(saved)
+      try {
+        localStorage.setItem(recoveryKey, JSON.stringify(saved))
+      } catch {
+        setError(
+          'Change confirmed. Undo is available only until you close this window.',
         )
       }
+      setMessage(
+        kind === 'undo'
+          ? 'Previous rules restored and checked.'
+          : kind === 'disable'
+            ? 'Aegis rules removed and checked.'
+            : 'Rules applied and checked. Reopen any sites already in use.',
+      )
     } catch {
       setStatus(null)
       setError('Could not confirm protection. Check status to try again.')
@@ -207,6 +254,8 @@ export function DesktopApp() {
       exportFormat: current.exportFormat,
       allowDomains: current.allowDomains,
       blockDomains: current.blockDomains,
+      mustWork: current.mustWork,
+      mustBlock: current.mustBlock,
     }))
     setMessage('')
     setError('')
@@ -273,7 +322,7 @@ export function DesktopApp() {
     <button
       className="review-button"
       disabled={!changes || busy}
-      onClick={() => setReview(true)}
+      onClick={() => setReview('apply')}
     >
       {pending ? 'Review changes' : 'View hostnames'} <ArrowRight size={15} />
     </button>
@@ -297,6 +346,9 @@ export function DesktopApp() {
             >
               <Icon size={18} />
               {label}
+              {id === 'checks' && conflicts > 0 && (
+                <span className="counter">{conflicts}</span>
+              )}
               {id === 'exceptions' && exceptionCount > 0 && (
                 <span className="counter" aria-hidden="true">
                   {exceptionCount}
@@ -340,10 +392,23 @@ export function DesktopApp() {
             Check status
           </button>
         </header>
+        {selectedDomains.length > MAX_DESKTOP_ENTRIES && (
+          <p className="warning" role="alert">Reduce this policy to 2,000 desktop hostnames including www aliases before applying.</p>
+        )}
         {warning && (
           <p className="warning" role="alert">
             <Info size={17} />
             {warning}
+          </p>
+        )}
+        {conflicts > 0 && view !== 'checks' && view !== 'help' && (
+          <p className="warning" role="status">
+            <Info size={16} />
+            The selected policy conflicts with {conflicts}{' '}
+            {conflicts === 1 ? 'check' : 'checks'}.
+            <button onClick={() => navigate('checks')}>
+              Review conflicts <ArrowRight size={15} />
+            </button>
           </p>
         )}
         {view !== 'help' && (
@@ -376,7 +441,7 @@ export function DesktopApp() {
                   <button
                     className="primary"
                     disabled={!canApply}
-                    onClick={() => void action('apply')}
+                    onClick={() => setReview('apply')}
                   >
                     <CirclePower size={17} />
                     {applyLabel}
@@ -456,6 +521,15 @@ export function DesktopApp() {
                     </div>
                   )}
                   {reviewButton}
+                  <button
+                    className="review-button"
+                    onClick={() => navigate('checks')}
+                  >
+                    {checks.length
+                      ? checks.length + ' policy checks'
+                      : 'Add a must-work site'}{' '}
+                    <ClipboardCheck size={15} />
+                  </button>
                 </section>
                 <section className="panel checker">
                   <h2>Check a website</h2>
@@ -502,6 +576,92 @@ export function DesktopApp() {
                 </section>
               </div>
             </div>
+          )}
+
+          {view === 'checks' && (
+            <Checks
+              settings={settings}
+              impact={impact}
+              disabled={busy}
+              update={setSettings}
+              onEdit={() => navigate('exceptions')}
+            />
+          )}
+          {view === 'recovery' && (
+            <section className="panel recovery">
+              <header>
+                <h2>Last confirmed change</h2>
+                <History size={18} />
+              </header>
+              {receipt ? (
+                <>
+                  <p>
+                    {receipt.demo ? 'Simulated' : 'Checked on this computer'} ·{' '}
+                    {new Date(receipt.checkedAt).toLocaleString()} ·{' '}
+                    {receipt.count} installed hostnames
+                  </p>
+                  <p>
+                    Client rule pack {receipt.pack} · Previous snapshot contains{' '}
+                    {receipt.previous.length} hostnames.
+                  </p>
+                  {!undoChanges && (
+                    <p className="warning">
+                      Installed state changed or unavailable. Undo is paused to
+                      protect newer edits.
+                    </p>
+                  )}
+                  <div className="choices">
+                    <button
+                      className="primary"
+                      disabled={busy || !undoChanges}
+                      onClick={() => setReview('undo')}
+                    >
+                      Review previous rules <ArrowRight size={15} />
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        try {
+                          localStorage.removeItem(recoveryKey)
+                          setReceipt(null)
+                        } catch {
+                          setError(
+                            'Could not clear recovery data on this computer.',
+                          )
+                        }
+                      }}
+                    >
+                      Forget snapshot
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p>
+                  After a confirmed change, Aegis keeps one previous list on
+                  this computer for undo.
+                </p>
+              )}
+              <small>
+                Undo restores installed hostnames only. Your current policy
+                draft and checks stay unchanged. Readback confirms file
+                contents. It cannot verify network access.
+              </small>
+              <hr />
+              <h2>Remove protection</h2>
+              <p>
+                Remove only the rules managed by Aegis before uninstalling. Your
+                other system entries stay in place.
+              </p>
+              <div className="choices">
+                <button
+                  className="primary"
+                  disabled={busy || !known?.enabled}
+                  onClick={() => void action('disable')}
+                >
+                  Remove protection
+                </button>
+              </div>
+            </section>
           )}
 
           {view === 'exceptions' && (
@@ -636,12 +796,19 @@ export function DesktopApp() {
           )}
         </div>
       </main>
-      {review && changes && (
+      {review && reviewed && (
         <RuleReview
-          changes={changes}
-          applyLabel={applyLabel}
-          onApply={canApply ? () => void action('apply') : undefined}
-          onClose={() => setReview(false)}
+          changes={reviewed}
+          restoring={review === 'undo'}
+          applyLabel={review === 'undo' ? 'Restore previous rules' : applyLabel}
+          onApply={
+            review === 'undo'
+              ? () => void action('undo')
+              : canApply
+                ? () => void action('apply')
+                : undefined
+          }
+          onClose={() => setReview(null)}
         />
       )}
       {message && (

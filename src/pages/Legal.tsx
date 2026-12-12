@@ -36,6 +36,9 @@ export function Privacy() {
           which provider (Stripe or the App Store).
         </li>
         <li>
+          <strong>Optional browser pilot.</strong> If enabled and you enroll, we store a browser label and public key, published preferences and exceptions, assignment, last contact, adapter version, rule digest and coarse outcome. Your requirements stay on the device. You can revoke a browser or delete pilot data separately from personal saves.
+        </li>
+        <li>
           <strong>Optional policy backups.</strong> Saving to your account sends the name, date,
           selected categories, strict mode, export format, rule pack version and personal domain
           exceptions to Supabase. The library keeps your ten most recent account saves. You can
@@ -50,7 +53,7 @@ export function Privacy() {
 
       <h2>What we never collect</h2>
       <ul>
-        <li>Your browsing history and the websites you type into the policy checker.</li>
+        <li>Your browsing history and local check results. A hostname you explicitly add as an exception is included if you choose to share the policy.</li>
         <li>A record of which websites your devices block when you browse.</li>
         <li>Analytics, advertising, or fingerprinting data of any kind.</li>
       </ul>
@@ -83,7 +86,7 @@ export function Privacy() {
 
       <h2>Cookies and local storage</h2>
       <p>
-        We use browser storage for your sign-in session, current policy and locally saved policies. Local policies remain on this browser after sign-out. You can delete saved copies in the library or clear site data.
+        We use browser storage for your sign-in session, current policy and locally saved policies. Ordinary sign-out preserves local policies and requirements. Account → Sign out and clear this browser removes your local draft and saved copies. Guest drafts and copies are held in memory until exit or reload. You can delete saved copies in the library or clear site data.
       </p>
 
       <h2>Changes</h2>

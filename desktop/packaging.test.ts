@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { Arch } from 'electron-builder'
@@ -37,6 +37,14 @@ it.each([
     await expect(beforePack(context)).rejects.toThrow('Missing native helper')
     await writeFile(helper, 'fixture helper')
     await expect(beforePack(context)).resolves.toBeUndefined()
+    const manifest = path.join(
+      root,
+      'desktop/app/desktop',
+      'trust-' + platform + '-' + Arch[arch] + '.json',
+    )
+    expect(JSON.parse(await readFile(manifest, 'utf8')).sha256).toMatch(
+      /^[a-f0-9]{64}$/,
+    )
   },
 )
 

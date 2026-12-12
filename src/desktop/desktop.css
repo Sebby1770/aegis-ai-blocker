@@ -846,3 +846,125 @@ dialog footer {
     transition: none !important;
   }
 }
+.desktop-checks,
+.recovery {
+  margin-top: 20px;
+}
+.desktop-checks form,
+.assertion,
+.recovery header,
+.recovery .choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0;
+}
+.desktop-checks form input {
+  flex: 1 1 160px;
+}
+.desktop-checks select {
+  font: inherit;
+  color: var(--green);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px;
+}
+.desktop-checks details {
+  margin-top: 20px;
+}
+.desktop-checks summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+}
+.desktop-checks p,
+.recovery p {
+  margin-top: 5px;
+}
+.desktop-checks .assertion {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  flex-wrap: nowrap;
+  overflow-wrap: anywhere;
+}
+.assertion div {
+  flex: 1;
+  min-width: 0;
+}
+.assertion > svg:first-child {
+  color: var(--green);
+}
+.assertion > svg.lucide-triangle-alert:first-child {
+  color: #96521c;
+}
+.desktop-checks .warning button {
+  margin-left: auto;
+  text-decoration: underline;
+}
+.recovery header {
+  justify-content: space-between;
+  margin-top: 0;
+}
+.recovery small {
+  display: block;
+  margin-top: 12px;
+}
+.recovery .choices {
+  margin-bottom: 0;
+}
+.recovery .choices button + button {
+  padding: 10px;
+}
+@media (max-width: 680px) {
+  .desktop-shell,
+  .workspace,
+  .exceptions,
+  .protection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  aside {
+    height: auto;
+    position: static;
+    padding: 8px;
+  }
+  .brand,
+  .device,
+  aside small {
+    display: none;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    gap: 4px;
+  }
+  nav button {
+    padding: 6px;
+  }
+  .topline {
+    flex-wrap: wrap;
+    margin: 8px 0;
+  }
+  .permission {
+    margin-top: 12px;
+  }
+  .actions {
+    justify-items: start;
+  }
+  .desktop-checks .warning {
+    flex-wrap: wrap;
+  }
+}
+.recovery hr {
+  margin: 23px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.desktop-transfer { margin-top: 12px; }
+.transfer-dialog[open] { display: flex; flex-direction: column; gap: 12px; max-height: min(85vh, 680px); }
+.transfer-content { overflow-y: auto; overflow-wrap: anywhere; min-height: 0; padding: 2px 8px 8px 2px; }
+.transfer-content details { margin-top: 11px; }
+.transfer-content li { padding-top: 4px; }
+.transfer-content .warning { margin-top: 10px; }

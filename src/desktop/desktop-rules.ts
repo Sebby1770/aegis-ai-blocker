@@ -1,10 +1,12 @@
-import { resolveRules, toValidDomain } from '../lib/blocklists'
+import { resolveRules, canonicalHost } from '../lib/blocklists'
+import { matchDomainTrie, trieFor } from '../lib/domain-trie'
 import type { RulesSettings } from '../lib/rules-storage'
 
 // Hosts files match exact names. Include the common www alias explicitly,
 // then reapply allow rules so an alias can never reintroduce an exception.
 export function desktopDomains(settings: RulesSettings): string[] {
   const { blocked, allowed } = resolveRules(settings)
+  const allow = trieFor(allowed)
   return [
     ...new Set(
       blocked.flatMap((domain) =>
@@ -12,24 +14,13 @@ export function desktopDomains(settings: RulesSettings): string[] {
       ),
     ),
   ]
-    .filter(
-      (domain) =>
-        domain.length <= 253 &&
-        !allowed.some(
-          (allow) => domain === allow || domain.endsWith(`.${allow}`),
-        ),
-    )
+    .filter((domain) => domain.length <= 253 && !matchDomainTrie(allow, domain))
     .sort()
 }
 
 export function checkDesktopDomain(input: string, applied: string[]) {
-  const trimmed = input.trim()
-  if (!toValidDomain(trimmed))
-    return { domain: '', blocked: false, valid: false }
-  // Unlike the web's suffix matcher, retain www for an exact hosts lookup.
-  const domain = new URL(
-    trimmed.includes('://') ? trimmed : `https://${trimmed}`,
-  ).hostname.toLowerCase()
+  const domain = canonicalHost(input)
+  if (!domain) return { domain: '', blocked: false, valid: false }
   return { domain, blocked: applied.includes(domain), valid: true }
 }
 

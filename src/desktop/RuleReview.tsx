@@ -11,12 +11,19 @@ const groups = [
 
 type Props = {
   changes: Changes
+  restoring?: boolean
   applyLabel: string
   onApply?: () => void
   onClose: () => void
 }
 
-export function RuleReview({ changes, applyLabel, onApply, onClose }: Props) {
+export function RuleReview({
+  changes,
+  restoring,
+  applyLabel,
+  onApply,
+  onClose,
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState<keyof Changes>(
     changes.added.length
@@ -53,8 +60,10 @@ export function RuleReview({ changes, applyLabel, onApply, onClose }: Props) {
         </button>
       </header>
       <p>
-        Compare the selected policy with your installed rules. Each entry covers
-        one exact hostname.
+        {restoring
+          ? 'Restore this earlier list even if it differs from your current checks. Your draft will stay unchanged.'
+          : 'Compare the selected policy with installed rules. Each entry covers one exact hostname.'}{' '}
+        Administrator approval is required to change the system file.
       </p>
       <div className="review-filters" role="group" aria-label="Rule changes">
         {groups.map(({ id, label }) => (

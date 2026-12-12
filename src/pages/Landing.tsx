@@ -22,8 +22,9 @@ import {
   getActiveServices,
   isDomainBlocked,
   rulePack,
-  toValidDomain,
+  canonicalHost,
 } from '../lib/blocklists'
+import { desktopDomains } from '../desktop/desktop-rules'
 import { serviceCount, strictDomainCount } from '../lib/marketing'
 import { policies, settingsForPolicy } from '../lib/policies'
 import { useRules } from '../lib/rules-context'
@@ -72,7 +73,7 @@ const platforms = [
 
 function PolicyPreview() {
   const [policyId, setPolicyId] = useState('focus')
-  const [domainInput, setDomainInput] = useState('chatgpt.com')
+  const [domainInput, setDomainInput] = useState('api.openai.com')
   const input = useRef<HTMLInputElement>(null)
   const { applyPolicy } = useRules()
   const policy = policies.find((entry) => entry.id === policyId) ?? policies[0]!
@@ -86,7 +87,8 @@ function PolicyPreview() {
       services: getActiveServices(enabledCategories, strictMode),
     }
   }, [policy])
-  const domain = toValidDomain(domainInput)
+  const domain = canonicalHost(domainInput)
+  const desktop = useMemo(()=>desktopDomains(settingsForPolicy(policy,'hosts')), [policy])
   const result = domain ? isDomainBlocked(domain, domains) : null
   const ResultIcon = !result
     ? CircleHelp
@@ -96,7 +98,7 @@ function PolicyPreview() {
 
   function usePolicy() {
     applyPolicy(policy.id)
-    navigate('/app/protection')
+    navigate('/app/impact')
   }
 
   return (
@@ -205,8 +207,8 @@ function PolicyPreview() {
             <strong>
               {result
                 ? result.blocked
-                  ? 'Matches a block rule'
-                  : 'No matching block rule'
+                  ? 'Browser would block'
+                  : 'No browser block'
                 : domainInput.trim()
                   ? 'Enter a valid website'
                   : 'Enter a website to check'}
@@ -218,10 +220,11 @@ function PolicyPreview() {
                   : `${policy.name} has no rule covering ${domain}. You can add one in the dashboard.`
                 : 'Try a domain like chatgpt.com or paste a URL.'}
             </p>
+            {domain && <p>Desktop · {desktop.includes(domain)?'Exact block entry':'No exact entry'} for {domain}</p>}
           </div>
         </div>
         <button className="home-button" type="button" onClick={usePolicy}>
-          Customize this policy <ArrowRight size={17} aria-hidden />
+          Review this policy <ArrowRight size={17} aria-hidden />
         </button>
         <p className="home-note">
           Replaces your dashboard preset and keeps your exceptions.

@@ -37,6 +37,10 @@ const links = {
   windows: downloadUrl(import.meta.env.VITE_WINDOWS_DOWNLOAD_URL),
   browser: downloadUrl(import.meta.env.VITE_EXTENSION_STORE_URL),
   extensionZip: downloadUrl(import.meta.env.VITE_EXTENSION_DOWNLOAD_URL),
+  macRecovery: downloadUrl(import.meta.env.VITE_MAC_RECOVERY_URL),
+  windowsRecovery: downloadUrl(import.meta.env.VITE_WINDOWS_RECOVERY_URL),
+  macIntel: downloadUrl(import.meta.env.VITE_MAC_INTEL_DOWNLOAD_URL),
+  macIntelRecovery: downloadUrl(import.meta.env.VITE_MAC_INTEL_RECOVERY_URL),
 }
 const releases = 'https://github.com/Sebby1770/aegis-ai-blocker/releases'
 const sourceZip =
@@ -69,7 +73,12 @@ const browsers = {
 
 function requestedPlatform(): Platform {
   const value = new URLSearchParams(window.location.search).get('platform')
-  return platforms.find(({ id }) => id === value)?.id ?? 'mac'
+  const preferred = /Windows/i.test(navigator.userAgent)
+    ? 'windows'
+    : /Macintosh/i.test(navigator.userAgent)
+      ? 'mac'
+      : 'browser'
+  return platforms.find(({ id }) => id === value)?.id ?? preferred
 }
 
 export function Install() {
@@ -86,6 +95,8 @@ export function Install() {
   }, [])
   const selected = platforms.find((entry) => entry.id === platform)!
   const configuredUrl = links[platform]
+  const recovery =
+    platform === 'windows' ? links.windowsRecovery : links.macRecovery
   const isBrowser = platform === 'browser'
   const hasStore = isBrowser && Boolean(configuredUrl)
   const Icon = selected.Icon
@@ -102,14 +113,14 @@ export function Install() {
           },
           {
             title: 'Turn on protection',
-            text: 'Select Turn protection on and approve the standard macOS administrator prompt. Aegis confirms when your rules have been applied.',
+            text: 'Select Turn protection on, review the changes and approve the macOS prompt. Aegis reads the installed rules back to confirm the change.',
           },
         ]
       : platform === 'windows'
         ? [
             {
               title: 'Install like any other app',
-              text: 'Download the Windows preview when available. Open the installer and follow its setup screens.',
+              text: 'Download the Windows preview when available. Open the installer. Approve installation for all users and follow its setup screens.',
             },
             {
               title: 'Make it your own',
@@ -117,7 +128,7 @@ export function Install() {
             },
             {
               title: 'Turn on protection',
-              text: 'Select Turn protection on and approve the Windows permission prompt. Aegis confirms when your rules have been applied.',
+              text: 'Select Turn protection on, review the changes and approve the Windows prompt. Aegis checks the installed rules.',
             },
           ]
         : hasStore
@@ -254,6 +265,15 @@ export function Install() {
                       ? `Download for ${selected.label}`
                       : 'Check preview releases'}
               </a>
+              {platform === 'mac' && links.macIntel && (
+                <a
+                  className="install-secondary-button"
+                  href={links.macIntel}
+                  rel="noreferrer"
+                >
+                  <Download size={16} /> Download for Intel Mac
+                </a>
+              )}
               {!isBrowser && !configuredUrl && (
                 <p className="install-availability">
                   A public installer has not been linked yet. Check the releases
@@ -262,8 +282,8 @@ export function Install() {
               )}
               {!isBrowser && (
                 <p className="install-availability">
-                  Desktop previews are not yet signed for public distribution.
-                  Mac and Windows may show an unverified-publisher warning.
+                  Use a signed release from a trusted publisher. If your system
+                  cannot verify the publisher, stop and check the release notes.
                 </p>
               )}
               {isBrowser && !hasStore && (
@@ -332,8 +352,8 @@ export function Install() {
             <h3>You approve the change.</h3>
             <p>
               Desktop protection asks for administrator permission. Turn it off
-              in Aegis before uninstalling; simply closing the app leaves its
-              applied rules in place.
+              under Recovery before uninstalling. Closing the app leaves its
+              installed rules in place.
             </p>
           </article>
           <article>
@@ -357,6 +377,44 @@ export function Install() {
           </article>
         </section>
 
+        {!isBrowser && (
+          <section
+            className="install-advanced"
+            aria-label="Remove desktop protection"
+          >
+            <div>
+              <p className="install-eyebrow">RECOVERY</p>
+              <h2>Already removed the app?</h2>
+              <p>
+                Aegis Recovery checks for remaining desktop rules and asks
+                before removing them. It preserves other entries. If a signed
+                recovery download is unavailable, reinstall Aegis and choose
+                Recovery, then Remove protection.
+              </p>
+            </div>
+            <div className="install-download-actions">
+              <a
+                href={recovery ?? releases}
+                className="install-secondary-button"
+                rel="noreferrer"
+              >
+                {recovery
+                  ? 'Download Aegis Recovery'
+                  : 'Check recovery releases'}{' '}
+                <ExternalLink size={16} />
+              </a>
+              {platform === 'mac' && links.macIntelRecovery && (
+                <a
+                  href={links.macIntelRecovery}
+                  className="install-secondary-button"
+                  rel="noreferrer"
+                >
+                  Recovery for Intel Mac <Download size={16} />
+                </a>
+              )}
+            </div>
+          </section>
+        )}
         <section className="install-advanced">
           <div>
             <p className="install-eyebrow">ALREADY HAVE A BLOCKER?</p>

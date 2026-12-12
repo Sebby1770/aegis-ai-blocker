@@ -18,6 +18,7 @@ const querySchema = z
     strict: z.enum(['0', '1']).optional(),
     policyId: z.uuid().optional(),
   })
+  .strict()
   .refine((query) => !query.policyId || query.strict === undefined)
 
 const allCategoriesEnabled = Object.fromEntries(
@@ -75,6 +76,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const saved = policyId ? await getPolicyBackup(user.id, policyId) : null
     if (policyId && !saved) return sendError(res, 404, 'policy_not_found')
 
+    if (saved?.settings.mustWork || saved?.settings.mustBlock) return sendError(res, 409, 'local_requirements')
     const format = parsed.data.format ?? saved?.settings.exportFormat ?? 'adguard'
     const strict = saved?.settings.strictMode ?? parsed.data.strict === '1'
     const { blocked, allowed } = saved

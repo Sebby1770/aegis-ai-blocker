@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu, protocol, session } from 'electron'
+import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -8,13 +9,16 @@ import {
   APP_URL,
   appleScriptString,
   assetPath,
-  shellQuote,
+  checkedRevision,
+  macElevationCommand,
+  powerShellLiteral,
   trustedDocument,
   validateDomains,
   windowsElevationScript,
 } from './security.mjs'
 
 const run = promisify(execFile)
+const digest = (value) => createHash('sha256').update(value).digest('hex')
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const demo = !app.isPackaged && process.env.AEGIS_DESKTOP_DEMO === '1'
 let demoDomains = []
@@ -55,6 +59,63 @@ function helperPath() {
       )
 }
 
+function powerShellPath() {
+  return path.join(
+    process.env.SystemRoot || 'C:\\Windows',
+    'System32',
+    'WindowsPowerShell',
+    'v1.0',
+    'powershell.exe',
+  )
+}
+
+async function verifiedHelper() {
+  const helper = helperPath()
+  const checksum = digest(await readFile(helper))
+  if (!app.isPackaged) return checksum
+  const file = 'trust-' + process.platform + '-' + process.arch + '.json'
+  const trust = JSON.parse(await readFile(path.join(dirname, file), 'utf8'))
+  if (trust.sha256 === checksum) return checksum
+  const options = { timeout: 15000, windowsHide: true }
+  if (process.platform === 'darwin' && /^[A-Z0-9]{10}$/.test(trust.team)) {
+    await run(
+      '/usr/bin/codesign',
+      [
+        '--verify',
+        '--strict',
+        '-R=anchor apple generic and certificate leaf[subject.OU] = "' +
+          trust.team +
+          '"',
+        helper,
+      ],
+      options,
+    )
+  } else if (
+    process.platform === 'win32' &&
+    /^[0-9a-f]{40}$/i.test(trust.thumbprint)
+  ) {
+    const script =
+      "$ErrorActionPreference = 'Stop'; $s = Get-AuthenticodeSignature -LiteralPath " +
+      powerShellLiteral(helper) +
+      "; if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Thumbprint -ne '" +
+      trust.thumbprint +
+      "') {exit 1}"
+    await run(
+      powerShellPath(),
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-EncodedCommand',
+        Buffer.from(script, 'utf16le').toString('base64'),
+      ],
+      options,
+    )
+  } else throw new Error('The native helper does not match this installation.')
+  if (digest(await readFile(helper)) !== checksum)
+    throw new Error('Helper changed during verification.')
+  return checksum
+}
+
 async function getStatus(error) {
   const base = {
     platform: process.platform,
@@ -66,9 +127,11 @@ async function getStatus(error) {
       ...base,
       enabled: demoDomains.length > 0,
       domains: demoDomains,
+      revision: digest(JSON.stringify(demoDomains)),
       ...(error ? { error } : {}),
     }
   try {
+    await verifiedHelper()
     const { stdout } = await run(helperPath(), ['status'], {
       timeout: 10000,
       maxBuffer: 1024 * 1024,
@@ -76,11 +139,12 @@ async function getStatus(error) {
     })
     const status = JSON.parse(stdout)
     const domains = validateDomains(status.domains)
-    if (typeof status.enabled !== 'boolean')
+    if (status.enabled !== Boolean(domains.length))
       throw new Error('Invalid helper response')
     return {
       ...base,
       enabled: status.enabled,
+      revision: checkedRevision(status.revision),
       domains,
       ...(error ? { error } : {}),
     }
@@ -98,8 +162,9 @@ async function getStatus(error) {
 }
 
 async function elevate(args) {
+  const checksum = await verifiedHelper()
   if (process.platform === 'darwin') {
-    const command = [helperPath(), ...args].map(shellQuote).join(' ')
+    const command = macElevationCommand(helperPath(), checksum, args)
     await run(
       '/usr/bin/osascript',
       [
@@ -112,13 +177,7 @@ async function elevate(args) {
     // The Windows helper chooses the real system hosts location itself. This
     // PowerShell invocation only launches its fixed executable through UAC.
     const script = windowsElevationScript(helperPath(), args)
-    const executable = path.join(
-      process.env.SystemRoot || 'C:\\Windows',
-      'System32',
-      'WindowsPowerShell',
-      'v1.0',
-      'powershell.exe',
-    )
+    const executable = powerShellPath()
     await run(
       executable,
       [
@@ -148,9 +207,17 @@ function enqueue(operation) {
   return result
 }
 
-async function changeProtection(domains) {
+async function changeProtection(domains, revision) {
   let directory
   try {
+    const before = await getStatus()
+    if (before.unavailable || !revision || before.revision !== revision) {
+      return {
+        ...before,
+        error:
+          'The installed rules changed after review. Check the differences before trying again.',
+      }
+    }
     if (demo) {
       demoDomains = domains ?? []
       return getStatus()
@@ -161,12 +228,13 @@ async function changeProtection(domains) {
       )
       await chmod(directory, 0o700)
       const request = path.join(directory, 'policy.json')
-      await writeFile(request, JSON.stringify({ domains }), {
+      const body = JSON.stringify({ domains })
+      await writeFile(request, body, {
         mode: 0o600,
         flag: 'wx',
       })
-      await elevate(['apply', request])
-    } else await elevate(['disable'])
+      await elevate(['apply', request, digest(body), revision])
+    } else await elevate(['disable', revision])
     const status = await getStatus()
     const expected = domains ?? []
     if (
@@ -294,7 +362,7 @@ else {
         authorize(event)
         return enqueue(() => getStatus())
       })
-      ipcMain.handle('aegis:apply', (event, input) => {
+      ipcMain.handle('aegis:apply', (event, input, revision) => {
         authorize(event)
         try {
           const domains = validateDomains(input)
@@ -304,14 +372,14 @@ else {
                 'Select at least one domain, or use Turn off protection.',
               ),
             )
-          return enqueue(() => changeProtection(domains))
+          return enqueue(() => changeProtection(domains, revision))
         } catch (error) {
           return enqueue(() => getStatus(error.message))
         }
       })
-      ipcMain.handle('aegis:disable', (event) => {
+      ipcMain.handle('aegis:disable', (event, revision) => {
         authorize(event)
-        return enqueue(() => changeProtection(null))
+        return enqueue(() => changeProtection(null, revision))
       })
       createWindow()
       app.on('activate', () => {

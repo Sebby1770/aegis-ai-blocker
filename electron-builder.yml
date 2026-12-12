@@ -10,6 +10,7 @@ directories:
   output: release
 files:
   - desktop/*.mjs
+  - desktop/trust-*.json
   - desktop/preload.cjs
   - dist-desktop/**/*
   - package.json
@@ -42,8 +43,9 @@ win:
   artifactName: Aegis-${version}-windows-${arch}-setup.${ext}
 nsis:
   oneClick: false
-  perMachine: false
-  allowToChangeInstallationDirectory: true
+  include: desktop/uninstall.nsh
+  perMachine: true
+  allowToChangeInstallationDirectory: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
   deleteAppDataOnUninstall: false

@@ -3,6 +3,8 @@ import path from 'node:path'
 // @ts-expect-error Desktop runtime is shipped as native Node JavaScript.
 import {
   APP_URL,
+  checkedRevision,
+  macElevationCommand,
   appleScriptString,
   assetPath,
   shellQuote,
@@ -80,4 +82,18 @@ describe('native permission prompt argument escaping', () => {
     expect(command).toContain('-Verb RunAs -Wait -PassThru')
     expect(command).toContain('exit $process.ExitCode')
   })
+})
+
+it('runs only the copy checked after the administrator prompt', () => {
+  const hash = 'a'.repeat(64)
+  expect(checkedRevision(hash)).toBe(hash)
+  for (const value of [null, '1', hash + 'x', 'Z'.repeat(64)]) {
+    expect(() => macElevationCommand('/tmp/app', value, [])).toThrow()
+  }
+  const helper = "/Apps/Aegis' $(x)/helper"
+  const command = macElevationCommand(helper, hash, ['disable', hash])
+  expect(command).toContain('/bin/cp ' + shellQuote(helper))
+  expect(command).toContain('/usr/bin/shasum -a 256')
+  expect(command).toContain('trap ')
+  expect(command.endsWith(`"$tmp/helper" 'disable' '${hash}'`)).toBe(true)
 })

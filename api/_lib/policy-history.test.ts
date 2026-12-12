@@ -109,3 +109,81 @@ it('scopes single-backup exports by account and treats deleted receipts as missi
   lookup.maybeSingle.mockResolvedValueOnce({ data: { backup: null }, error: null })
   expect(await getPolicyBackup(userId, id)).toBeNull()
 })
+
+it('pages stable metadata without backup payloads, including equal timestamps', async () => {
+  const createdAt = '2026-01-01T00:00:00.100843+00:00'
+  const rows = Array.from({ length: 10 }, () => ({
+    id: randomUUID(),
+    createdAt,
+    name: '🛡'.repeat(40),
+    backup: { private: 'a'.repeat(250_000) },
+  }))
+  rpc.mockResolvedValueOnce({ data: rows, error: null })
+  const raw = await (await request({ headers }, '?v=2')).text()
+  expect(Buffer.byteLength(raw)).toBeLessThan(10 * 1024)
+  expect(raw).not.toContain('private')
+  expect(JSON.parse(raw).entries).toHaveLength(10)
+  rpc.mockResolvedValueOnce({ data: rows.slice(0, 3), error: null })
+  const page = (await (await request({ headers }, '?v=2&limit=2')).json()) as {
+    entries: unknown[]
+    nextCursor: string
+  }
+  expect(page.entries).toHaveLength(2)
+  await request({ headers }, '?v=2&limit=2&cursor=' + page.nextCursor)
+  expect(rpc).toHaveBeenLastCalledWith('policy_history_page', {
+    p_action: 'list',
+    p_user_id: userId,
+    p_limit: 2,
+    p_before_id: rows[1].id,
+    p_before: createdAt,
+  })
+})
+
+it('keeps assertions local and rejects ambiguous pagination', async () => {
+  for (const query of [
+    '?v=2&limit=11',
+    '?v=2&cursor=invalid',
+    '?v=2&id=bad',
+    '?v=2&v=2',
+    '?v=2&userId=' + userId,
+  ]) {
+    expect((await request({ headers }, query)).status).toBe(400)
+  }
+  for (const key of ['mustWork', 'mustBlock']) {
+    const local = { ...backup, settings: { ...backup.settings, [key]: ['private.example.com'] } }
+    expect((await post({ ...save, backup: local })).status).toBe(400)
+  }
+  expect(rpc).not.toHaveBeenCalled()
+})
+
+it('loads only the signed-in owner’s selected body and hides tombstones and foreign copies', async () => {
+  const id = randomUUID()
+  const query = '?v=2&id=' + id
+  const entry = { id, name: 'Focus', createdAt: backup.createdAt, backup }
+  lookup.maybeSingle.mockResolvedValueOnce({ data: entry, error: null })
+  expect(await (await request({ headers }, query)).json()).toEqual({ entry })
+  expect(lookup.eq.mock.calls).toEqual([
+    ['user_id', userId],
+    ['id', id],
+  ])
+  for (const data of [null, { backup: null }]) {
+    lookup.maybeSingle.mockResolvedValueOnce({ data, error: null })
+    const response = await request({ headers }, query)
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({ error: 'policy_not_found' })
+  }
+})
+
+it('returns only metadata after a v2 write', async () => {
+  const response = await request({ method: 'POST', headers, body: JSON.stringify(save) }, '?v=2')
+  expect(await response.json()).toEqual({ entries: [], nextCursor: null })
+  expect(rpc).toHaveBeenCalledWith(
+    'policy_history_page',
+    expect.objectContaining({
+      p_action: 'save',
+      p_user_id: userId,
+      p_limit: 10,
+      p_id: save.requestId,
+    }),
+  )
+})

@@ -1,3 +1,4 @@
+import type { RulesSettings } from '../../lib/rules-storage'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Download, RotateCcw, Upload } from 'lucide-react'
 import { exportLabels, resolveRules } from '../../lib/blocklists'
@@ -27,7 +28,8 @@ export function PolicyBackup() {
     setMessage('')
     setConfirmReset(false)
     try {
-      if (file.size > MAX_BACKUP_BYTES) throw new Error('Choose a policy backup smaller than 256 KB.')
+      if (file.size > MAX_BACKUP_BYTES)
+        throw new Error('Choose a policy backup smaller than 256 KB.')
       const imported = parsePolicyBackup(await file.text())
       if (id === readId.current) {
         setPending(imported)
@@ -41,9 +43,16 @@ export function PolicyBackup() {
     }
   }
   const backup = () => {
-    downloadText('aegis-policy-backup.json', createPolicyBackup(rules))
+    const raw = createPolicyBackup(rules)
+    try {
+      parsePolicyBackup(raw)
+    } catch {
+      setError('Reduce the number or length of your rules to create a restorable file.')
+      return
+    }
+    downloadText('aegis-policy-backup.json', raw)
     setMessage(
-      'Policy settings downloaded. This backup contains your preferences and exceptions, without account or payment data.',
+      'Policy settings downloaded. This backup contains your preferences, exceptions and local checks, without account or payment data.',
     )
     setError('')
   }
@@ -74,8 +83,8 @@ export function PolicyBackup() {
         <Upload size={20} aria-hidden="true" />
       </div>
       <p className="format-hint">
-        Save your categories, strict mode, export format, and exceptions as a small JSON file. Restore it
-        in another browser or keep a copy before changing your policy.
+        Save your categories, strict mode, export format, exceptions and local checks as a small
+        JSON file. Restore it in another browser or keep a copy before changing your policy.
       </p>
       <div className="button-row">
         <button className="secondary-button" type="button" onClick={backup}>
@@ -131,14 +140,18 @@ export function PolicyBackup() {
         <div className="policy-import-preview">
           <h3>Restore the default policy?</h3>
           <p>
-            This resets categories and export preferences, and removes all your allow and block
-            exceptions. Download a backup first if you want to keep them.
+            This resets categories and export preferences, and removes your checks and all allow and
+            block exceptions. Download a backup first if you want to keep them.
           </p>
           <div className="button-row">
             <button className="secondary-button" type="button" onClick={reset}>
               Reset settings
             </button>
-            <button className="secondary-button" type="button" onClick={() => setConfirmReset(false)}>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => setConfirmReset(false)}
+            >
               Keep my policy
             </button>
           </div>
@@ -150,16 +163,43 @@ export function PolicyBackup() {
 
 export function RestorePreview({
   pending,
+  baseline,
   restore,
   cancel,
 }: {
   pending: PolicyImport
+  baseline?: { name: string; settings: RulesSettings }
   restore: () => void
   cancel: () => void
 }) {
-  const rules = useRules()
+  const draft = useRules()
+  const prior = baseline?.settings ?? draft
+  const before = resolveRules(prior)
+  const rules = { ...prior, activeDomains: before.blocked, activeAllowed: before.allowed }
   const preview = resolveRules(pending.settings)
   const differences = [
+    [
+      'Enabled categories',
+      Object.keys(pending.settings.enabledCategories).filter(
+        (k) => pending.settings.enabledCategories[k] && !rules.enabledCategories[k],
+      ),
+    ],
+    [
+      'Disabled categories',
+      Object.keys(pending.settings.enabledCategories).filter(
+        (k) => !pending.settings.enabledCategories[k] && rules.enabledCategories[k],
+      ),
+    ],
+    ['Added must-work checks', difference(pending.settings.mustWork ?? [], rules.mustWork ?? [])],
+    ['Removed must-work checks', difference(rules.mustWork ?? [], pending.settings.mustWork ?? [])],
+    [
+      'Added must-block checks',
+      difference(pending.settings.mustBlock ?? [], rules.mustBlock ?? []),
+    ],
+    [
+      'Removed must-block checks',
+      difference(rules.mustBlock ?? [], pending.settings.mustBlock ?? []),
+    ],
     ['Added block rules', difference(preview.blocked, rules.activeDomains)],
     ['Removed block rules', difference(rules.activeDomains, preview.blocked)],
     ['Added allow exceptions', difference(preview.allowed, rules.activeAllowed)],
@@ -170,9 +210,10 @@ export function RestorePreview({
 
   return (
     <div className="policy-import-preview">
-      <h3>Review before restoring</h3>
+      <h3>{baseline ? 'Changes from ' + baseline.name : 'Review before restoring'}</h3>
       <p>
-        Saved {new Date(pending.createdAt).toLocaleDateString()} · Rule pack {pending.rulePackVersion}
+        Saved {new Date(pending.createdAt).toLocaleDateString()} · Rule pack{' '}
+        {pending.rulePackVersion}
       </p>
       <dl>
         <div>
@@ -226,18 +267,24 @@ export function RestorePreview({
           ))}
         </ul>
       )}
-      <p>
-        This replaces your current dashboard settings and exceptions. Your installed blockers are updated
-        separately.
-      </p>
-      <div className="button-row">
-        <button className="primary-button" type="button" onClick={restore}>
-          Restore this policy
-        </button>
-        <button className="secondary-button" type="button" onClick={cancel}>
-          Cancel
-        </button>
-      </div>
+      {baseline ? (
+        <p>Comparison only. Your current draft and both saved copies are unchanged.</p>
+      ) : (
+        <>
+          <p>
+            This replaces your current dashboard settings and exceptions. Your installed blockers
+            are updated separately.
+          </p>
+          <div className="button-row">
+            <button className="primary-button" type="button" onClick={restore}>
+              Restore this policy
+            </button>
+            <button className="secondary-button" type="button" onClick={cancel}>
+              Cancel
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 }

@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { createController, loadActivePack, REFRESH_ALARM, RESUME_ALARM } from './controller.js'
 // @ts-expect-error — extension modules deliberately run as plain JavaScript
 import { normalizeState, MAX_EXCEPTIONS } from './state.js'
+// @ts-expect-error — extension modules deliberately run as plain JavaScript
+import { sanitizePack } from './pack-validate.js'
 import pack from './rules/pack.json'
 
 type Rule = { id: number; condition?: { urlFilter: string }; action?: { type: string } }
@@ -150,12 +152,12 @@ describe('extension lifecycle', () => {
 
   it('a slow network refresh cannot hold up a pause', async () => {
     const { api, data } = browser({ paused: true })
-    const remote = deferred<typeof pack>()
+    const remote = deferred<unknown>()
     const controller = createController(api, { loadBundled: bundled, fetchPack: () => remote.promise })
     const refresh = controller.refresh()
     await controller.apply()
     expect(data.appliedState).toMatchObject({ paused: true })
-    remote.resolve(pack)
+    remote.resolve({ pack: sanitizePack(pack), meta: { counter: 1, digest: 'd', expires: Date.now() + 10000 } })
     await refresh
     expect(data.refreshStatus).toBe('current')
   })
@@ -169,5 +171,110 @@ describe('extension lifecycle', () => {
     const older = createController(api, { loadBundled: bundled, fetchPack: async () => ({ ...pack, version: '1900.01.01' }) })
     await older.refresh()
     expect(data.remotePack).toBeUndefined()
+  })
+})
+
+describe('verified browser changes', () => {
+  it('preserves undo across repeated reads and restores an exact prior digest as a new revision', async () => {
+    const { api, data, rules } = browser()
+    const controller = createController(api, { loadBundled: bundled })
+    const first = await controller.apply()
+    const original = rules()
+    data.activePolicyId = 'focus'
+    const next = await controller.apply()
+    expect(next.receipt.revision).toBe(2)
+    await controller.apply()
+    expect(api.declarativeNetRequest.updateDynamicRules).toHaveBeenCalledTimes(2)
+    const undone = await controller.undo()
+    expect(undone.receipt).toMatchObject({ revision: 3, kind: 'undo', digest: first.receipt.digest })
+    expect(rules()).toEqual(original)
+    expect(data.activePolicyId).toBe('strict-no-ai')
+    expect(JSON.stringify(undone.receipt)).not.toContain('openai')
+  })
+
+  it('reinstalls the old rules when Chromium reports a partial replacement', async () => {
+    const { api, data, rules } = browser()
+    const controller = createController(api, { loadBundled: bundled })
+    const { receipt } = await controller.apply()
+    const original = rules()
+    data.activePolicyId = 'focus'
+    api.declarativeNetRequest.getDynamicRules.mockResolvedValueOnce(original).mockResolvedValueOnce([])
+    const result = await controller.apply()
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining('Previous rules confirmed') })
+    expect(rules()).toEqual(original)
+    expect(data.receipt).toEqual(receipt)
+    expect(data.enforcementStatus).toBe('error')
+  })
+
+  it('reports uncertainty when both readback and rollback fail', async () => {
+    const { api, data, rules } = browser()
+    const controller = createController(api, { loadBundled: bundled })
+    await controller.apply()
+    data.activePolicyId = 'focus'
+    const dnr = api.declarativeNetRequest
+    dnr.getDynamicRules.mockResolvedValueOnce(rules()).mockRejectedValueOnce(new Error('readback'))
+    dnr.updateDynamicRules.mockImplementationOnce(dnr.updateDynamicRules.getMockImplementation()!).mockRejectedValueOnce(new Error('restore'))
+    expect((await controller.apply()).error).toContain('status unconfirmed')
+    expect(data.enforcementStatus).toBe('error')
+  })
+
+  it('restores the verified artifact if the status write fails', async () => {
+    const { api, data, rules } = browser()
+    const controller = createController(api, { loadBundled: bundled })
+    await controller.apply()
+    const original = rules()
+    data.activePolicyId = 'focus'
+    const set = api.storage.local.set
+    set.mockImplementationOnce(set.getMockImplementation()!).mockRejectedValueOnce(new Error('quota'))
+    expect((await controller.apply()).ok).toBe(false)
+    expect(rules()).toEqual(original)
+    expect(data.enforcementStatus).toBe('error')
+  })
+
+  it('halts inherited conflicts until explicitly allowed and rejects pauses that remove required blocks', async () => {
+    const { api, data, rules } = browser({ activePolicyId: 'focus', mustWork: ['api.openai.com'], mustBlock: ['chatgpt.com'] })
+    const controller = createController(api, { loadBundled: bundled })
+    expect((await controller.apply()).error).toContain('openai.com would block')
+    expect(rules()).toEqual([])
+    data.allowDomains = ['api.openai.com']
+    expect((await controller.apply()).ok).toBe(true)
+    const original = rules()
+    data.paused = true
+    expect((await controller.apply()).error).toContain('must stay blocked')
+    expect(rules()).toEqual(original)
+    expect((await controller.discard()).ok).toBe(true)
+    expect(data.paused).toBe(false)
+  })
+
+  it('never auto-promotes a conflicting pack, even when the user has paused', async () => {
+    const { api, data } = browser({ activePolicyId: 'focus', mustWork: ['required.example'], paused: true })
+    const newer = sanitizePack({ ...pack, version: '2026.07.11' })
+    newer.services[0].domains.push('required.example')
+    const controller = createController(api, { loadBundled: bundled, fetchPack: async () => ({
+      pack: newer, meta: { counter: 2, digest: 'new', expires: Date.now() + 60000 },
+    }) })
+    const first = await controller.apply()
+    expect((await controller.refresh()).ok).toBe(false)
+    expect(data.signedRelease).toBeUndefined()
+    expect(data.receipt).toEqual(first.receipt)
+    expect(data.refreshStatus).toBe('error')
+  })
+
+  it('preserves local checks on a custom policy import, validates category scope and rejects silent truncation', async () => {
+    const { api, data } = browser({ mustWork: ['api.openai.com'], allowDomains: ['api.openai.com'] })
+    const controller = createController(api, { loadBundled: bundled })
+    await controller.apply()
+    const settings = {
+      activePolicyId: 'custom', strictMode: false, enabledCategories: { chat: true, coding: true, api: false, creative: true, search: false },
+      allowDomains: [] as string[], blockDomains: [] as string[],
+    }
+    const raw = () => JSON.stringify({ kind: 'aegis-policy', version: 1, rulePackVersion: pack.version, settings })
+    expect((await controller.importPolicy(raw())).ok).toBe(false)
+    settings.allowDomains = ['api.openai.com']
+    expect((await controller.importPolicy(raw())).ok).toBe(true)
+    expect(data.appliedState).toMatchObject({ ...settings, mustWork: ['api.openai.com'] })
+    settings.blockDomains = Array.from({ length: 501 }, (_, i) => i + '.example')
+    expect((await controller.importPolicy(raw())).ok).toBe(false)
+    expect(data.blockDomains).toEqual([])
   })
 })

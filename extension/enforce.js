@@ -4,6 +4,7 @@
 // (DNR) rules. This mirrors the web app's resolveRules so web, exports and the
 // extension can never disagree.
 
+import { canonicalHost } from './hostname.js'
 import { normalizeDomains } from './state.js'
 
 export const RESOURCE_TYPES = [
@@ -47,7 +48,9 @@ export function resolveBlockedDomains(pack, state = {}) {
     return { blocked, allowed: allowDomains }
   }
 
-  const policy = findPolicy(pack, state.activePolicyId)
+  const policy = state.activePolicyId === 'custom'
+    ? { block: pack.services.map(s => s.category).filter(key => state.enabledCategories?.[key] !== false), strict: state.strictMode }
+    : findPolicy(pack, state.activePolicyId)
   const blockedCategories = policy ? new Set(policy.block) : new Set(pack.services.map((s) => s.category))
   const strict = policy ? policy.strict : true
 
@@ -103,4 +106,35 @@ export function buildDnrRules({ blocked, allowed }) {
   }
 
   return rules
+}
+
+// The shortest matching suffix explains the winning rule. Evaluate allow rules
+// first, exactly as the higher DNR priority does, including for child hosts.
+export function inspectPolicy(pack, state) {
+  const resolved = resolveBlockedDomains(pack, state)
+  const blocked = new Set(resolved.blocked)
+  const allowed = new Set(resolved.allowed)
+  const custom = new Set(state.blockDomains)
+  const sources = new Map()
+  for (const service of pack.services) {
+    for (const domain of service.domains) sources.set(domain, service)
+  }
+  function trace(input) {
+    const host = canonicalHost(input)
+    if (!host) return null
+    const labels = host.split('.')
+    const parents = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.')).reverse()
+    const allow = parents.find(domain => allowed.has(domain))
+    const match = allow || parents.find(domain => blocked.has(domain))
+    const source = allow ? 'Allow exception' : custom.has(match) ? 'Custom block' : sources.get(match)?.name
+    return { host, blocked: !!match && !allow, match, source, inherited: !!match && match !== host }
+  }
+  const conflicts = []
+  for (const key of ['mustWork', 'mustBlock']) {
+    for (const host of state[key] ?? []) {
+      const result = trace(host)
+      if (!result || result.blocked !== (key === 'mustBlock')) conflicts.push({ ...result, key, host })
+    }
+  }
+  return { resolved, trace, conflicts }
 }
