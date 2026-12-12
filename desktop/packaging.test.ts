@@ -53,3 +53,13 @@ it('refuses unsupported targets', async () => {
     beforePack({ electronPlatformName: 'linux', arch: Arch.x64 }),
   ).rejects.toThrow('Unsupported Aegis desktop target')
 })
+
+it('embeds both cleanup targets using native NSIS file paths', async () => {
+  const script = await readFile('desktop/uninstall.nsh', 'utf8')
+  const files = Array.from(script.matchAll(/File \/oname=AegisCleanup\.exe "([^"]+)"/g), (m) => m[1])
+  expect(files.sort()).toEqual(
+    ['arm64', 'x64'].map((arch) =>
+      path.win32.join('${PROJECT_DIR}', 'desktop', 'bin', 'win-' + arch, 'aegis-helper.exe'),
+    ),
+  )
+})

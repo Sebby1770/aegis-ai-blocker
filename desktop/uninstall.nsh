@@ -4,10 +4,11 @@
   ${ifNot} ${isUpdated}
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
+    ; Native makensis requires Windows separators even for its build-time File command.
     !ifdef APP_ARM64
-      File /oname=AegisCleanup.exe "${PROJECT_DIR}/desktop/bin/win-arm64/aegis-helper.exe"
+      File /oname=AegisCleanup.exe "${PROJECT_DIR}\desktop\bin\win-arm64\aegis-helper.exe"
     !else
-      File /oname=AegisCleanup.exe "${PROJECT_DIR}/desktop/bin/win-x64/aegis-helper.exe"
+      File /oname=AegisCleanup.exe "${PROJECT_DIR}\desktop\bin\win-x64\aegis-helper.exe"
     !endif
     ClearErrors
     nsExec::ExecToLog '"$PLUGINSDIR\AegisCleanup.exe" disable'
