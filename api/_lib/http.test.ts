@@ -194,6 +194,19 @@ describe('readRawBody', () => {
 })
 
 describe('readJsonBody', () => {
+  it('enforces the byte budget before parsing or accepting adapter bodies', async () => {
+    const raw = '{"a":"🛡"}'
+    for (const body of [raw, Buffer.from(raw), JSON.parse(raw)]) {
+      const req = mockReq({ method: 'POST' })
+      req.body = body
+      await expect(readJsonBody(req, Buffer.byteLength(raw) - 1)).rejects.toThrow('request_too_large')
+      await expect(readJsonBody(req, Buffer.byteLength(raw))).resolves.toEqual({ a: '🛡' })
+    }
+    const req = mockReq({ headers: { 'content-length': '5000' } })
+    req.body = {}
+    await expect(readJsonBody(req)).rejects.toThrow('request_too_large')
+  })
+
   it('parses streamed JSON', async () => {
     const parsed = await readJsonBody<{ ok: boolean }>(bodyReq(['{"ok":true}']))
     expect(parsed.ok).toBe(true)

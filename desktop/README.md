@@ -1,0 +1,172 @@
+# Aegis for Mac and Windows
+
+Aegis Desktop is a local app: choose a policy, click **Turn protection on**, and
+approve your computer's administrator prompt. No terminal commands are needed
+for installation or everyday use.
+
+## Install a preview
+
+- **Mac:** open the `.dmg`, drag Aegis AI Blocker to Applications, and open it.
+- **Windows:** open the `-setup.exe` installer, then open Aegis from Start.
+- **Browser:** unzip `Aegis-Browser-Extension.zip`, open your browser's Extensions
+  page, enable Developer mode, choose Load unpacked, and select the extracted
+  folder containing `manifest.json`. No terminal or build tools are needed.
+
+These are **unsigned preview builds**, not store releases. Public distribution
+still needs Apple Developer signing/notarization, Windows signing, and browser
+store review. Do not instruct users to disable platform security protections.
+The website's installer/store buttons accept published HTTPS URLs through
+`.env.example`; unset URLs display preview availability honestly.
+
+## Everyday use
+
+1. Choose a preset such as Focus or Strict no-AI.
+2. Open **Policy checks** and enter a hostname that must work or must be blocked.
+   These local assertions never grant exceptions. A conflict prevents Apply.
+3. Review exact hostnames and any differences from the browser extension.
+   Use **Exceptions** to change a rule, then inspect the new list.
+4. Click **Turn protection on** or **Apply changes**, review the changes and
+   approve the OS prompt. Reopen sites already in use.
+5. **Recovery** lets you review and restore the previous confirmed list.
+   Undo affects installed rules only. The current settings draft stays intact.
+   **Forget snapshot** clears the local undo copy.
+6. Use **Recovery → Remove protection** before uninstalling. Closing Aegis or
+   dragging the Mac app to Trash leaves its rules in place. Windows uninstallation
+   also attempts cleanup and stops on failure. Upgrades retain the rules.
+7. If you already deleted Aegis, run the signed Aegis Recovery release for
+   your OS and architecture when available. The standalone utility asks before
+   removing the managed section, checks the result, and refuses damaged markers.
+   If unavailable, reinstall the desktop app and use its Recovery screen.
+
+The desktop app blocks **exact listed hostnames**, plus explicit `www` aliases,
+using the system hosts file. It cannot express wildcard subdomains. VPNs,
+proxies, independent DNS resolvers and existing connections can bypass these
+rules. The browser extension covers subdomains within the installed browser.
+Neither is a tamper-proof parental-control or exam-enforcement system.
+
+Settings stay on the device. Desktop and extension settings are independent
+from the web dashboard. The desktop preview bundles its rule pack; install a
+new build for updated rules. There is no background service or automatic updater.
+Desktop previews, like the extension, do not implement the web export license
+check; resolve distribution/licensing before a commercial desktop launch.
+
+## Architecture and safeguards
+
+- React renderer with a dedicated offline entry point and no cloud credentials.
+- Sandboxed Electron window, context isolation, no Node access in the renderer,
+  local-only protocol, restricted navigation, CSP, denied web permissions.
+- Three narrow IPC calls: read status, apply validated domains, disable.
+  Only the app's top-level frame can invoke them; there is no arbitrary command,
+  file path, URL, or shell interface exposed to the page.
+- A small Go helper implements status, apply, and disable.
+  Its target is fixed to the system hosts file. The helper validates a bounded
+  request and writes only its marked section; surrounding content is preserved.
+- The helper refuses malformed/duplicate rule sections, symlink targets, and
+  concurrent edits. It prepares a replacement in the same directory and checks
+  the original before replacing it. Unix ownership/mode and Windows replacement
+  security semantics are preserved. Advisory locking coordinates Aegis writers;
+  unrelated editors can still race after the final check.
+- Administrator elevation uses macOS's native AppleScript permission dialog or
+  Windows UAC. No password is stored. Cancellation returns a fresh status check.
+- The app reads installed rules after applying them; selected preferences alone
+  never imply that protection is active.
+
+## Developer builds
+
+Requires Node 22.12+ (24 recommended), Go 1.23+, and macOS or Windows.
+
+```sh
+npm ci
+npm run test:desktop
+npm run desktop:build
+node scripts/test-desktop-demo.mjs
+node scripts/build-desktop-recovery.mjs
+npm run desktop:dev
+npm run desktop:package
+npm run package:extension
+node scripts/checksum-desktop.mjs
+```
+
+`desktop:dev` starts the real application; changing protection prompts for admin
+permission. For UI-only tests, set `AEGIS_DESKTOP_DEMO=1` when launching Electron.
+The app prominently labels this simulation, and packaged apps ignore that flag.
+Never exercise real elevation during automated tests.
+
+GitHub Actions builds Mac Apple silicon, Mac Intel, and Windows x64 preview
+artifacts. `release/`, `dist-desktop/`, `desktop/app/`, and `desktop/bin/` are
+ignored generated outputs. The staged app contains no npm runtime dependencies.
+Packaging fails if the native helper for the requested platform and architecture
+is missing. Build each target's helper before packaging; architecture flags apply
+to every platform in an electron-builder invocation.
+
+Packaging uses a patched `tar` 8 override for electron-builder's file-based
+create/extract calls, covered by a compatibility test. Native npm rebuilding is
+disabled (`npmRebuild: false`): the application has no native npm modules. If
+adding one, re-evaluate node-gyp's streaming tar API compatibility first. Remaining
+moderate packaging-only glob/minimatch advisories are not included in the app;
+keep tracking their upstream fixes. The normal high-severity audit gate remains.
+
+Before a public release, perform elevated on/off testing on disposable Mac and
+Windows machines, inspect the installed hostname behavior in target browsers,
+and complete signing/notarization. Automated helper tests modify temporary files
+only; they do not prove a successful OS permission prompt on every target system.
+
+## Local change integrity
+
+The app sends the digest of the reviewed hosts file to the helper and pins
+the exact policy request bytes through a second digest. A change between review
+and approval returns fresh status and requires another review. The helper checks
+the written file before returning success. The renderer keeps one local previous
+hostname list and a receipt scoped to the confirmed revision. The receipt contains
+the prior rules, a file digest, pack version, timestamp and hostname count.
+It never leaves the local desktop app. Clearing preferences does not edit the
+system file. Readback confirms entries only. A separate browser or DNS check is
+needed to confirm network behaviour.
+
+Preview packages pin the helper SHA-256 inside the Electron archive. Signed builds
+pin the expected Mac team or Windows certificate thumbprint and check the native
+signature before using the helper. The Mac elevation step checks a private copy
+again after the prompt. Windows now installs for all users under Program Files.
+The NSIS uninstaller embeds a cleanup helper and skips cleanup on updates.
+A separate ACL, elevation, replacement-race and publisher review on each OS
+remains a release gate. A local administrator can change the system configuration.
+
+## Preparing signed release candidates
+
+The desktop workflow builds unsigned previews on pull requests. It generates
+versioned app and recovery artifacts, a browser ZIP, and platform-specific
+SHA-256 lists. To verify, use the matching checksum list from inside the release
+directory. Automated tests only use temporary files and a demo Electron profile.
+
+The optional signed workflow runs on manual dispatch from main after the preview
+jobs pass. Configure the protected **desktop-signing** environment to require
+release approval. Restrict signing runners to this workflow and trusted commits.
+Use ephemeral machines with Node 24, Go 1.23 or later, and the native signing
+toolchain already installed. Keep signing keys on the signing host.
+
+- **aegis-mac-signer** needs a Developer ID Application identity in the unlocked
+  keychain and the Xcode command-line tools. Set MAC_SIGNING_NAME to the identity
+  name without its Developer ID Application prefix and APPLE_TEAM_ID to its team.
+  Provide APPLE_ID and APPLE_APP_SPECIFIC_PASSWORD as environment secrets.
+- **aegis-windows-signer** needs a trusted code-signing certificate with its private
+  key available through the current user's certificate store, the Windows SDK and
+  PowerShell 7. Set WINDOWS_SIGNING_THUMBPRINT to its 40-character thumbprint.
+- The signing job verifies signatures, timestamps where applicable, Mac
+  notarization and stapling, then attests the checksum lists. It does not publish
+  a public GitHub release or change website links.
+
+Before promotion, verify the attestation with GitHub CLI, recompute every hash,
+and run install, decline, apply, restore, interrupted upgrade, uninstall and
+standalone recovery on disposable machines. Check two Mac architectures and
+Windows standard and administrator accounts. During each drill, compare
+unrelated file bytes and permissions, exercise malformed markers and confirm
+that DNS lookups and an unrelated control behave as expected. Preserve the last
+working release until a rollback drill succeeds. Keep failures and device details
+in the release notes without user hostnames.
+
+Set the site's HTTPS download variables only after verifying the published links
+from a fresh browser. VITE_MAC_DOWNLOAD_URL and VITE_MAC_RECOVERY_URL identify
+Apple silicon bundles. Separate Intel builds use VITE_MAC_INTEL_DOWNLOAD_URL and
+VITE_MAC_INTEL_RECOVERY_URL. Windows uses VITE_WINDOWS_DOWNLOAD_URL and
+VITE_WINDOWS_RECOVERY_URL. The site links to preview availability when URLs
+are unset. No release should ask users to bypass system security.

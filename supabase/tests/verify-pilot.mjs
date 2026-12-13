@@ -1,0 +1,227 @@
+// See docs/backend-pilot.md for local-only prerequisites. No linked project is used.
+import { chromium } from 'playwright'
+import { createServer as http } from 'node:http'
+import { createServer as vite } from 'vite'
+import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import EmbeddedPostgres from '../../output/pg-test/node_modules/embedded-postgres/dist/index.js'
+import { readFileSync, readdirSync } from 'node:fs'
+import pack from '../../extension/rules/pack.json' with { type: 'json' }
+async function test(pg, db) {
+  const owner = randomUUID(),
+    ext = resolve('extension'),
+    clients = []
+  await db.query('insert into auth.users(id) values ($1)', [owner])
+  const payment = {
+    userId: owner,
+    intent: 'pi_race',
+    action: 'active',
+    session: 'cs_race',
+    amount: 100,
+    created: 12345,
+  }
+  try {
+    for (let i = 0; i < 12; i++) {
+      let c = pg.getPgClient('postgres', '127.0.0.1')
+      await c.connect()
+      clients.push(c)
+    }
+    const outcomes = await Promise.all(
+      clients.map((c, i) =>
+        c.query('select public.apply_payment_event($1,$2,$3) ok', [
+          i === 4 ? 'evt_rev' : 'evt_paid',
+          i === 4 ? 'refunded' : 'paid',
+          i === 4 ? { intent: 'pi_race', action: 'refunded' } : payment,
+        ]),
+      ),
+    )
+    assert.equal(outcomes.filter((e) => e.rows[0].ok).length, 2)
+    assert.equal(
+      (
+        await db.query(
+          "select count(*) n from lifetime_licenses where payment_intent='pi_race' and status='active'",
+        )
+      ).rows[0].n,
+      '0',
+    )
+    console.log('12 simultaneous Stripe deliveries converge')
+    const publication = await Promise.all(
+      clients.map((c) =>
+        c.query('select public.pilot_owner($1,$2) state', [
+          owner,
+          { action: 'publish', operationId: randomUUID(), base: 0, backup: { settings: {} } },
+        ]),
+      ),
+    )
+    assert.equal(publication.filter((q) => q.rows[0].state.error === 'revision_conflict').length, 11)
+    console.log('12 simultaneous revision writers, 1 winner')
+    await db.query('select public.pilot_owner($1,$2)', [owner, { action: 'erase' }])
+  } finally {
+    await Promise.all(clients.map((c) => c.end()))
+  }
+  // Only the auth and PostgREST transport are simulated. The real Vite
+  // API validates browser signatures and PostgreSQL runs each RPC.
+  const server = http(async (req, res) => {
+    const send = (x) => {
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(x))
+    }
+    try {
+      if (req.url === '/auth/v1/user' && req.headers.authorization === 'Bearer fixture')
+        return send({ id: owner, aud: 'authenticated' })
+      let raw = ''
+      for await (const chunk of req) raw += chunk
+      const args = JSON.parse(raw)
+      if (req.url.endsWith('/consume_rate_limit'))
+        return send(
+          (
+            await db.query('select public.consume_rate_limit($1,$2,$3) body', [
+              args.p_key,
+              args.p_limit,
+              args.p_window_seconds,
+            ])
+          ).rows[0].body,
+        )
+      if (req.url.endsWith('/pilot_device'))
+        return send(
+          (await db.query('select public.pilot_device($1,$2) body', [args.p_key, args.p_command])).rows[0].body,
+        )
+      if (req.url.endsWith('/pilot_owner'))
+        return send(
+          (await db.query('select public.pilot_owner($1,$2) body', [args.p_user_id, args.p_command])).rows[0].body,
+        )
+      throw new Error(req.url)
+    } catch (e) {
+      console.error(e.message)
+      res.statusCode = 500
+      send({ error: 'route' })
+    }
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  let ctx, app
+  try {
+    ctx = await chromium.launchPersistentContext('', {
+      channel: 'chromium',
+      headless: true,
+      args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext, '--disable-background-networking'],
+    })
+    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker', { timeout: 12000 }))
+    const origin = 'chrome-extension://' + new URL(worker.url()).host
+    Object.assign(process.env, {
+      AEGIS_PILOT_ENABLED: 'true',
+      AEGIS_EXTENSION_ORIGIN: origin,
+      SUPABASE_URL: 'http://127.0.0.1:' + server.address().port,
+      SUPABASE_SECRET_KEY: 'fixture',
+      SUPABASE_PUBLISHABLE_KEY: 'fixture',
+    })
+    app = await vite({
+      envFile: false,
+      server: { port: 55905, host: '127.0.0.1', strictPort: true },
+      logLevel: 'error',
+    })
+    await app.listen()
+    const base = 'http://127.0.0.1:55905'
+    const account = async (command) => {
+      const res = await fetch(base + '/api/pilot', {
+        method: 'post',
+        headers: { authorization: 'Bearer fixture', 'content-type': 'application/json' },
+        body: JSON.stringify(command),
+      })
+      const data = await res.json()
+      assert.equal(res.status, 200, JSON.stringify(data))
+      return data
+    }
+    const p = await ctx.newPage()
+    p.setDefaultTimeout(5000)
+    const errors = []
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.goto(origin + '/pilot.html')
+    await p.fill('#origin', base)
+    await p.click('#begin')
+    await p.waitForFunction(() => {
+      const status = document.getElementById('message').textContent
+      return status && status !== 'Checking…'
+    })
+    console.log(await p.textContent('#message'))
+    const code = await p.textContent('#code')
+    assert.equal(code.length, 32)
+    const paired = await account({ action: 'pair', label: 'Browser', code })
+    await p.reload()
+    await p.fill('#approval', paired.devices[0].approval)
+    await p.click('#confirm')
+    await p.waitForSelector('#check')
+    const policy = pack.policies.find((q) => q.id === 'focus')
+    const backup = {
+      kind: 'aegis-policy',
+      version: 1,
+      rulePackVersion: pack.version,
+      createdAt: new Date().toISOString(),
+      settings: {
+        activePolicyId: policy.id,
+        strictMode: policy.strict,
+        exportFormat: 'hosts',
+        enabledCategories: Object.fromEntries(
+          pack.services.map((s) => [s.category, policy.block.includes(s.category)]),
+        ),
+        allowDomains: ['api.aegis.test'],
+        blockDomains: ['aegis.test'],
+      },
+    }
+    await account({ action: 'publish', operationId: randomUUID(), base: 0, backup })
+    await account({ action: 'assign', revision: 1, deviceIds: [paired.devices[0].id] })
+    await p.click('#check')
+    await p.waitForSelector('#apply:enabled')
+    await p.click('#apply')
+    await p.waitForFunction(() => {
+      const status = document.getElementById('message').textContent
+      return status && status !== 'Checking…'
+    })
+    console.log(await p.textContent('#message'))
+    const status = await account({ action: 'status' })
+    assert.equal(status.devices[0].result, 'applied')
+    assert.equal(status.devices[0].digest.length, 64)
+    await account({ action: 'revoke', deviceId: paired.devices[0].id })
+    await p.click('#check')
+    await p.waitForFunction(() => document.getElementById('message').textContent.startsWith('Pairing or'))
+    assert.deepEqual(errors, [])
+    console.log(
+      'Profile paired, P-256 proof persisted, account assigned, Chromium read back, ACK stored, revocation enforced',
+    )
+  } finally {
+    await ctx?.close()
+    await app?.close()
+    server.closeAllConnections()
+    server.close()
+  }
+}
+const pg = new EmbeddedPostgres({
+  port: 57322,
+  databaseDir: process.cwd() + '/output/pg-test/cluster-' + randomUUID(),
+  user: 'postgres',
+  password: 'test-' + randomUUID(),
+  persistent: false,
+  onLog: () => {},
+  onError: (err) => console.error(String(err).slice(-500)),
+})
+await pg.initialise()
+await pg.start()
+const db = pg.getPgClient('postgres', '127.0.0.1')
+await db.connect()
+try {
+  await db.query(
+    'create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select null::uuid $$;',
+  )
+  for (let filename of readdirSync('supabase/migrations').sort()) {
+    console.log(filename)
+    await db.query(readFileSync('supabase/migrations/' + filename, 'utf8'))
+  }
+  await db.query(readFileSync('supabase/tests/transactional_backend.sql', 'utf8'))
+  await test(pg, db)
+  console.log('Transactional backend and pilot checks passed.')
+} finally {
+  await db.end()
+  await pg.stop()
+}

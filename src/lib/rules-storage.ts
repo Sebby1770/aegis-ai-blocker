@@ -1,4 +1,4 @@
-import { rulePack, toValidDomain, type ExportFormat } from './blocklists'
+import { canonicalHost, rulePack, toValidDomain, type ExportFormat } from './blocklists'
 
 export type RulesSettings = {
   enabledCategories: Record<string, boolean>
@@ -11,6 +11,8 @@ export type RulesSettings = {
   // conflict, so a domain never appears in both lists.
   allowDomains: string[]
   blockDomains: string[]
+  mustWork?: string[]
+  mustBlock?: string[]
 }
 
 export const STORAGE_KEY = 'aegis.rules.v2'
@@ -20,7 +22,7 @@ const FORMATS: ExportFormat[] = ['adguard', 'hosts', 'dnsmasq', 'plain', 'safari
 // Normalizes a list of user-entered domains: canonicalize each (strip
 // protocol/path/www/casing), drop anything that isn't a plausible domain, and
 // de-duplicate while preserving first-seen order.
-export function sanitizeDomainList(value: unknown): string[] {
+export function sanitizeDomainList(value: unknown, exact = false): string[] {
   if (!Array.isArray(value)) {
     return []
   }
@@ -32,7 +34,7 @@ export function sanitizeDomainList(value: unknown): string[] {
     if (typeof entry !== 'string') {
       continue
     }
-    const normalized = toValidDomain(entry)
+    const normalized = exact ? canonicalHost(entry) : toValidDomain(entry)
     if (normalized && !seen.has(normalized)) {
       seen.add(normalized)
       out.push(normalized)
@@ -46,7 +48,9 @@ export function sanitizeDomainList(value: unknown): string[] {
 // in the pack. Users relax it by choosing a softer policy.
 export function defaultSettings(): RulesSettings {
   return {
-    enabledCategories: Object.fromEntries(rulePack.categories.map((category) => [category.id, true])),
+    enabledCategories: Object.fromEntries(
+      rulePack.categories.map((category) => [category.id, true]),
+    ),
     strictMode: false,
     exportFormat: 'adguard',
     activePolicyId: 'custom',
@@ -83,7 +87,9 @@ export function parseSettings(raw: string | null): RulesSettings {
     const allowDomains = sanitizeDomainList(parsed.allowDomains)
     const allowSet = new Set(allowDomains)
     // Allow always wins: a domain can't be in both lists.
-    const blockDomains = sanitizeDomainList(parsed.blockDomains).filter((domain) => !allowSet.has(domain))
+    const blockDomains = sanitizeDomainList(parsed.blockDomains).filter(
+      (domain) => !allowSet.has(domain),
+    )
 
     return {
       enabledCategories,
@@ -95,6 +101,12 @@ export function parseSettings(raw: string | null): RulesSettings {
         typeof parsed.activePolicyId === 'string' ? parsed.activePolicyId : defaults.activePolicyId,
       allowDomains,
       blockDomains,
+      ...(Array.isArray(parsed.mustWork) && {
+        mustWork: sanitizeDomainList(parsed.mustWork, true),
+      }),
+      ...(Array.isArray(parsed.mustBlock) && {
+        mustBlock: sanitizeDomainList(parsed.mustBlock, true),
+      }),
     }
   } catch {
     return defaults
@@ -103,4 +115,13 @@ export function parseSettings(raw: string | null): RulesSettings {
 
 export function serializeSettings(settings: RulesSettings): string {
   return JSON.stringify(settings)
+}
+
+// The localStorage property itself can throw in restricted browser contexts.
+export function loadSettings(read: () => string | null): RulesSettings {
+  try {
+    return parseSettings(read())
+  } catch {
+    return defaultSettings()
+  }
 }

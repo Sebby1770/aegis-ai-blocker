@@ -9,48 +9,96 @@
   <body>
     <header class="head">
       <div class="brand">
-        <span class="mark" aria-hidden="true">▲</span>
-        <div>
-          <strong>Aegis Enforcer</strong>
-          <span id="status" class="status">Loading…</span>
-        </div>
+        <img class="mark" src="icons/icon-48.png" width="36" height="36" alt="" />
+        <div><strong>Aegis</strong><span class="brand-caption">YOUR BROWSER. YOUR BOUNDARIES.</span></div>
       </div>
-      <button id="pause" class="pause" type="button">Pause</button>
+      <span class="local-label">On device</span>
     </header>
 
-    <p class="hint">Choose a value. AI services are blocked in real time across this browser.</p>
+    <section id="protection" class="protection" aria-label="Browser protection">
+      <div class="status-line"><span class="status-dot" aria-hidden="true"></span><span id="status" role="status" aria-live="polite">Checking protection…</span></div>
+      <span id="profile"></span>
+      <strong id="count" class="count">—</strong>
+      <p id="status-detail" class="status-detail">Waiting for the browser to confirm your rules.</p>
+      <div class="pause-controls">
+        <label class="sr-only" for="pause-duration">Pause duration</label>
+        <select id="pause-duration"><option value="5">For 5 minutes</option><option value="15" selected>For 15 minutes</option><option value="60">For 1 hour</option><option value="0">Until I resume</option></select>
+        <button id="pause" class="pause" type="button">Pause policy</button>
+      </div>
+    </section>
+    <div id="error" class="error" role="alert" hidden><p id="error-message"></p><button id="retry" type="button">Retry applying rules</button></div>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
 
-    <div id="modes" class="modes" role="listbox" aria-label="Policy modes"></div>
+    <div class="receipt-bar">
+      <span id="verification">Checking installed rules…</span>
+      <button id="undo" type="button" hidden>Undo last change</button>
+      <button id="discard" type="button" hidden>Discard edits</button>
+    </div>
+    <section class="review" aria-labelledby="review-heading">
+      <h1 id="review-heading">Check a site</h1>
+      <div class="exception-form">
+        <label class="sr-only" for="site">Hostname or URL</label>
+        <input id="site" type="text" placeholder="api.openai.com" autocomplete="off" spellcheck="false" maxlength="2048">
+        <button id="example" type="button">Try example</button>
+      </div>
+      <p id="trace" aria-live="polite">Preview the selected rules locally. Other apps and network filters may still block a site.</p>
+      <div class="actions" id="checks" hidden>
+        <button type="button" id="require-work">Must keep working</button>
+        <button type="button" id="require-block">Must stay blocked</button>
+      </div>
+      <button id="review-exception" type="button" hidden>Review an allow exception ↓</button>
+      <div id="requirements"></div>
+      <details id="inherited-review" hidden>
+        <summary id="inherited-count"></summary>
+        <p class="exception-hint">A parent rule also covers these sites in other categories. Choose one to inspect it.</p>
+        <div id="inherited" class="chips"></div>
+      </details>
+    </section>
+    <details class="exceptions">
+      <summary>Import a policy or view proof</summary>
+      <p class="exception-hint">Choose an Aegis policy JSON. Review the replacement before applying it. Existing requirements stay on this device.</p>
+      <input id="policy-file" type="file" accept=".json,application/json" aria-label="Choose an Aegis policy">
+      <pre id="preview" hidden></pre>
+      <button id="apply-import" type="button" hidden>Apply reviewed policy</button>
+      <p class="exception-hint">Last successful Chromium rule readback. This checks the installed rules only. No websites were contacted.</p>
+      <pre id="receipt"></pre>
+      <button id="save-proof" type="button">Save local receipt</button>
+      <p class="exception-hint">The file contains the fields above, including fingerprints of your rules. Keep it private.</p>
+      <a href="pilot.html" target="_blank" rel="noopener">Manage optional pilot pairing ↗</a>
+    </details>
+    <section aria-labelledby="modes-heading">
+      <div class="section-heading"><h1 id="modes-heading">Choose your boundary</h1><span>Applies to this browser</span></div>
+      <div id="modes" class="modes" role="group" aria-label="Policy modes"></div>
+    </section>
 
     <details class="exceptions">
-      <summary>Exceptions</summary>
+      <summary>Personal exceptions <span id="exception-count">0</span></summary>
+      <p class="exception-hint">Each exception covers the named host and its subdomains. Allow rules win over blocks. Custom blocks stay active when a policy is paused.</p>
       <div class="exception-group">
         <label for="allow-input">Always allow</label>
         <form id="allow-form" class="exception-form">
-          <input id="allow-input" placeholder="github.com" autocomplete="off" spellcheck="false" />
+          <input id="allow-input" placeholder="github.com" autocomplete="off" spellcheck="false" maxlength="253" />
           <button type="submit">Add</button>
         </form>
+        <p class="scope" id="allow-scope" aria-live="polite"></p>
         <div id="allow-list" class="chips" aria-label="Allowed domains"></div>
       </div>
       <div class="exception-group">
         <label for="block-input">Also block</label>
         <form id="block-form" class="exception-form">
-          <input id="block-input" placeholder="my-ai.example.com" autocomplete="off" spellcheck="false" />
+          <input id="block-input" placeholder="my-ai.example.com" autocomplete="off" spellcheck="false" maxlength="253" />
           <button type="submit">Add</button>
         </form>
+        <p class="scope" id="block-scope" aria-live="polite"></p>
         <div id="block-list" class="chips" aria-label="Extra blocked domains"></div>
       </div>
     </details>
 
     <footer class="foot">
-      <span id="count" class="count">—</span>
-      <span class="foot-right">
-        <span id="pack" class="pack" title="Rule pack version">—</span>
-        <button id="refresh" class="refresh" type="button" title="Fetch the latest rule pack">↻</button>
-        <a href="https://github.com/Sebby1770/aegis-ai-blocker" target="_blank" rel="noreferrer">aegis</a>
-      </span>
+      <div><span id="pack" class="pack">Loading rule pack…</span><span id="freshness" class="freshness"></span></div>
+      <button id="refresh" class="refresh" type="button">Check for updates</button>
     </footer>
-
+    <p class="privacy-note">No browsing history collected. <a href="https://github.com/Sebby1770/aegis-ai-blocker" target="_blank" rel="noreferrer">About Aegis ↗</a></p>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

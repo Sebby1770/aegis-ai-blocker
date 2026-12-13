@@ -1,0 +1,45 @@
+.pilot fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+}
+.pilot .review-card > * + * {
+  margin-top: 16px;
+}
+.pilot-device {
+  border-top: 1px solid var(--line);
+  padding: 15px 0;
+  display: grid;
+  grid-template-columns: 1fr 1.5fr auto;
+  align-items: start;
+  gap: 16px;
+}
+.pilot-device label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.pilot-device input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex-shrink: 0;
+  accent-color: #234e35;
+}
+.pilot-device p,
+.pilot-device details {
+  margin-top: 0;
+}
+.pilot [role='alert'] {
+  background: #fff4dc;
+  border-radius: 12px;
+  padding: 16px;
+}
+@media (max-width: 700px) {
+  .pilot-device {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

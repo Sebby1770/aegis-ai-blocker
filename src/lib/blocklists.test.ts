@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildExport,
+  canonicalHost,
   extensionForFormat,
   getActiveDomains,
   getActiveServices,
@@ -17,6 +18,14 @@ describe('normalizeDomain', () => {
     expect(normalizeDomain('https://www.ChatGPT.com/some/path?q=1')).toBe('chatgpt.com')
     expect(normalizeDomain('claude.ai')).toBe('claude.ai')
     expect(normalizeDomain('  HTTP://Perplexity.AI  ')).toBe('perplexity.ai')
+  })
+
+  it('never expands an ambiguous exception across repeated imports', () => {
+    const host = 'www.www.example.org'
+    expect(canonicalHost(host)).toBe(host)
+    expect(normalizeDomain('https://WWW.www.example.org/')).toBe('')
+    const alias = normalizeDomain('www.example.org')
+    expect(normalizeDomain(alias)).toBe(alias)
   })
 
   it('returns empty string for empty input', () => {
@@ -37,6 +46,12 @@ describe('isDomainBlocked', () => {
   it('does not match lookalike suffixes', () => {
     expect(isDomainBlocked('notopenai.com', domains).blocked).toBe(false)
     expect(isDomainBlocked('claude.ai.evil.com', domains).blocked).toBe(false)
+  })
+
+  it('keeps explicit www matches separate from a bare parent', () => {
+    const aliases = ['www.example.org']
+    expect(isDomainBlocked('https://WWW.example.org:8080/home', aliases).blocked).toBe(true)
+    expect(isDomainBlocked('example.org', aliases).blocked).toBe(false)
   })
 
   it('reports the matched domain', () => {
@@ -98,6 +113,10 @@ describe('buildExport', () => {
     }>
 
     expect(parsed).toHaveLength(2)
+    const matcher = new RegExp(parsed[0]!.trigger['url-filter'])
+    expect(matcher.test('https://chatgpt.com:8443/')).toBe(true)
+    expect(matcher.test('http://sub.chatgpt.com:8080/path')).toBe(true)
+    expect(matcher.test('https://chatgpt.com.example:8443/')).toBe(false)
     expect(parsed[0]!.action.type).toBe('block')
     expect(parsed[0]!.trigger['url-filter']).toContain('chatgpt\\.com')
   })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { rulePack } from './blocklists'
-import { defaultSettings, parseSettings, serializeSettings } from './rules-storage'
+import { defaultSettings, loadSettings, parseSettings, serializeSettings } from './rules-storage'
 
 describe('parseSettings', () => {
   it('returns defaults for missing or invalid input', () => {
@@ -42,4 +42,10 @@ describe('parseSettings', () => {
     expect(parsed.strictMode).toBe(false)
     expect(parsed.exportFormat).toBe('adguard')
   })
+})
+
+it('survives a browser denying access to localStorage', () => {
+  expect(loadSettings(() => { throw new DOMException('Storage denied', 'SecurityError') })).toEqual(defaultSettings())
+  const settings = { ...defaultSettings(), strictMode: true }
+  expect(loadSettings(() => serializeSettings(settings))).toEqual(settings)
 })

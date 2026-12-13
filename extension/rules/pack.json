@@ -22,7 +22,7 @@
     {
       "id": "focus",
       "name": "Focus",
-      "tagline": "Silence AI chat, search, and generators — keep your dev tools",
+      "tagline": "Limit chat, search and generators. Review API access before applying.",
       "space": "Writing room · deep work",
       "recommendedFor": "Workers and writers who want focus without losing coding assistants.",
       "block": [

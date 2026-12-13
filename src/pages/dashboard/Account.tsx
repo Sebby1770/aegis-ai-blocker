@@ -1,18 +1,57 @@
+import { useState } from 'react'
+import { supabase } from '../../lib/supabase'
+import { STORAGE_KEY } from '../../lib/rules-storage'
+import { changeWorkspace, guest, libraryKey, resetKey } from '../../lib/workspace'
 import { CheckCircle2, KeyRound, LifeBuoy, ReceiptText, ScrollText } from 'lucide-react'
 import { Link } from '../../components/Link'
 import { MagicLinkForm } from '../../components/MagicLinkForm'
 import { useSaas } from '../../lib/saas-context'
 
 export function Account() {
-  const { configured, session, userEmail, licensed, checkoutLoading, startCheckout, refreshEntitlement, signOut } =
-    useSaas()
+  const {
+    configured,
+    session,
+    userEmail,
+    licensed,
+    checkoutLoading,
+    startCheckout,
+    refreshEntitlement,
+    signOut,
+  } = useSaas()
 
+  const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState('')
+  const [clearing, setClearing] = useState(false)
+  async function clearBrowser() {
+    setClearing(true)
+    try {
+      if (supabase) {
+        const { error } = await supabase.auth.signOut({ scope: 'local' })
+        if (error) throw error
+      }
+      function clear() {
+        localStorage.removeItem(STORAGE_KEY)
+        localStorage.removeItem(libraryKey)
+        localStorage.setItem(resetKey, crypto.randomUUID())
+      }
+      if (navigator.locks) await navigator.locks.request(libraryKey, clear)
+      else clear()
+      location.replace('/app')
+    } catch {
+      setError(
+        'Could not confirm clearing. Close other Aegis tabs and clear this site’s data in browser settings.',
+      )
+      setClearing(false)
+    }
+  }
   return (
     <>
       <header className="topbar">
         <div>
           <h1>Your account</h1>
-          <p className="topbar-copy">Sign-in, license, and billing — all tied to one email address.</p>
+          <p className="topbar-copy">
+            Sign-in, license, and billing — all tied to one email address.
+          </p>
         </div>
       </header>
 
@@ -26,7 +65,9 @@ export function Account() {
             <KeyRound size={20} />
           </div>
 
-          {!configured ? (
+          {guest ? (
+            <p className="muted-copy">Sign-in is disabled during a guest session.</p>
+          ) : !configured ? (
             <p className="muted-copy">Paid accounts are not connected in this local preview yet.</p>
           ) : session ? (
             <div className="account-stack">
@@ -36,11 +77,19 @@ export function Account() {
               </div>
               <div className="button-row">
                 {licensed ? (
-                  <button className="secondary-button" type="button" onClick={() => void refreshEntitlement()}>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => void refreshEntitlement()}
+                  >
                     Refresh license
                   </button>
                 ) : (
-                  <button className="primary-button" type="button" onClick={() => void startCheckout()}>
+                  <button
+                    className="primary-button"
+                    type="button"
+                    onClick={() => void startCheckout()}
+                  >
                     {checkoutLoading ? 'Starting…' : 'Buy lifetime access'}
                   </button>
                 )}
@@ -55,6 +104,59 @@ export function Account() {
                 We email you a one-time sign-in link — no password to remember or leak.
               </p>
               <MagicLinkForm />
+              <section className="panel account-stack" aria-label="Workspace privacy">
+                <h2>{guest ? 'Guest workspace' : 'Workspace privacy'}</h2>
+                <p className="muted-copy">
+                  Guest mode keeps its own draft and copies in memory until reload or exit. Your
+                  regular workspace remains accessible when you exit. Clear it before sharing your
+                  device.
+                </p>
+                <div className="button-row">
+                  <button
+                    className="secondary-button"
+                    onClick={() => {
+                      try {
+                        changeWorkspace()
+                      } catch {
+                        setError('Enable session storage to switch workspaces.')
+                      }
+                    }}
+                  >
+                    {guest ? 'Exit guest session' : 'Start guest session'}
+                  </button>
+                  {!guest && (
+                    <button className="secondary-button" onClick={() => setConfirm(true)}>
+                      Sign out and clear this browser
+                    </button>
+                  )}
+                </div>
+                {confirm && (
+                  <div className="account-stack">
+                    <p>
+                      Clear your local draft, requirements, exceptions and saved browser copies?
+                      This signs out the current session. Account copies, downloaded files and
+                      installed device rules stay in place.
+                    </p>
+                    <div className="button-row">
+                      <button
+                        className="primary-button"
+                        disabled={clearing}
+                        onClick={() => void clearBrowser()}
+                      >
+                        Clear local data
+                      </button>
+                      <button
+                        className="secondary-button"
+                        disabled={clearing}
+                        onClick={() => setConfirm(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {error && <p role="alert">{error}</p>}
+              </section>
             </>
           )}
         </section>
@@ -69,6 +171,15 @@ export function Account() {
           </div>
 
           <div className="help-links">
+            {import.meta.env.VITE_AEGIS_PILOT_ENABLED === 'true' && !guest && (
+              <Link to="/app/pilot" className="help-link">
+                <CheckCircle2 size={18} />
+                <span>
+                  <strong>Browser pilot</strong>
+                  <small>Pair profiles and review staged changes</small>
+                </span>
+              </Link>
+            )}
             <Link to="/support" className="help-link">
               <LifeBuoy size={18} />
               <span>
@@ -92,6 +203,58 @@ export function Account() {
             </Link>
           </div>
         </section>
+      </section>
+      <section className="panel account-stack" aria-label="Workspace privacy">
+        <h2>{guest ? 'Guest workspace' : 'Workspace privacy'}</h2>
+        <p className="muted-copy">
+          Guest mode keeps its own draft and copies in memory until reload or exit. Your regular
+          workspace remains accessible when you exit. Clear it before sharing your device.
+        </p>
+        <div className="button-row">
+          <button
+            className="secondary-button"
+            onClick={() => {
+              try {
+                changeWorkspace()
+              } catch {
+                setError('Enable session storage to switch workspaces.')
+              }
+            }}
+          >
+            {guest ? 'Exit guest session' : 'Start guest session'}
+          </button>
+          {!guest && (
+            <button className="secondary-button" onClick={() => setConfirm(true)}>
+              Sign out and clear this browser
+            </button>
+          )}
+        </div>
+        {confirm && (
+          <div className="account-stack">
+            <p>
+              Clear your local draft, requirements, exceptions and saved browser copies? This signs
+              out the current session. Account copies, downloaded files and installed device rules
+              stay in place.
+            </p>
+            <div className="button-row">
+              <button
+                className="primary-button"
+                disabled={clearing}
+                onClick={() => void clearBrowser()}
+              >
+                Clear local data
+              </button>
+              <button
+                className="secondary-button"
+                disabled={clearing}
+                onClick={() => setConfirm(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+        {error && <p role="alert">{error}</p>}
       </section>
     </>
   )

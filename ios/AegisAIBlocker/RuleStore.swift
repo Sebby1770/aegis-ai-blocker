@@ -53,17 +53,19 @@ enum RuleStore {
 
     static func normalizedDomain(_ value: String) -> String {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !trimmed.isEmpty else { return "" }
-
-        if let url = URL(string: trimmed.contains("://") ? trimmed : "https://\(trimmed)") {
-            return (url.host ?? trimmed).replacingOccurrences(of: "www.", with: "")
-        }
-
-        return trimmed.replacingOccurrences(of: "www.", with: "")
+        guard !trimmed.isEmpty, trimmed.utf8.count <= 2048,
+              !trimmed.contains("\\"),
+              let url = URL(string: trimmed.contains("://") ? trimmed : "https://\(trimmed)"),
+              url.scheme == "https" || url.scheme == "http", url.user == nil, url.password == nil,
+              var host = url.host?.lowercased() else { return "" }
+        if host.hasSuffix(".") { host.removeLast() }
+        guard host.count <= 253, host.range(of: #"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{0,58}[a-z0-9])$"#, options: .regularExpression) != nil else { return "" }
+        return host
     }
 
     static func match(input: String, domains: [String]) -> String? {
         let domain = normalizedDomain(input)
-        return domains.first { domain == $0 || domain.hasSuffix(".\($0)") }
+        return domains.filter { domain == $0 || domain.hasSuffix(".\($0)") }
+            .min { $0.count < $1.count }
     }
 }

@@ -3,224 +3,107 @@ import { requireEnv } from './_lib/env.js'
 import { guardRequest, readRawBody, requestId, sendError } from './_lib/http.js'
 import { logEvent } from './_lib/log.js'
 import { assessCheckoutSession } from './_lib/stripe-events.js'
-import { supabaseAdmin, writeAuditLog } from './_lib/supabase.js'
+import { supabaseAdmin } from './_lib/supabase.js'
 import { stripeClient } from './_lib/stripe.js'
 import type { ApiRequest, ApiResponse } from './_lib/types.js'
 
-function paymentIntentId(value: string | Stripe.PaymentIntent | null | undefined) {
-  if (!value) {
-    return null
-  }
-
-  return typeof value === 'string' ? value : value.id
+function objectId(value: string | { id: string } | null | undefined) {
+  return typeof value === 'string' ? value : (value?.id ?? null)
 }
 
-async function fulfillCheckoutSession(session: Stripe.Checkout.Session) {
-  const decision = assessCheckoutSession(session)
-
-  if (!decision.fulfill) {
-    // A zero-value "paid" session (100%-off promo code or price misconfig)
-    // must never quietly become a lifetime license — record it for review.
-    if (decision.reason === 'zero_amount') {
-      logEvent('warn', 'stripe_webhook_zero_amount_rejected', { session: session.id })
-      await writeAuditLog({
-        actor: 'stripe_webhook',
-        action: 'license.rejected_zero_amount',
-        subjectType: 'checkout_session',
-        subjectId: session.id,
-        userId: session.client_reference_id ?? session.metadata?.user_id ?? null,
-        metadata: {
-          amount_total: session.amount_total ?? null,
-          currency: session.currency ?? null,
-        },
-      })
-    }
-    return
-  }
-
-  const userId = decision.userId
-  const admin = supabaseAdmin()
-  const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id ?? null
-  const intentId = paymentIntentId(session.payment_intent)
-
-  const { error: profileError } = await admin.from('profiles').upsert(
-    {
-      id: userId,
-      email: session.customer_details?.email ?? session.customer_email ?? null,
-      stripe_customer_id: customerId,
-    },
-    { onConflict: 'id' },
-  )
-
-  if (profileError) {
-    throw profileError
-  }
-
-  const { error: licenseError } = await admin.from('lifetime_licenses').upsert(
-    {
-      user_id: userId,
-      provider: 'stripe',
-      provider_reference: session.id,
-      stripe_customer_id: customerId,
-      payment_intent: intentId,
-      status: 'active',
-      purchased_at: new Date((session.created ?? Math.floor(Date.now() / 1000)) * 1000).toISOString(),
-    },
-    { onConflict: 'provider,provider_reference' },
-  )
-
-  if (licenseError) {
-    throw licenseError
-  }
-
-  await writeAuditLog({
-    actor: 'stripe_webhook',
-    action: 'license.activated',
-    subjectType: 'lifetime_license',
-    subjectId: session.id,
-    userId,
-    metadata: {
-      amount_total: session.amount_total ?? null,
-      currency: session.currency ?? null,
-    },
-  })
-}
-
-// Revokes the license tied to a payment intent. Newer licenses store the
-// payment intent directly; for older rows we resolve the Checkout Session id
-// from Stripe before matching on provider_reference.
-async function revokeLicenseForPaymentIntent(
-  intentId: string | null,
-  nextStatus: 'refunded' | 'revoked',
-  reason: string,
-) {
-  if (!intentId) {
-    return
-  }
-
-  const admin = supabaseAdmin()
-  const revokedAt = new Date().toISOString()
-
-  const { data: byIntent, error: byIntentError } = await admin
-    .from('lifetime_licenses')
-    .update({ status: nextStatus, revoked_at: revokedAt })
-    .eq('provider', 'stripe')
-    .eq('payment_intent', intentId)
-    .neq('status', nextStatus)
-    .select('id,user_id')
-
-  if (byIntentError) {
-    throw byIntentError
-  }
-
-  let revoked = byIntent ?? []
-
-  if (revoked.length === 0) {
-    const sessions = await stripeClient().checkout.sessions.list({ payment_intent: intentId, limit: 1 })
-    const sessionId = sessions.data[0]?.id
-
-    if (sessionId) {
-      const { data: bySession, error: bySessionError } = await admin
-        .from('lifetime_licenses')
-        .update({ status: nextStatus, revoked_at: revokedAt, payment_intent: intentId })
-        .eq('provider', 'stripe')
-        .eq('provider_reference', sessionId)
-        .neq('status', nextStatus)
-        .select('id,user_id')
-
-      if (bySessionError) {
-        throw bySessionError
-      }
-
-      revoked = bySession ?? []
-    }
-  }
-
-  for (const license of revoked) {
-    await writeAuditLog({
-      actor: 'stripe_webhook',
-      action: `license.${nextStatus}`,
-      subjectType: 'lifetime_license',
-      subjectId: license.id,
-      userId: license.user_id,
-      metadata: { reason },
-    })
-  }
-}
-
-async function processEvent(event: Stripe.Event) {
+// Persist only the fields required to reconcile the payment. No raw Stripe
+// event, email address, card data, or other customer details enter the log.
+async function transition(event: Stripe.Event, stripe: Stripe) {
+  const ignored = { action: 'ignored' }
   switch (event.type) {
     case 'checkout.session.completed':
-    case 'checkout.session.async_payment_succeeded':
-      await fulfillCheckoutSession(event.data.object)
-      return
-    case 'charge.refunded': {
-      const charge = event.data.object
-      await revokeLicenseForPaymentIntent(paymentIntentId(charge.payment_intent), 'refunded', event.type)
-      return
+    case 'checkout.session.async_payment_succeeded': {
+      const session = event.data.object
+      if (session.metadata?.product !== 'aegis_ai_blocker_lifetime') return ignored
+      const decision = assessCheckoutSession(session)
+      if (!decision.fulfill) {
+        return decision.reason === 'zero_amount' ? { action: 'zero_amount', session: session.id } : ignored
+      }
+      const intent = objectId(session.payment_intent)
+      if (!intent || (session.metadata.user_id && session.metadata.user_id !== decision.userId)) {
+        throw new Error('invalid_payment_identity')
+      }
+      // Verify the current charge for live grants even when reversal webhooks
+      // are delayed. Test-mode synthetic deliveries use the signed event.
+      if (event.livemode) {
+        const payment = await stripe.paymentIntents.retrieve(intent, { expand: ['latest_charge'] })
+        const charge = payment.latest_charge
+        if (
+          payment.status !== 'succeeded' ||
+          !charge ||
+          typeof charge === 'string' ||
+          payment.metadata.product !== session.metadata.product ||
+          payment.metadata.user_id !== decision.userId
+        ) {
+          throw new Error('payment_unconfirmed')
+        }
+        if (charge.refunded || charge.amount_refunded > 0 || charge.disputed) {
+          return { action: charge.disputed ? 'revoked' : 'refunded', session: session.id, intent }
+        }
+      }
+      return {
+        action: 'active',
+        session: session.id,
+        intent,
+        userId: decision.userId,
+        customer: objectId(session.customer),
+        created: session.created,
+        amount: session.amount_total,
+        currency: session.currency,
+      }
     }
+    case 'charge.refunded':
     case 'charge.dispute.created': {
-      const dispute = event.data.object
-      await revokeLicenseForPaymentIntent(paymentIntentId(dispute.payment_intent), 'revoked', event.type)
-      return
+      const record = event.data.object
+      let intent = objectId(record.payment_intent)
+      if (!intent && event.type === 'charge.dispute.created') {
+        const chargeId = objectId(event.data.object.charge)
+        if (chargeId) intent = objectId((await stripe.charges.retrieve(chargeId)).payment_intent)
+      }
+      if (!intent) return ignored
+      // Reconcile pre-migration licenses that only have a checkout reference.
+      const sessions = await stripe.checkout.sessions.list({ payment_intent: intent, limit: 1 })
+      return {
+        action: event.type === 'charge.refunded' ? 'refunded' : 'revoked',
+        intent,
+        session: sessions.data[0]?.id ?? null,
+      }
     }
     default:
-      logEvent('info', 'stripe_webhook_ignored', { type: event.type })
+      return ignored
   }
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
-  // Stripe calls server-to-server: no Origin header and no browser rate
-  // limiting; the signature check below is the authentication gate.
-  if (!(await guardRequest(req, res, { method: 'POST', enforceOrigin: false }))) {
-    return
-  }
+  if (!(await guardRequest(req, res, { method: 'POST', enforceOrigin: false }))) return
+  const signature = req.headers['stripe-signature']
+  if (!signature || Array.isArray(signature)) return sendError(res, 400, 'missing_signature')
 
   try {
-    const signature = req.headers['stripe-signature']
-
-    if (!signature || Array.isArray(signature)) {
-      return sendError(res, 400, 'missing_signature')
+    const stripe = stripeClient()
+    const secret = requireEnv('STRIPE_WEBHOOK_SECRET')
+    let event
+    try {
+      event = stripe.webhooks.constructEvent(await readRawBody(req), signature, secret)
+    } catch {
+      return sendError(res, 400, 'invalid_signature')
     }
 
-    const rawBody = await readRawBody(req)
-    const event = stripeClient().webhooks.constructEvent(rawBody, signature, requireEnv('STRIPE_WEBHOOK_SECRET'))
-    const admin = supabaseAdmin()
-    const { data: existingEvent, error: eventLookupError } = await admin
-      .from('payment_events')
-      .select('event_id')
-      .eq('event_id', event.id)
-      .maybeSingle()
-
-    if (eventLookupError) {
-      throw eventLookupError
-    }
-
-    if (existingEvent) {
-      return res.status(200).json({ received: true, duplicate: true })
-    }
-
-    await processEvent(event)
-
-    const { error: insertEventError } = await admin
-      .from('payment_events')
-      .upsert(
-        {
-          event_id: event.id,
-          event_type: event.type,
-          processed_at: new Date().toISOString(),
-        },
-        { onConflict: 'event_id', ignoreDuplicates: true },
-      )
-
-    if (insertEventError) {
-      throw insertEventError
-    }
-
+    const { data, error } = await supabaseAdmin().rpc('apply_payment_event', {
+      p_id: event.id,
+      p_type: event.type,
+      p_change: await transition(event, stripe),
+    })
+    if (error || typeof data !== 'boolean') throw new Error('transaction_failed')
     logEvent('info', 'stripe_webhook_processed', { type: event.type, requestId: requestId(res) })
-    return res.status(200).json({ received: true })
+    return res.status(200).json({ received: true, ...(!data && { duplicate: true }) })
   } catch {
     logEvent('error', 'stripe_webhook_failed', { requestId: requestId(res) })
-    return sendError(res, 400, 'webhook_failed')
+    return sendError(res, 503, 'webhook_unavailable')
   }
 }

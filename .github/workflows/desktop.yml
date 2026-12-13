@@ -1,0 +1,148 @@
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: Build and attest signed candidates using protected signing hosts
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'extension/**'
+      - 'desktop/**'
+      - 'ios/**'
+      - 'src/pages/Install.tsx'
+      - 'src/desktop/**'
+      - 'src/lib/**'
+      - 'src/data/**'
+      - 'desktop.html'
+      - 'vite.desktop.config.ts'
+      - 'electron-builder.yml'
+      - 'scripts/*desktop*'
+      - 'scripts/package-extension.mjs'
+      - 'rules/baseline-*.json'
+      - 'package*.json'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            name: Mac Apple silicon
+            arch: arm64
+            args: --mac --arm64
+          - os: macos-15-intel
+            name: Mac Intel
+            arch: x64
+            args: --mac --x64
+          - os: windows-latest
+            name: Windows Intel and AMD
+            arch: x64
+            args: --win --x64
+    runs-on: ${{ matrix.os }}
+    env:
+      AEGIS_BUILD_ARCH: ${{ matrix.arch }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/helper/go.mod
+          cache: false
+      - run: npm ci
+      - run: npm run test:desktop
+      - run: npm run desktop:build
+      - name: Run desktop demo without elevation
+        if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        run: node scripts/test-desktop-demo.mjs
+      - name: Check Swift rule fixtures and build the companion
+        if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        run: |
+          swiftc ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.generated.swift ios/Tests/main.swift -o "$RUNNER_TEMP/check-ios"
+          "$RUNNER_TEMP/check-ios"
+          xcodebuild -project ios/AegisAIBlocker.xcodeproj -scheme AegisAIBlocker -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - run: node scripts/build-desktop-recovery.mjs
+      - run: npm run package:extension
+      - run: npx electron-builder --config electron-builder.yml --publish never ${{ matrix.args }}
+      - run: node scripts/checksum-desktop.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aegis-${{ runner.os }}-${{ matrix.arch }}-preview
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/Aegis-Browser-Extension.zip.sha256
+            release/*.exe
+            release/SHA256SUMS-*.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  signed:
+    if: github.event_name == 'workflow_dispatch' && inputs.signed && github.ref == 'refs/heads/main'
+    needs: package
+    environment: desktop-signing
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - signer: aegis-mac-signer
+            arch: arm64
+          - signer: aegis-mac-signer
+            arch: x64
+          - signer: aegis-windows-signer
+            arch: x64
+    runs-on: [self-hosted, "${{ matrix.signer }}"]
+    env:
+      AEGIS_BUILD_ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run desktop:build
+      - run: node scripts/build-desktop-recovery.mjs
+      - run: npm run package:extension
+      - name: Sign and verify Mac candidates
+        if: runner.os == 'macOS'
+        env:
+          CSC_NAME: ${{ vars.MAC_SIGNING_NAME }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: bash desktop/sign-mac.sh
+      - name: Sign and verify Windows candidates
+        if: runner.os == 'Windows'
+        env:
+          AEGIS_SIGNING_THUMBPRINT: ${{ vars.WINDOWS_SIGNING_THUMBPRINT }}
+        shell: pwsh
+        run: ./desktop/sign-windows.ps1
+      - run: node scripts/checksum-desktop.mjs
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/SHA256SUMS-*.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aegis-${{ runner.os }}-${{ matrix.arch }}-signed-candidate
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/Aegis-Browser-Extension.zip.sha256
+            release/*.exe
+            release/SHA256SUMS-*.txt
+          if-no-files-found: error

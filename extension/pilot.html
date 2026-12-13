@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Aegis · Browser pilot</title>
+    <link rel="stylesheet" href="pilot.css" />
+    <script type="module" src="pilot.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="icons/icon-48.png" alt="" width="36" height="36" /><strong>Aegis</strong
+        ><span>Browser pilot</span>
+      </header>
+      <h1>You approve each change.</h1>
+      <p>
+        Pair this profile with your pilot dashboard to review proposed browser rules. Checks run only when you ask.
+        You can keep using the extension offline.
+      </p>
+      <section id="start" hidden>
+        <h2>Connect a dashboard</h2>
+        <label for="origin">Trusted dashboard address</label>
+        <input id="origin" type="url" placeholder="https://…" autocomplete="off" />
+        <p>
+          Use only the exact address from your pilot administrator. It will receive this browser’s public key and
+          connection time. A private signing key stays in this profile.
+        </p>
+        <button id="begin">Create pairing code</button>
+      </section>
+      <section id="pair" hidden>
+        <h2>Confirm both sides</h2>
+        <p>Enter this one-time code on your dashboard within five minutes. Keep the code private.</p>
+        <output id="code"></output>
+        <label for="approval">Eight-character confirmation from that dashboard</label>
+        <input id="approval" maxlength="8" autocomplete="off" spellcheck="false" />
+        <button id="confirm">Finish pairing</button>
+      </section>
+      <section id="paired" hidden>
+        <h2>Check for a proposal</h2>
+        <p>Checking sends a signed time and revision number. It never applies a change automatically.</p>
+        <button id="check">Review assignment</button>
+      </section>
+      <section id="preview" hidden>
+        <h2 id="title"></h2>
+        <p id="scope"></p>
+        <details>
+          <summary>Review exact browser rules</summary>
+          <pre id="rules"></pre>
+        </details>
+        <p id="conflicts"></p>
+        <p>
+          Applying replaces your browser rules and ends any pause. Local requirements stay in place. You can undo
+          from the popup.
+        </p>
+        <p>
+          Approval sends the revision, extension version, check time, result and SHA-256 digest of the installed
+          rules. A digest can reveal a known rule set. Declining sends the same fields without a digest and pauses
+          expansion. Browsing history and local requirements stay here.
+        </p>
+        <button id="apply">Apply and report</button>
+        <button id="decline" class="secondary">Decline and report</button>
+      </section>
+      <p id="message" role="status"></p>
+      <footer id="linked" hidden>
+        <div>Dashboard <strong id="server"></strong></div>
+        <p>
+          Disconnecting leaves the current rules in place. Revoke the browser in your dashboard if the server is
+          offline.
+        </p>
+        <button id="forget" class="secondary">Disconnect this profile</button>
+      </footer>
+    </main>
+  </body>
+</html>

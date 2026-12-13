@@ -163,4 +163,6 @@ for (const size of [16, 48, 128]) {
   await writeFile(path.join(outDir, `icon-${size}.png`), draw(size))
 }
 
-console.log(`Wrote extension/icons/icon-{16,48,128}.png`)
+await mkdir(path.join(root, 'desktop/assets'), { recursive: true })
+await writeFile(path.join(root, 'desktop/assets/icon.png'), draw(512))
+console.log('Wrote extension and desktop icons')

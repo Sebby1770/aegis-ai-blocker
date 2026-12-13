@@ -28,6 +28,9 @@ jobs:
           npm run generate:rules
           git diff --exit-code rules/generated ios/AegisAIBlocker/RulePackData.generated.swift extension/rules/pack.json
 
+      - name: Review catalog impact and verification dates
+        run: npm run review:catalog
+
       - name: Lint
         run: npm run lint
 
@@ -39,6 +42,30 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Install Chromium test runtime
+        run: npx playwright install --with-deps chromium
+
+      - name: Check Chromium enforcement, private workspaces and pilot UI
+        run: |
+          npm run test:chromium
+          npm run test:workspace
+          npm run test:pilot-ui
+          npm run benchmark:impact
+          npm run evidence:packet
+
+      - name: Exercise migrations, payment concurrency and browser enrollment on PostgreSQL
+        timeout-minutes: 5
+        run: |
+          npm install --prefix output/pg-test --no-save --no-audit --no-fund embedded-postgres@17.12.0-beta.19 pg@8.23.1
+          node supabase/tests/verify-pilot.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aegis-check-evidence
+          path: output/proof/
+          retention-days: 14
 
       - name: Audit dependencies
         run: npm audit --audit-level=high

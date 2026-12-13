@@ -5,6 +5,8 @@ import { hasSupabaseAdmin, supabaseAdmin } from './supabase.js'
 import type { ApiRequest, ApiResponse } from './types.js'
 
 const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>()
+const maxRateLimitBuckets = 10_000
+let nextBucketCleanup = 0
 
 export type RateLimitOptions = {
   name: string
@@ -12,8 +14,9 @@ export type RateLimitOptions = {
   windowMs: number
 }
 
+type HttpMethod = 'GET' | 'POST'
 export type GuardOptions = {
-  method: 'GET' | 'POST'
+  method: HttpMethod | readonly HttpMethod[]
   rateLimit?: RateLimitOptions
   enforceOrigin?: boolean
 }
@@ -41,9 +44,14 @@ export function sendError(res: ApiResponse, status: number, code: string) {
   return res.status(status).json({ error: code, requestId: requestId(res) })
 }
 
-export function requireMethod(req: ApiRequest, res: ApiResponse, method: string) {
-  if (req.method !== method) {
-    res.setHeader('Allow', `${method}, OPTIONS`)
+function methodList(method: GuardOptions['method']) {
+  return typeof method === 'string' ? [method] : method
+}
+
+export function requireMethod(req: ApiRequest, res: ApiResponse, method: GuardOptions['method']) {
+  const methods = methodList(method)
+  if (!methods.some((candidate) => candidate === req.method)) {
+    res.setHeader('Allow', [...methods, 'OPTIONS'].join(', '))
     sendError(res, 405, 'method_not_allowed')
     return false
   }
@@ -72,7 +80,7 @@ export function handlePreflight(req: ApiRequest, res: ApiResponse, method: Guard
   if (origin.present && origin.allowed) {
     res.setHeader('Access-Control-Allow-Origin', origin.normalized)
     res.setHeader('Vary', 'Origin')
-    res.setHeader('Access-Control-Allow-Methods', `${method}, OPTIONS`)
+    res.setHeader('Access-Control-Allow-Methods', [...methodList(method), 'OPTIONS'].join(', '))
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
     res.setHeader('Access-Control-Max-Age', '86400')
   }
@@ -136,9 +144,17 @@ function clientIp(req: ApiRequest) {
 
 function memoryRateLimit(key: string, options: RateLimitOptions) {
   const now = Date.now()
+  if (now >= nextBucketCleanup) {
+    for (const [id, entry] of rateLimitBuckets) {
+      if (entry.resetAt <= now) rateLimitBuckets.delete(id)
+    }
+    nextBucketCleanup = now + 30_000
+  }
   const bucket = rateLimitBuckets.get(key)
 
   if (!bucket || bucket.resetAt <= now) {
+    // Bound fallback memory during outages without evicting active limits.
+    if (!bucket && rateLimitBuckets.size >= maxRateLimitBuckets) return false
     rateLimitBuckets.set(key, { count: 1, resetAt: now + options.windowMs })
     return true
   }
@@ -210,16 +226,19 @@ export async function guardRequest(req: ApiRequest, res: ApiResponse, options: G
 }
 
 export async function readJsonBody<T>(req: ApiRequest, maxBytes = 4096): Promise<T> {
-  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+  if (Number(req.headers['content-length']) > maxBytes) {
+    throw new Error('request_too_large')
+  }
+
+  // Hosting adapters can supply raw or already-parsed bodies. Enforce the same
+  // UTF-8 byte limit for every path, even when Content-Length is absent.
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string' || Buffer.isBuffer(req.body)) {
+      if (Buffer.byteLength(req.body) > maxBytes) throw new Error('request_too_large')
+      return JSON.parse(req.body.toString()) as T
+    }
+    if (Buffer.byteLength(JSON.stringify(req.body)) > maxBytes) throw new Error('request_too_large')
     return req.body as T
-  }
-
-  if (typeof req.body === 'string') {
-    return JSON.parse(req.body) as T
-  }
-
-  if (Buffer.isBuffer(req.body)) {
-    return JSON.parse(req.body.toString('utf8')) as T
   }
 
   const raw = await readRawBody(req, maxBytes)
@@ -230,7 +249,10 @@ export async function readRawBody(req: ApiRequest, maxBytes = 1_000_000) {
   const chunks: Buffer[] = []
   let size = 0
 
-  for await (const chunk of req) {
+  // Returning early from an IncomingMessage iterator normally destroys the
+  // underlying socket before the handler can send its error response.
+  const stream = req.iterator?.({ destroyOnReturn: false }) ?? req
+  for await (const chunk of stream) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
     size += buffer.length
 

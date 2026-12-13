@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildExport, resolveRules, rulePack, toValidDomain } from './blocklists'
+import { buildExport, buildIosProfileGuide, resolveRules, rulePack, toValidDomain } from './blocklists'
 import { explainDomain } from './explain'
 import { defaultSettings, parseSettings, sanitizeDomainList, serializeSettings } from './rules-storage'
 
@@ -28,6 +28,25 @@ describe('toValidDomain', () => {
 })
 
 describe('resolveRules', () => {
+  it('lets a parent allow override explicit child blocks without allowing lookalikes', () => {
+    const { blocked, allowed } = resolveRules({
+      enabledCategories: {}, strictMode: false,
+      allowDomains: ['example.com'],
+      blockDomains: ['example.com', 'ai.example.com', 'deep.ai.example.com', 'notexample.com'],
+    })
+    expect(blocked).toEqual(['notexample.com'])
+    expect(buildExport('dnsmasq', blocked, allowed)).not.toContain('address=/ai.example.com/')
+    expect(buildExport('hosts', blocked, allowed)).not.toContain('0.0.0.0 ai.example.com')
+  })
+
+  it('retains a broader block when allowing only a child domain', () => {
+    const { blocked, allowed } = resolveRules({
+      enabledCategories: {}, strictMode: false,
+      allowDomains: ['work.example.com'], blockDomains: ['example.com'],
+    })
+    expect(blocked).toEqual(['example.com'])
+    expect(allowed).toEqual(['work.example.com'])
+  })
   it('removes an allow exception from the blocked set and surfaces it', () => {
     const { blocked, allowed } = resolveRules({
       enabledCategories: allEnabled,
@@ -70,6 +89,12 @@ describe('resolveRules', () => {
 })
 
 describe('buildExport with allow exceptions', () => {
+  it('includes allow exceptions and installation limitations in iOS instructions', () => {
+    const guide = buildIosProfileGuide(['example.com'], ['work.example.com'])
+    expect(guide).toContain('work.example.com')
+    expect(guide).toContain('configure these separately')
+    expect(guide).toContain('cannot encode allow exceptions')
+  })
   it('AdGuard emits @@ allow rules', () => {
     const output = buildExport('adguard', ['a.com'], ['b.com'])
     expect(output).toContain('||a.com^')

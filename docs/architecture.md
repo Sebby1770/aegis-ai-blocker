@@ -7,7 +7,7 @@ CI/CD, security, rate limiting, caching, observability, testing, and scaling.
 
 Aegis is a digital-goods SaaS with one product (a lifetime license) and one core asset (the
 versioned AI-services rule pack). The design goal is **minimum trusted surface**: the browser is
-untrusted, three small API routes hold the only server logic, and Stripe + Supabase carry the
+untrusted, serverless API routes handle account and export operations, and Stripe + Supabase carry the
 heavy lifting (payments, auth, storage).
 
 ```text
@@ -50,11 +50,11 @@ Five layers:
 - Domain matching uses a suffix trie (`src/lib/domain-trie.ts`) — O(labels) per lookup, so the
   tester stays instant regardless of rule pack size.
 - `SaasProvider` (`src/lib/saas.tsx`) owns session, entitlement, checkout, and toasts.
-- Pages: landing (hero/pricing/FAQ), dashboard (rule builder, exports, account), legal
+- Pages: landing (hero/pricing/FAQ), dashboard (rule builder, exports, saved policies, account), legal
   (privacy/terms/refunds), 404.
 - Checkout return flow polls the entitlement endpoint until the webhook lands, so buyers see
   "license active" without refreshing.
-- Honest UI: the activity panel is labeled as an illustrative example; no fake telemetry.
+- Domain checks in the dashboard preview the selected rules. The desktop app checks installed rules separately.
 
 ## 4. APIs & backend logic
 
@@ -62,7 +62,8 @@ Five layers:
 | --- | --- | --- | --- |
 | `/api/create-checkout-session` | POST | Bearer | Start Stripe Checkout for the lifetime price |
 | `/api/entitlement` | GET | Bearer | Read the caller's license state |
-| `/api/export` | GET | Bearer + license | Canonical rule downloads for automation (curl, router cron) |
+| `/api/export` | GET | Bearer + license | Generate a rule download using the default pack or a saved policy |
+| `/api/policy-history` | GET, POST | Bearer | List, save or delete [account backups](policy-history.md) |
 | `/api/stripe-webhook` | POST | Stripe signature | Fulfill, refund, and revoke licenses |
 | `/api/health` | GET | none | Liveness for uptime monitors |
 
@@ -80,6 +81,7 @@ Tables (all RLS-enabled):
 - `payment_events` — webhook idempotency ledger. No client policies.
 - `audit_logs` — license lifecycle trail. No client policies.
 - `rate_limits` — durable rate-limit buckets (hashed keys). No client policies.
+- `policy_history` — ten saved policies per auth account, plus bounded retry receipts. Server role only.
 - `devices`, `rule_snapshots` — owner-scoped CRUD for future device sync.
 
 No object storage is used. Backups: enable Supabase PITR (see launch checklist).
@@ -88,7 +90,8 @@ No object storage is used. Backups: enable Supabase PITR (see launch checklist).
 
 - Supabase Auth magic links — no passwords to leak or reset flows to break.
 - API validates tokens with `auth.getUser()` server-side on every call.
-- Postgres RLS scopes all user-facing reads/writes with `auth.uid()`.
+- Postgres RLS scopes direct client reads and writes with `auth.uid()`. The policy
+  history API supplies the verified account ID to a service-only function.
 - The service role is used only inside serverless functions; `consume_rate_limit()` is
   `security definer` with execute revoked from `anon`/`authenticated`.
 

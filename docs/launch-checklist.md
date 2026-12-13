@@ -14,10 +14,10 @@ pay with card `4242 4242 4242 4242`.
 
 ## 1. Connect Supabase
 
-> Done 2026-07-10: project **aegis-ai-blocker** (`liqrebpaokbmftmqqeci`,
-> ap-southeast-2) exists with all migrations applied and advisors reviewed.
-> Still to do: copy the **secret key** into `.env.local`/Vercel (step 5),
-> set the Auth Site URL + redirect list, and enable backups (step 7).
+> Before deploying this version, check the remote migration history. Validate the two
+> new December migrations in staging, including concurrent payments and pilot access.
+> Follow the [backend deployment order](backend-pilot.md) and keep the browser pilot off
+> until approved for a trial.
 
 1. Run `supabase login`.
 2. Create a Supabase project in the dashboard.
