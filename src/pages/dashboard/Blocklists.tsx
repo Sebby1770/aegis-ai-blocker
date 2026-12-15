@@ -24,6 +24,7 @@ import { downloadText } from '../../lib/download'
 import { useRules } from '../../lib/rules-context'
 import type { ExceptionKind } from '../../lib/rules-context'
 import { useSaas } from '../../lib/saas-context'
+import { CheckExport } from './CheckExport'
 import { PolicyBackup } from './PolicyBackup'
 import './policy-workspace.css'
 
@@ -45,10 +46,8 @@ export function Blocklists() {
     .check(exportFormat)
     .filter((c) => c.verdict !== 'pass')
 
-  const exportPreview = buildExport(exportFormat, activeDomains, activeAllowed)
-    .split('\n')
-    .slice(0, 12)
-    .join('\n')
+  const file = buildExport(exportFormat, activeDomains, activeAllowed)
+  const exportPreview = file.split('\n').slice(0, 12).join('\n')
 
   const requireLicense = () => {
     if (issues.length) {
@@ -69,7 +68,7 @@ export function Blocklists() {
     }
 
     try {
-      await navigator.clipboard.writeText(buildExport(exportFormat, activeDomains, activeAllowed))
+      await navigator.clipboard.writeText(file)
       showToast('Rules copied')
     } catch {
       showToast('Clipboard access was unavailable. Use Download file instead.')
@@ -81,10 +80,7 @@ export function Blocklists() {
       return
     }
 
-    downloadText(
-      `aegis-ai-blocker-${exportFormat}.${extensionForFormat(exportFormat)}`,
-      buildExport(exportFormat, activeDomains, activeAllowed),
-    )
+    downloadText(`aegis-ai-blocker-${exportFormat}.${extensionForFormat(exportFormat)}`, file)
     showToast('Rules downloaded')
   }
 
@@ -212,10 +208,13 @@ export function Blocklists() {
           </button>
         </div>
 
+        <CheckExport key={file} text={file} label={exportLabels[exportFormat]} />
+
         {licensed && (
           <p className="automation-note">
             Automating updates? Licensed accounts can also fetch canonical files from{' '}
-            <code>GET /api/export?format={exportFormat}</code> with a bearer token.
+            <code>GET /api/export?format={exportFormat}</code> with a bearer token. Add{' '}
+            <code>&amp;metadata=1</code> for the file size, rule counts and SHA-256.
           </p>
         )}
       </section>

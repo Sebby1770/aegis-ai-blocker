@@ -1,19 +1,20 @@
 {
   "name": "Aegis AI Blocker",
   "short_name": "Aegis",
-  "description": "Curated AI blocklists for every device you own. One payment, lifetime access, no tracking.",
+  "description": "Edit your policy and check which sites it affects, even offline. Apply rules through a supported browser extension or desktop app.",
   "id": "/app",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#0d8f83",
+  "background_color": "#f7f9f4",
+  "theme_color": "#112f26",
   "icons": [
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    }
+    { "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Review policy impact", "url": "/app/impact" },
+    { "name": "Open saved policies", "url": "/app/library" }
   ]
 }

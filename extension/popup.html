@@ -10,7 +10,7 @@
     <header class="head">
       <div class="brand">
         <img class="mark" src="icons/icon-48.png" width="36" height="36" alt="" />
-        <div><strong>Aegis</strong><span class="brand-caption">YOUR BROWSER. YOUR BOUNDARIES.</span></div>
+        <div><strong>Aegis</strong><span class="brand-caption">BROWSER PROTECTION</span></div>
       </div>
       <span class="local-label">On device</span>
     </header>
@@ -34,6 +34,40 @@
       <button id="undo" type="button" hidden>Undo last change</button>
       <button id="discard" type="button" hidden>Discard edits</button>
     </div>
+    <details id="weekly" class="weekly">
+      <summary>
+        <span class="weekly-title">Weekly schedule <span id="weekly-badge">Off</span></span>
+        <span id="weekly-summary">Switch presets automatically</span>
+      </summary>
+      <form id="weekly-editor">
+        <label for="weekly-policy">During these hours</label>
+        <select id="weekly-policy"></select>
+        <fieldset>
+          <legend>Starting days</legend>
+          <div id="weekly-days" class="weekly-days"></div>
+        </fieldset>
+        <div class="weekly-time">
+          <label>Starts<input type="time" id="weekly-start" required value="09:00" /></label>
+          <label>Ends<input type="time" id="weekly-end" required value="17:00" /></label>
+        </div>
+        <p class="weekly-copy" id="weekly-clock"></p>
+        <div class="weekly-review">
+          <strong id="weekly-next"></strong>
+          <p id="weekly-return"></p>
+          <details id="weekly-diff">
+            <summary id="weekly-changes"></summary>
+            <pre id="weekly-list" tabindex="0" aria-label="Domain rule changes"></pre>
+          </details>
+        </div>
+        <p class="weekly-copy">Manual pauses take priority. Exceptions and site checks apply all week. Browser sleep or clock changes can delay a switch.</p>
+        <p id="weekly-warning" role="alert" hidden></p>
+        <div class="weekly-actions">
+          <button id="weekly-save" type="submit">Turn on schedule</button>
+          <button id="weekly-off" type="button" hidden>Turn off</button>
+        </div>
+        <p role="status" id="weekly-feedback"></p>
+      </form>
+    </details>
     <section class="review" aria-labelledby="review-heading">
       <h1 id="review-heading">Check a site</h1>
       <div class="exception-form">
@@ -57,6 +91,7 @@
     <details class="exceptions">
       <summary>Import a policy or view proof</summary>
       <p class="exception-hint">Choose an Aegis policy JSON. Review the replacement before applying it. Existing requirements stay on this device.</p>
+      <p id="schedule-import" class="exception-hint" hidden>Turn off the weekly schedule before importing a policy or approving a pilot assignment.</p>
       <input id="policy-file" type="file" accept=".json,application/json" aria-label="Choose an Aegis policy">
       <pre id="preview" hidden></pre>
       <button id="apply-import" type="button" hidden>Apply reviewed policy</button>
@@ -67,7 +102,7 @@
       <a href="pilot.html" target="_blank" rel="noopener">Manage optional pilot pairing ↗</a>
     </details>
     <section aria-labelledby="modes-heading">
-      <div class="section-heading"><h1 id="modes-heading">Choose your boundary</h1><span>Applies to this browser</span></div>
+      <div class="section-heading"><h1 id="modes-heading">Normal policy</h1><span id="policy-hint">Applies to this browser</span></div>
       <div id="modes" class="modes" role="group" aria-label="Policy modes"></div>
     </section>
 

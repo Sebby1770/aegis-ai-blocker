@@ -2,6 +2,7 @@ import { guest, resetKey } from './workspace'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getActiveServices, resolveRules, toValidDomain } from './blocklists'
 import { matchPolicyId, policies, settingsForPolicy } from './policies'
+import { createRulesHistory, editRules, redoRules, undoRules } from './rules-history'
 import { RulesContext, type RulesContextValue } from './rules-context'
 import {
   defaultSettings,
@@ -13,12 +14,15 @@ import {
 } from './rules-storage'
 
 export function RulesProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<RulesSettings>(() => {
+  const [history, setHistory] = useState(() => {
     const parsed = loadSettings(() => (guest ? null : window.localStorage.getItem(STORAGE_KEY)))
     // Reconcile the stored policy label with the stored switches in case the
     // pack's policies changed since the settings were saved.
-    return { ...parsed, activePolicyId: matchPolicyId(parsed) }
+    return createRulesHistory({ ...parsed, activePolicyId: matchPolicyId(parsed) })
   })
+  const settings = history.present
+  const canUndo = history.past.length > 0
+  const canRedo = history.future.length > 0
 
   useEffect(() => {
     if (guest) return
@@ -42,6 +46,9 @@ export function RulesProvider({ children }: { children: ReactNode }) {
   }, [settings])
 
   const value = useMemo<RulesContextValue>(() => {
+    const setSettings = (update: RulesSettings | ((current: RulesSettings) => RulesSettings)) =>
+      setHistory((current) => editRules(current, update))
+
     const { blocked: activeDomains, allowed: activeAllowed } = resolveRules(settings)
     const activeServiceCount = getActiveServices(
       settings.enabledCategories,
@@ -60,8 +67,13 @@ export function RulesProvider({ children }: { children: ReactNode }) {
       activeDomains,
       activeAllowed,
       activeServiceCount,
+      canUndo,
+      canRedo,
+      undoEdit: () => setHistory(undoRules),
+      redoEdit: () => setHistory(redoRules),
       replaceSettings: (next) => setSettings(reconcile(parseSettings(serializeSettings(next)))),
-      resetSettings: () => setSettings(reconcile(defaultSettings())),
+      // Reset is a privacy boundary, even when the draft already matches defaults.
+      resetSettings: () => setHistory(createRulesHistory(reconcile(defaultSettings()))),
       toggleCategory: (id) =>
         setSettings((current) =>
           reconcile({
@@ -125,7 +137,7 @@ export function RulesProvider({ children }: { children: ReactNode }) {
               },
         ),
     }
-  }, [settings])
+  }, [settings, canUndo, canRedo])
 
   return <RulesContext.Provider value={value}>{children}</RulesContext.Provider>
 }

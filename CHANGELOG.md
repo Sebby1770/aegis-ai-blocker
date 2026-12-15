@@ -2,6 +2,22 @@
 
 All notable changes to the product and the rule pack.
 
+## 2.5.0 preview — 2026-12-15
+
+### Setup and everyday use
+- Guided setup checks a batch of sites, previews proposed exceptions and shows which names would change before you save.
+- Compare a browser or desktop receipt with your draft on this device. The dashboard flags stale receipts and differences in rules or catalogs.
+- Undo and redo up to 20 workspace edits while the tab stays open. Filter the catalog by breakage risk or strict mode.
+- Install the web app and open previously unvisited dashboard pages offline after the first successful download. A new build waits for existing tabs to close.
+
+### Browser and desktop
+- Schedule a browser preset by weekday and local time, including overnight hours. A manual pause takes priority.
+- Customize categories, save ten named desktop drafts, compare changes, undo an edit and export settings. Recovery can save a receipt from a fresh system check.
+
+### Exports
+- Compare a downloaded rules file with the selected format locally.
+- Licensed API clients can request file metadata, verify SHA-256 digests and skip unchanged downloads after authorization.
+
 ## 2.4.0 preview — 2026-12-06
 
 ### Apps

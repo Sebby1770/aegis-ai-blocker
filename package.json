@@ -1,7 +1,7 @@
 {
   "name": "aegis-ai-blocker",
   "private": true,
-  "version": "2.4.0",
+  "version": "2.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,6 +14,8 @@
     "pilot:scorecard": "node scripts/pilot-scorecard.mjs",
     "benchmark:impact": "node scripts/benchmark-impact.mjs",
     "test:pilot-ui": "node scripts/test-pilot-ui.mjs",
+    "test:guided": "node scripts/test-guided.mjs",
+    "test:offline": "node scripts/test-offline.mjs",
     "test:workspace": "node scripts/test-workspace.mjs",
     "review:catalog": "node scripts/catalog-review.mjs",
     "test:watch": "vitest",

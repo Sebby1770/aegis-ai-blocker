@@ -4,9 +4,10 @@ import { readFile, writeFile } from 'node:fs/promises'
 const folder = 'output/proof/'
 const json = async (name) => JSON.parse(await readFile(folder + name + '.json', 'utf8'))
 const image = async (name) => 'data:image/png;base64,' + (await readFile(folder + name + '.png', 'base64'))
-const [run, bench, catalog, desktop, mobile, pilot] = await Promise.all([
+const [run, bench, catalog, desktop, mobile, pilot, guide, confirmed, mobileGuide] = await Promise.all([
   json('chromium'), json('impact-benchmark'), json('catalog-review'),
   image('impact-desktop'), image('impact-mobile'), image('pilot-fixture'),
+  image('setup-review'), image('setup-receipt'), image('setup-mobile'),
 ])
 const escape = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
@@ -76,7 +77,21 @@ Review the proposed exception for the API and its subdomains before approving it
 <figcaption>Desktop viewport · Browser prediction before the exception</figcaption></figure>
 <figure><img src="${mobile}" alt="Mobile impact review after editing the policy">
 <figcaption>Mobile viewport · Edited draft</figcaption></figure></div></section>
-<section><small>02 &nbsp; / &nbsp; Observed in Chromium ${escape(run.browser)}</small>
+<section><small>02 &nbsp; / &nbsp; Guided setup</small>
+<h2>Preview changes before applying</h2>
+<p>One setup flow checks the sites that need to work and the ones that should stay blocked.
+Three example checks pass after allowing the developer API. Only the approved draft goes into the settings file.</p>
+<div class="screens"><figure><img src="${guide}" alt="Guided setup with three passing checks and a proposed API exception">
+<figcaption>Desktop viewport · Proposed changes before saving</figcaption></figure>
+<figure><img src="${mobileGuide}" alt="Guided setup review at phone width">
+<figcaption>Phone viewport · Same policy and checks</figcaption></figure></div></section>
+<section><small>03 &nbsp; / &nbsp; Extension readback</small>
+<h2>Check the installed rules against the draft</h2>
+<p>Chromium imported the downloaded settings in a disposable profile. The extension read the dynamic rules back and exported a receipt.
+The dashboard compared the fingerprints locally and also rejected a changed fingerprint in a separate check.</p>
+<figure><img src="${confirmed}" alt="Downloaded extension receipt matching the approved draft">
+<figcaption>Unsigned receipt · This records a point in time. Device identity and continued protection require separate checks.</figcaption></figure></section>
+<section><small>04 &nbsp; / &nbsp; Observed in Chromium ${escape(run.browser)}</small>
 <h2>Check the requests, then undo</h2>
 <p>Read down the chat column. A disposable browser profile contacted loopback fixtures using .test names.
 An API fetch crossed origins. The chat navigation had to return Chromium’s client-block error.
@@ -89,7 +104,7 @@ Compare the first and last rule digests below. A revision number can increase ev
 <ol>${receipts}</ol>
 <small>Pack ${escape(run.pack)} &nbsp; / &nbsp; Undo readback ${escape(restored.checkedAt)}</small>
 <p>This run measures one local recovery. It cannot establish real provider availability or recovery time across a fleet.</p></section>
-<section><small>03 &nbsp; / &nbsp; Simulated account</small>
+<section><small>05 &nbsp; / &nbsp; Simulated account</small>
 <h2>Decide whether to expand</h2>
 <p>Assign one browser first. Require manual approval and a fresh successful receipt before expanding.
 Pause on failure, compare the previous revision and confirm recovery before resuming.</p>

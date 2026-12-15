@@ -92,3 +92,56 @@ pre { padding: 10px; overflow-wrap: anywhere; white-space: pre-wrap; max-height:
 #profile { display: block; font-size: 11px; margin-top: 8px; color: #e5efdd; }
 #review-exception { border: 0; background: transparent; color: var(--accent); padding: 9px 0 3px; font-size: 11px; font-weight: 650; }
 .protection[data-state="error"] .status-dot { background: #fbd6b2; }
+
+/* A compact, keyboard-accessible schedule summary fits the popup at 370px. */
+body { padding: 16px; }
+.head { margin-bottom: 14px; }
+.brand-caption { display: block; font-size: 9px; letter-spacing: 1px; }
+.status-line { font-size: 12px; font-weight: 600; }
+.status-dot { box-shadow: 0 0 0 4px #ffffff12; }
+.protection { background-image: linear-gradient(125deg, #ffffff09, transparent); }
+.receipt-bar { font-size: 11px; margin: 10px 2px; }
+.weekly { background: #fffefa; border: 1px solid var(--line); border-radius: 13px; margin-bottom: 12px; }
+.weekly[data-live="true"] { border-color: #93b793; background: #eff8e7; }
+.weekly summary { cursor: pointer; list-style: none; }
+.weekly > summary { position: relative; padding: 11px 36px 11px 13px; }
+.weekly > summary::after {
+  content: ''; position: absolute; width: 6px; height: 6px; right: 16px; top: 42%;
+  border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg);
+}
+.weekly[open] > summary::after { transform: rotate(225deg); }
+.weekly-title { font-size: 13px; font-weight: 650; }
+#weekly-badge { padding: 2px 7px; font-size: 10px; background: #e6ebdf; border-radius: 10px; margin-left: 4px; }
+.weekly[data-live="true"] #weekly-badge { background: #125541; color: white; }
+#weekly-summary { display: block; color: #44594f; font-size: 11px; line-height: 1.45; margin-top: 4px; }
+#weekly-editor { border-top: 1px solid var(--line); padding: 12px; }
+.weekly label, .weekly legend { display: block; font-size: 12px; font-weight: 600; }
+.weekly select, .weekly input, .weekly button {
+  padding: 7px; border-radius: 8px; border: 1px solid #bfcebd;
+  font: 550 12px/1.4 system-ui; color: inherit; background: white; min-height: 34px;
+}
+.weekly input, .weekly select { width: 100%; margin-top: 5px; }
+.weekly fieldset { border: 0; margin: 12px 0; padding: 0; }
+.weekly legend { padding: 0; }
+.weekly-days { margin-top: 6px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.weekly-days button { padding: 4px; }
+.weekly-days button[aria-pressed=true] { background: #d4efbc; color: #173c2c; border-color: #79a57c; font-weight: 700; }
+.weekly-time, .weekly-actions { display: flex; gap: 8px; }
+.weekly-time label, #weekly-save { flex: 1; min-width: 0; }
+#weekly-save { color: white; background: var(--accent); border-color: var(--accent); }
+.weekly p { margin: 9px 0; font-size: 11px; color: #435c4c; line-height: 1.45; overflow-wrap: anywhere; }
+.weekly-review { background: #edf3e9; border-radius: 8px; padding: 10px; font-size: 12px; }
+.weekly-review:has(#weekly-next:empty), #weekly-feedback:empty { display: none; }
+.weekly-review p { margin: 4px 0; }
+#weekly-changes { color: #235441; text-decoration: underline; text-underline-offset: 3px; padding: 5px 0; }
+#weekly-warning { color: #94351b; font-weight: 600; }
+#weekly-feedback { margin-bottom: 0; font-weight: 600; }
+#weekly-list { font-size: 11px; margin: 4px 0; background: #fffefa; }
+#policy-hint { max-width: 190px; text-align: right; }
+.chip, .mode small { font-size: 11px; }
+.chip { min-height: 30px; }
+.privacy-note, .pack, .freshness { font-size: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active { transform: translateY(1px); }
+  .weekly > summary::after { transition: transform .15s ease-out; }
+}

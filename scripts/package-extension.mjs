@@ -10,6 +10,8 @@ const files = [
   'background.js',
   'controller.js',
   'state.js',
+  'schedule.js',
+  'schedule-ui.js',
   'hostname.js',
   'release.js',
   'pilot.html',

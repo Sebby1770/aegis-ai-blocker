@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type SetStateAction } from 'react'
 import {
   ArrowRight,
   BookOpen,
+  BookMarked,
+  FileDown,
+  Undo2,
   BriefcaseBusiness,
   Check,
   ChevronRight,
@@ -36,10 +39,18 @@ import {
   serializeSettings,
   type RulesSettings,
 } from '../lib/rules-storage'
-import { checkDesktopDomain, compareDesktopRules } from './desktop-rules'
+import {
+  checkDesktopDomain,
+  compareDesktopRules,
+  desktopPolicyId,
+} from './desktop-rules'
 import { compileImpact } from '../lib/impact'
 import { MAX_DESKTOP_ENTRIES } from './import-policy'
 import { Checks } from './Checks'
+import { Library } from './Library'
+import { Customize } from './Customize'
+import { desktopReceipt } from './receipt'
+import { downloadText } from '../lib/download'
 import {
   readReceipt,
   confirmedReceipt,
@@ -54,11 +65,12 @@ const views = [
   { id: 'protection', label: 'Protection', Icon: Shield },
   { id: 'checks', label: 'Policy checks', Icon: ClipboardCheck },
   { id: 'exceptions', label: 'Exceptions', Icon: ListFilter },
+  { id: 'library', label: 'Library', Icon: BookMarked },
   { id: 'recovery', label: 'Recovery', Icon: History },
   { id: 'help', label: 'Setup & help', Icon: CircleHelp },
 ] as const
 type View = (typeof views)[number]['id']
-type Operation = 'apply' | 'disable' | 'check' | 'undo'
+type Operation = 'apply' | 'disable' | 'check' | 'undo' | 'receipt'
 const icons: Record<string, typeof Shield> = {
   'strict-no-ai': LockKeyhole,
   focus: Crosshair,
@@ -77,13 +89,6 @@ const options = [
   ...policies,
 ]
 
-function isStandard(settings: RulesSettings) {
-  return (
-    !settings.strictMode &&
-    rulePack.categories.every(({ id }) => settings.enabledCategories[id])
-  )
-}
-
 function readPreferences() {
   const saved = loadSettings(() => localStorage.getItem(storageKey))
   return { ...saved, activePolicyId: matchPolicyId(saved) }
@@ -91,7 +96,15 @@ function readPreferences() {
 
 export function DesktopApp() {
   const [view, setView] = useState<View>('protection')
-  const [settings, setSettings] = useState(readPreferences)
+  const [settings, replaceDraft] = useState(readPreferences)
+  const [customizing, setCustomizing] = useState(false)
+  const [previousDraft, setPreviousDraft] = useState<RulesSettings>()
+
+  function setSettings(next: SetStateAction<RulesSettings>) {
+    setPreviousDraft(settings)
+    replaceDraft(next)
+    setMessage('')
+  }
   const [status, setStatus] = useState<DesktopStatus | null>(null)
   const bridge = window.aegisDesktop
   const [operation, setOperation] = useState<Operation | null>(
@@ -120,17 +133,23 @@ export function DesktopApp() {
       : null
   const reviewed = review === 'undo' ? undoChanges : changes
   const busy = operation !== null
+  const reading = operation === 'check' || operation === 'receipt'
   const pending = Boolean(
     changes && (changes.added.length || changes.removed.length),
   )
-  const selectedId = isStandard(settings) ? 'standard' : settings.activePolicyId
+  const selectedId = desktopPolicyId(settings)
   const selectedPolicy = options.find(({ id }) => id === selectedId)
   const exceptionCount =
     settings.allowDomains.length + settings.blockDomains.length
   const test = checkDesktopDomain(query, known?.domains ?? [])
   const applyLabel = known?.enabled ? 'Apply changes' : 'Turn protection on'
   const canApply = Boolean(
-    known?.revision && pending && !busy && !conflicts && selectedDomains.length && selectedDomains.length <= MAX_DESKTOP_ENTRIES,
+    known?.revision &&
+    pending &&
+    !busy &&
+    !conflicts &&
+    selectedDomains.length &&
+    selectedDomains.length <= MAX_DESKTOP_ENTRIES,
   )
   const platform =
     status?.platform === 'win32'
@@ -138,16 +157,15 @@ export function DesktopApp() {
       : status?.platform === 'darwin'
         ? 'This Mac'
         : 'This computer'
-  const statusTitle =
-    operation === 'check'
-      ? 'Checking protection…'
-      : busy
-        ? 'Updating protection…'
-        : !known
-          ? 'Status unavailable'
-          : known.enabled
-            ? 'Protection is on'
-            : 'Protection is off'
+  const statusTitle = reading
+    ? 'Checking protection…'
+    : busy
+      ? 'Updating protection…'
+      : !known
+        ? 'Status unavailable'
+        : known.enabled
+          ? 'Protection is on'
+          : 'Protection is off'
   const Icon = busy
     ? LoaderCircle
     : !known
@@ -196,10 +214,22 @@ export function DesktopApp() {
     setError('')
     setMessage('')
     try {
-      if (kind === 'check') {
+      if (kind === 'check' || kind === 'receipt') {
         const next = await bridge.getStatus()
         setStatus(next)
-        if (!next.error) setMessage('Protection status checked.')
+        if (kind === 'receipt') {
+          try {
+            const proof = await desktopReceipt(next)
+            downloadText(
+              'aegis-desktop-receipt.json',
+              JSON.stringify(proof, null, 2),
+            )
+          } catch {
+            setError(
+              'A receipt could not be saved. Check protection status and try again.',
+            )
+          }
+        } else if (!next.error) setMessage('Protection status checked.')
         return
       }
       if (!known?.revision || (kind === 'apply' && !canApply)) return
@@ -305,7 +335,7 @@ export function DesktopApp() {
     )
     setDrafts({ ...drafts, [kind]: '' })
     setError('')
-    setMessage('Exception saved to your selected policy.')
+    setMessage('Exception added to your draft.')
   }
 
   function navigate(next: View) {
@@ -347,7 +377,9 @@ export function DesktopApp() {
               <Icon size={18} />
               {label}
               {id === 'checks' && conflicts > 0 && (
-                <span className="counter">{conflicts}</span>
+                <span className="counter" aria-hidden="true">
+                  {conflicts}
+                </span>
               )}
               {id === 'exceptions' && exceptionCount > 0 && (
                 <span className="counter" aria-hidden="true">
@@ -380,20 +412,37 @@ export function DesktopApp() {
               Preview mode · no system changes
             </span>
           )}
+          {previousDraft && (
+            <button
+              className="refresh undo-draft"
+              disabled={busy}
+              title="Restore your last edit. Installed rules will stay unchanged."
+              onClick={() => {
+                replaceDraft(previousDraft)
+                setPreviousDraft(undefined)
+                setError('')
+                setMessage(
+                  'Last draft edit undone. Installed rules are unchanged.',
+                )
+              }}
+            >
+              <Undo2 size={14} /> Undo draft edit
+            </button>
+          )}
           <button
             className="refresh"
             disabled={!bridge || busy}
             onClick={() => void action('check')}
           >
-            <RefreshCw
-              size={14}
-              className={operation === 'check' ? 'spin' : ''}
-            />
+            <RefreshCw size={14} className={reading ? 'spin' : ''} />
             Check status
           </button>
         </header>
         {selectedDomains.length > MAX_DESKTOP_ENTRIES && (
-          <p className="warning" role="alert">Reduce this policy to 2,000 desktop hostnames including www aliases before applying.</p>
+          <p className="warning" role="alert">
+            Reduce this policy to 2,000 desktop hostnames including www aliases
+            before applying.
+          </p>
         )}
         {warning && (
           <p className="warning" role="alert">
@@ -424,14 +473,14 @@ export function DesktopApp() {
                 <h2>{statusTitle}</h2>
                 <p>
                   {busy
-                    ? operation === 'check'
+                    ? reading
                       ? 'Reading installed rules.'
                       : 'Waiting for administrator approval.'
                     : !known
                       ? 'Check status before changing rules.'
                       : known.enabled
                         ? `${known.domains.length} hostname rules installed${pending ? ' · Changes pending' : ''}`
-                        : 'Choose a policy and turn it on when ready.'}
+                        : 'The draft has no effect until you turn protection on.'}
                 </p>
               </div>
             </div>
@@ -474,7 +523,16 @@ export function DesktopApp() {
           {view === 'protection' && (
             <div className="workspace">
               <section className="panel policies">
-                <h2>Choose a policy</h2>
+                <div className="policy-head">
+                  <h2>Choose a policy</h2>
+                  <button
+                    className="review-button"
+                    disabled={busy}
+                    onClick={() => setCustomizing(true)}
+                  >
+                    <SlidersHorizontal size={14} /> Customize
+                  </button>
+                </div>
                 <div role="group" aria-label="Protection policy">
                   {options.map((policy) => {
                     const PolicyIcon = icons[policy.id] ?? SlidersHorizontal
@@ -500,13 +558,22 @@ export function DesktopApp() {
 
               <div className="tools">
                 <section className="panel preview">
-                  <h2>Policy preview</h2>
+                  <div className="draft-title">
+                    <h2>Current draft</h2>
+                    <button
+                      className="review-button"
+                      onClick={() => navigate('library')}
+                    >
+                      <BookMarked size={15} /> Save or switch
+                    </button>
+                  </div>
                   <strong key={selectedDomains.length}>
                     {selectedDomains.length}
                     <span>hostnames selected</span>
                   </strong>
                   <p>
-                    {selectedPolicy?.tagline ?? 'Your saved category settings'}
+                    {selectedPolicy?.tagline ??
+                      'Custom policy · Your own category choices'}
                   </p>
                   {changes && (
                     <div className="diff">
@@ -562,7 +629,7 @@ export function DesktopApp() {
                           </strong>
                         </div>
                         <div className="check-row">
-                          Selected policy{' '}
+                          Current draft{' '}
                           <strong>
                             {selectedDomains.includes(test.domain)
                               ? 'Blocked'
@@ -587,8 +654,38 @@ export function DesktopApp() {
               onEdit={() => navigate('exceptions')}
             />
           )}
+          {view === 'library' && (
+            <Library
+              settings={settings}
+              count={selectedDomains.length}
+              disabled={busy}
+              update={setSettings}
+              notify={setMessage}
+            />
+          )}
           {view === 'recovery' && (
             <section className="panel recovery">
+              <header>
+                <h2>Installed rules receipt</h2>
+                <button
+                  className="review-button"
+                  disabled={busy || !known || known.demo}
+                  onClick={() => void action('receipt')}
+                >
+                  <FileDown size={16} /> Save receipt
+                </button>
+              </header>
+              <p>
+                {known?.demo
+                  ? 'Receipts require a real installation.'
+                  : 'Aegis rechecks the installed rules and saves a JSON file for comparison in the web dashboard.'}
+              </p>
+              <small>
+                Includes the rule fingerprint, time and pack version. No
+                hostnames are listed. A fingerprint may identify a known policy.
+                It cannot prove network access.
+              </small>
+              <hr />
               <header>
                 <h2>Last confirmed change</h2>
                 <History size={18} />
@@ -669,7 +766,10 @@ export function DesktopApp() {
               <div className="exception-summary">
                 <div>
                   <h2>{selectedPolicy?.name ?? 'Custom'}</h2>
-                  <p>Exceptions follow you across policies.</p>
+                  <p>
+                    Preset changes keep your exceptions. Saved copies have their
+                    own.
+                  </p>
                 </div>
                 {reviewButton}
               </div>
@@ -731,7 +831,7 @@ export function DesktopApp() {
                                   }))
                                   setError('')
                                   setMessage(
-                                    'Exception removed from your selected policy.',
+                                    'Exception removed from your draft.',
                                   )
                                 }}
                               >
@@ -763,6 +863,19 @@ export function DesktopApp() {
                 onClick={() => navigate('protection')}
               >
                 Choose your policy <ChevronRight size={16} />
+              </button>
+              <h2>How do I switch between setups?</h2>
+              <p>
+                Save a named draft in Library. Review a saved copy or import a
+                policy JSON file to compare it with your draft. Your checks
+                carry over. Resolve any conflicts before applying the changes to
+                this computer.
+              </p>
+              <button
+                className="review-button"
+                onClick={() => navigate('library')}
+              >
+                Open Library <ChevronRight size={16} />
               </button>
               <h2>What does Aegis cover?</h2>
               <p>
@@ -796,6 +909,17 @@ export function DesktopApp() {
           )}
         </div>
       </main>
+      {customizing && (
+        <Customize
+          settings={settings}
+          update={(next) => {
+            setSettings(next)
+            setError('')
+            setMessage('Draft updated. Installed rules are unchanged.')
+          }}
+          close={() => setCustomizing(false)}
+        />
+      )}
       {review && reviewed && (
         <RuleReview
           changes={reviewed}

@@ -10,6 +10,17 @@ The first policy is Strict no-AI. Pick a preset, or import a v1 Aegis JSON backu
 
 Choose **Must keep working** or **Must stay blocked** to check the candidate policy and future updates. These are tests only. A failed check keeps the previous browser rules and lets you review exceptions or discard pending edits. A pause keeps explicit custom blocks in place. Timed pauses recover on browser startup. An assertion that would fail during a pause or after resuming prevents that change.
 
+## Weekly schedule
+
+1. Pick the normal policy you want outside your scheduled hours. Open **Weekly schedule** and choose the temporary preset, starting days and local times.
+2. Review the next change and expand the list of added and removed block rules. The temporary preset replaces your normal preset during the window. A narrower preset can remove blocks. Add a site check for each tool that must work or stay blocked.
+3. Choose **Turn on schedule**. For example, Friday from 22:00 to 02:00 ends on Saturday morning. Aegis switches back at the end, preserving your local exceptions and checks. **Turn off** returns to the normal selection immediately, subject to any manual pause.
+4. **Pause policy** takes priority. On resume, Aegis checks which preset applies now. Editing the normal preset during scheduled hours changes the next normal period. Turn off scheduling before importing, approving a pilot assignment or using policy undo.
+
+The schedule stays in this browser profile. Both presets must pass your checks before a change or signed update can be installed. If a change fails, check the error and use **Retry** or **Discard edits**. A warning can mean that your last confirmed rules still apply.
+
+The schedule follows the computer's local clock. Skipped local minutes do not occur and repeated ones can run twice. Chromium can defer alarms while asleep. Aegis recalculates on startup, popup open, boundary alarms and a half-hour timing check while scheduling is on. After travel or sleep, open the popup to confirm the active preset and rule readback. Existing pages can require reloading.
+
 ## Check and recover
 
 After a change Aegis reads Chromium's dynamic rules back and compares every semantic field against the candidate. The popup provides an exportable local receipt containing the revision, check time, kind, pack version, pack fingerprint and installed rule fingerprint. Protect these fingerprints as potentially identifying information. Readback establishes the installed dynamic rules for this extension profile. Use a separate controlled request to confirm an actual connection. Existing tabs may need reloading.

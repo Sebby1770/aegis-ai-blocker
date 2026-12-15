@@ -1,0 +1,52 @@
+.catalog-filters,
+.catalog-filters label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.catalog-filters {
+  font-size: 14px;
+  color: #365544;
+  gap: 16px 24px;
+  margin-block: 16px 30px;
+}
+.catalog-filters select {
+  border: 1px solid #c9d9cd;
+  border-radius: 10px;
+  padding: 10px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.catalog-filters input {
+  width: 17px;
+  height: 17px;
+  accent-color: #22553d;
+  margin: 0;
+}
+.catalog-filters label {
+  cursor: pointer;
+}
+.catalog-filters button {
+  padding: 8px 0;
+  font: inherit;
+  color: #22553d;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.catalog-filters span {
+  margin-left: auto;
+  color: #55665d;
+}
+@media (max-width: 680px) {
+  .catalog-filters span {
+    margin-left: 0;
+  }
+  .catalog-filters select {
+    font-size: 16px;
+  }
+}

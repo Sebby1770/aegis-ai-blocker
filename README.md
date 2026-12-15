@@ -6,7 +6,12 @@ Aegis helps people block AI services while keeping the tools they need available
 Choose a policy, list the sites that must work or stay blocked, and see which
 rules affect them before changing a browser or computer.
 
-**[Try the impact review](docs/impact-review.md)** · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
+**[Start with guided setup](docs/guided-setup.md)** · [See the test results](docs/impact-review.md) · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
+
+**New in the 2.5 preview** · Schedule a weekly preset in the extension, switch
+between named desktop policies, install the dashboard for offline use and
+compare installed rules with your draft. The 20 most recent workspace edits
+can be undone and redone in the current tab.
 
 The Focus example shows why checking matters. A Chromium rule for `openai.com`
 also matches `api.openai.com`. A desktop hosts file needs a separate entry for
@@ -58,6 +63,15 @@ Licensed clients can pass a saved account policy UUID to
 categories, strict mode, exceptions and preferred format against the current rule
 pack. Supply `format` to override the file type. Supplying `strict` with a saved
 policy is rejected. Unknown and other accounts’ policy IDs both return 404.
+
+Add `metadata=1` to the query to receive the schema version, format, pack
+version, UTF-8 byte length, SHA-256 hex digest and emitted block and allow
+counts. The metadata omits hostnames and account identifiers. Hosts files emit
+two block lines per hostname. Plain and hosts files have no allow directives.
+Each response has its own quoted SHA-256 `ETag`. Send that value in
+`If-None-Match` on the same authorized request to skip an unchanged body.
+A successful download includes a `Content-Digest` header. Checksums describe
+the bytes delivered and cannot establish who produced the policy.
 
 ## Architecture
 

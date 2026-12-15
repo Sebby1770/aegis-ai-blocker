@@ -1,5 +1,5 @@
 import { RELEASE_KEYS } from './config.js'
-import { createController, REFRESH_ALARM, RESUME_ALARM, SETTINGS_KEYS } from './controller.js'
+import { createController, REFRESH_ALARM, RESUME_ALARM, SCHEDULE_ALARM, SETTINGS_KEYS } from './controller.js'
 
 const controller = createController(chrome)
 
@@ -8,7 +8,7 @@ chrome.runtime.onStartup.addListener(() => { void controller.start() })
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === REFRESH_ALARM && Object.keys(RELEASE_KEYS).length) void controller.refresh()
-  if (alarm.name === RESUME_ALARM) void controller.apply()
+  if (alarm.name === RESUME_ALARM || alarm.name === SCHEDULE_ALARM) void controller.reconcile()
 })
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -21,6 +21,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 chrome.runtime.onMessage.addListener((message, _sender, respond) => {
   const operations = new Map([
     ['aegis:retry', controller.apply],
+    ['aegis:reconcile', controller.reconcile],
+    ['aegis:schedule', () => controller.setSchedule(message.raw)],
     ['aegis:refresh', controller.refresh],
     ['aegis:undo', controller.undo],
     ['aegis:discard', controller.discard],

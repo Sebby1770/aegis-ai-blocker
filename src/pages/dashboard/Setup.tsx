@@ -10,8 +10,13 @@ import {
   Monitor,
   Router,
   Smartphone,
-  SlidersHorizontal,
+  Route,
 } from 'lucide-react'
+import { AppInstall } from '../../components/AppInstall'
+import { ReceiptCheck } from './ReceiptCheck'
+import type { Destination } from '../../lib/guided-setup'
+import { createPolicyBackup } from '../../lib/policy-backup'
+import './guided-setup.css'
 import { PolicyOverview } from './PolicyOverview'
 import { Link } from '../../components/Link'
 import { MagicLinkForm } from '../../components/MagicLinkForm'
@@ -80,6 +85,7 @@ export function Setup() {
   const { session, configured, licensed, checkoutLoading, startCheckout, showToast } = useSaas()
   const rules = useRules()
   const { activeDomains, activeAllowed, activePolicyId } = rules
+  const [receiptTarget, setReceiptTarget] = useState<Destination>('browser')
   const [deviceId, setDeviceId] = useState('browser')
   const device = devices.find((entry) => entry.id === deviceId) ?? devices[0]!
   const policy = rulePack.policies.find((entry) => entry.id === activePolicyId)
@@ -118,13 +124,11 @@ export function Setup() {
       <header className="topbar overview-heading">
         <div>
           <h1>Overview</h1>
-          <p className="topbar-copy">
-            Configure your rules here, then install them where you browse.
-          </p>
+          <p className="topbar-copy">Edit a draft here. Apply it in your browser or desktop app.</p>
         </div>
-        <Link to="/app/protection" className="secondary-button">
-          <SlidersHorizontal size={16} />
-          Edit policy
+        <Link to="/app/setup" className="primary-button">
+          <Route size={16} />
+          Guided setup
         </Link>
       </header>
 
@@ -134,14 +138,47 @@ export function Setup() {
         <div>
           <h2>Get Aegis on your devices</h2>
           <p>
-            Choose a policy in the Mac app, Windows app or browser extension. Each has its own
-            settings.
+            Move a policy to the extension or desktop app with{' '}
+            <Link to="/app/setup">guided setup</Link>. Review changes and compare the app’s receipt
+            here.
           </p>
         </div>
         <Link to="/install" className="primary-button">
           Get the app <ArrowRight size={17} />
         </Link>
       </section>
+
+      <details className="setup-advanced">
+        <summary>
+          Check installed rules
+          <span>Compare a receipt with the current draft</span>
+        </summary>
+        <div className="guide guide-verification">
+          <div>
+            <label className="guide-label">
+              Receipt from
+              <select
+                value={receiptTarget}
+                onChange={(e) => setReceiptTarget(e.target.value as Destination)}
+              >
+                <option value="browser">Browser extension</option>
+                <option value="desktop">Desktop app</option>
+              </select>
+            </label>
+            <p>
+              Save a fresh receipt in the app after applying your policy. Aegis compares the rules
+              locally, without uploading the file.
+            </p>
+          </div>
+          <ReceiptCheck
+            key={receiptTarget + createPolicyBackup(rules, new Date(0))}
+            settings={rules}
+            target={receiptTarget}
+          />
+        </div>
+      </details>
+
+      <AppInstall />
 
       <details className="setup-advanced">
         <summary>

@@ -1,5 +1,7 @@
 import { canonicalHost } from './hostname.js'
 import { RELEASE_KEYS } from './config.js'
+import { readSchedule, scheduledState, scheduleWindow } from './schedule.js'
+import { renderSchedule } from './schedule-ui.js'
 import { inspectPolicy } from './enforce.js'
 import { loadActivePack } from './controller.js'
 import { toValidDomain } from './pack-validate.js'
@@ -14,6 +16,7 @@ const durationEl = byId('pause-duration')
 const packEl = byId('pack')
 const refreshEl = byId('refresh')
 let renderRevision = 0
+let scheduleWakeup
 let modeSignature = ''
 const chipSignatures = {}
 let writeQueue = Promise.resolve()
@@ -149,18 +152,31 @@ async function render() {
   try {
     const [pack, stored] = await Promise.all([
       loadActivePack(chrome),
-      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null }),
+      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null }),
     ])
     if (revision !== renderRevision) return
-    const state = normalizeState(stored)
-    renderModes(pack, state)
+    const base = normalizeState(stored)
+    let plan
+    try { plan = readSchedule(stored.focusSchedule, pack) } catch { plan = null }
+    const slot = scheduleWindow(plan)
+    const state = slot.active && !base.paused ? scheduledState(base, plan) : base
+    clearTimeout(scheduleWakeup)
+    if (slot.next) scheduleWakeup = setTimeout(() => {
+      void chrome.runtime.sendMessage({ type: 'aegis:reconcile' }).catch(() => notice('Reopen to recheck your schedule.'))
+      void render()
+    }, Math.max(250, slot.next - Date.now() + 50))
+    renderModes(pack, base)
     renderChips(byId('allow-list'), state.allowDomains, 'allowDomains')
     renderChips(byId('block-list'), state.blockDomains, 'blockDomains')
     byId('exception-count').textContent = String(state.allowDomains.length + state.blockDomains.length)
     const applied = stored.appliedState
     byId('profile').textContent = applied ? (pack.policies.find(policy => policy.id === applied.activePolicyId)?.name ?? 'Custom') + ' · last confirmed policy' : ''
-    const pending = stored.enforcementStatus === 'applying' || !applied || Object.keys(DEFAULT_STATE).some((key) => JSON.stringify(state[key]) !== JSON.stringify(applied[key]))
-    const failed = stored.enforcementStatus === 'error'
+    const pending = stored.enforcementStatus === 'applying' || !applied ||
+      (plan && applied.nextChange !== slot.next) ||
+      Object.keys(DEFAULT_STATE).some((key) => JSON.stringify(state[key]) !== JSON.stringify(applied[key]) ||
+        JSON.stringify(base[key]) !== JSON.stringify((applied.normal ?? applied)[key]))
+    const failed = stored.enforcementStatus === 'error' || (!!stored.focusSchedule && !plan)
+    renderSchedule(pack, base, stored, pending, failed)
     renderReview(pack, state, stored, pending, failed)
     const paused = Boolean(applied?.paused)
     byId('protection').dataset.state = failed ? 'error' : pending ? 'pending' : paused ? 'paused' : 'active'
@@ -173,7 +189,7 @@ async function render() {
     pauseEl.textContent = state.paused ? 'Resume now' : 'Pause policy'
     durationEl.hidden = state.paused
     byId('error').hidden = !failed
-    byId('error-message').textContent = stored.enforcementError
+    byId('error-message').textContent = stored.enforcementError || (failed ? 'Review the weekly schedule or turn it off.' : '')
     packEl.textContent = `Rule pack ${stored.packVersion || pack.version}`
     if (!Object.keys(RELEASE_KEYS).length) {
       refreshEl.hidden = true
@@ -207,7 +223,7 @@ async function request(type, button, raw) {
   try {
     const result = await chrome.runtime.sendMessage({ type, raw })
     if (!result?.ok) notice(result?.error || 'The request did not complete. Please try again.')
-    else notice(type === 'aegis:refresh' ? 'Update check complete.' : type === 'aegis:retry' ? '' : 'Browser rules checked successfully.')
+    else notice(type === 'aegis:refresh' ? 'Update check complete.' : ['aegis:retry', 'aegis:reconcile'].includes(type) ? '' : 'Browser rules checked successfully.')
     return result?.ok
   } catch {
     notice('The background worker is unavailable. Reload the extension and try again.')
@@ -224,7 +240,7 @@ wireExceptionForm('block')
 chrome.storage.onChanged.addListener((_changes, area) => { if (area === 'local') void render() })
 void render()
 // Reconcile a stale/expired pause on popup open as well as alarms and startup.
-void request('aegis:retry', pauseEl)
+void request('aegis:reconcile', pauseEl)
 
 const site = byId('site')
 let inspection, reviewSignature = '', previewRaw = '', lastReceipt
@@ -275,9 +291,9 @@ function renderReview(pack, state, stored, pending, failed) {
   byId('verification').textContent = failed ? 'Proposed changes pending'
     : pending || !lastReceipt ? 'Checking browser rules…'
       : 'Revision ' + lastReceipt.revision + ' · ' + new Date(lastReceipt.checkedAt).toLocaleTimeString()
-  byId('undo').hidden = !stored.previousState || pending || failed
+  byId('undo').hidden = !stored.previousState || !!stored.focusSchedule || pending || failed
   byId('discard').hidden = !failed || !stored.appliedState
-  const signature = JSON.stringify([pack.version, state])
+  const signature = JSON.stringify([pack.version, state, stored.focusSchedule])
   if (signature === reviewSignature) return
   reviewSignature = signature
   if (previewRaw) clearPreview()

@@ -50,6 +50,8 @@ jobs:
         run: |
           npm run test:chromium
           npm run test:workspace
+          npm run test:guided
+          npm run test:offline
           npm run test:pilot-ui
           npm run benchmark:impact
           npm run evidence:packet

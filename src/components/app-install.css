@@ -1,0 +1,99 @@
+.app-install {
+  container-type: inline-size;
+  margin-block: 20px;
+  padding: 18px;
+  border: 1px solid #d8e3d5;
+  border-radius: 16px;
+  background: #f8fbf5;
+  color: #17392e;
+  text-align: left;
+}
+
+.app-install-body {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 16px;
+}
+
+.app-install-symbol {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  aspect-ratio: 1;
+  color: #d0efab;
+  background: #17392e;
+  border-radius: 12px;
+}
+
+.app-install .app-install-text h2 {
+  margin: 0;
+  color: #17392e;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -0.35px;
+}
+
+.app-install p,
+.app-install-state {
+  margin: 3px 0 0;
+  color: #4a6254;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.app-install-state:empty {
+  display: none;
+}
+.app-install-state span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #2f6638;
+  font-weight: 650;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+
+.app-install .app-install-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  min-height: 44px;
+  border: 1px solid #a9c0a0;
+  background: white;
+  border-radius: 10px;
+  color: #17392e;
+  font: 600 13px/1.4 var(--sans);
+  cursor: pointer;
+}
+.app-install-action:hover,
+.app-install-action[aria-expanded='true'] {
+  background: #eaf3dd;
+}
+.app-install-action[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.app-install-help {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid #dae4d8;
+}
+
+@container (max-width: 510px) {
+  .app-install-body {
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+  }
+  .app-install-symbol {
+    align-self: start;
+    width: 36px;
+  }
+  .app-install .app-install-action {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}

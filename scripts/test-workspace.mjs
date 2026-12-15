@@ -9,13 +9,14 @@ const requests = [],
   errors = []
 await mkdir('output/proof', { recursive: true })
 try {
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport: { width: 1400, height: 920 },
     reducedMotion: 'reduce',
   })
-  page.setDefaultTimeout(6500)
+  context.setDefaultTimeout(6500)
+  const page = await context.newPage()
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.route('**/*', (route) => {
+  await context.route('**/*', (route) => {
     const url = route.request().url()
     if (
       !url.startsWith(root) ||
@@ -28,6 +29,10 @@ try {
     return route.continue()
   })
   const byName = (name) => page.getByRole('button', { name, exact: true })
+  const noHistory = async (tab = page) => {
+    assert.equal(await tab.getByRole('button', { name: 'Undo edit', exact: true }).count(), 0)
+    assert.equal(await tab.getByRole('button', { name: 'Redo edit', exact: true }).count(), 0)
+  }
   const link = (name) => page.getByRole('link', { name, exact: true })
   const click = (name) => byName(name).click()
   const see = async (text) => page.getByText(text, { exact: false }).first().waitFor()
@@ -37,9 +42,9 @@ try {
       await page.evaluate(
         () =>
           document.documentElement.scrollWidth <= window.innerWidth &&
-          [...document.querySelectorAll('.review-card,.impact-band,.nav-list,.workspace')].every(
-            (el) => el.getBoundingClientRect().right <= window.innerWidth + 1,
-          ),
+          [
+            ...document.querySelectorAll('.review-card,.impact-band,.nav-list,.workspace,.draft-history'),
+          ].every((el) => el.getBoundingClientRect().right <= window.innerWidth + 1),
       ),
       'Unexpected horizontal overflow',
     )
@@ -68,15 +73,37 @@ try {
   await see('Must keep working · Predicted match')
   await page.locator('.outcomes button').first().click()
   await click('Review allow exception')
+  await byName('Approve change').waitFor()
+  assert.ok(await byName('Redo edit').isDisabled())
+  await byName('Undo edit').press('Enter')
+  await see('Add a requirement to catch conflicts')
+  assert.equal(await byName('Approve change').count(), 0)
+  await byName('Redo edit').press('Space')
+  await see('Must keep working · Conflict')
+  assert.equal(await byName('Approve change').count(), 0)
+  await click('Review allow exception')
   await click('Approve change')
   await see('Allowed by your exception for api.openai.com')
   await click('Undo edit')
   await see('Must keep working · Conflict')
+  await click('Redo edit')
+  await see('Allowed by your exception for api.openai.com')
+  await link('Library').click()
+  await see('No saved policies yet')
+  await click('Undo edit')
+  await link('Setup').click()
+  await page.getByRole('heading', { name: 'Guided setup', exact: true }).waitFor()
+  await noHistory()
+  await link('Impact').click()
+  await see('Must keep working · Conflict')
+  assert.ok(await byName('Redo edit').isEnabled())
   await click('Review allow exception')
   await click('Approve change')
   await see('Allowed by your exception for api.openai.com')
+  assert.ok(await byName('Redo edit').isDisabled())
   await page.setViewportSize({ width: 390, height: 960 })
   await page.evaluate(() => window.scrollTo(0, 0))
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('.toast')).opacity === '0')
   await screenshot('impact-mobile')
   await page.setViewportSize({ width: 1400, height: 920 })
   await field.fill('https://private-marker.example/secret?token=test')
@@ -89,6 +116,21 @@ try {
   const report = await readDownload('Download report')
   assert.equal(report.checks.length, 2)
   assert.doesNotMatch(JSON.stringify(report), /private-marker|openai|secret/)
+  // An undone private address is still reachable via Redo in this tab only.
+  await click('Undo edit')
+  assert.ok(await byName('Redo edit').isEnabled())
+  const withoutMarker = await readDownload('Download policy')
+  assert.doesNotMatch(JSON.stringify(withoutMarker), /private-marker|canUndo|canRedo|past|future/)
+  assert.doesNotMatch(
+    await page.evaluate(() => JSON.stringify([history.state, localStorage, sessionStorage])),
+    /private-marker|canUndo|canRedo|past|future/,
+  )
+  const secondTab = await context.newPage()
+  await secondTab.goto(root + 'app/impact')
+  await secondTab.getByText('Must keep working · Predicted match').first().waitFor()
+  await noHistory(secondTab)
+  await secondTab.close()
+  await click('Redo edit')
   const file = await readDownload('Download policy')
   assert.deepEqual(file.settings.mustWork, ['api.openai.com', 'private-marker.example'])
   assert.doesNotMatch(JSON.stringify(file), /token=test|secret/)
@@ -111,6 +153,17 @@ try {
   await link('Account').click()
   await click('Start guest session')
   await see('Guest · temporary session')
+  await noHistory()
+  await link('Impact').click()
+  await click('Add check')
+  await click('Undo edit')
+  assert.ok(await byName('Undo edit').isDisabled())
+  assert.ok(await byName('Redo edit').isEnabled())
+  await link('Exports').click()
+  await click('Reset to defaults')
+  await click('Reset settings')
+  await see('Default policy restored')
+  await noHistory()
   await link('Library').click()
   await see('No saved policies yet')
   await page.getByLabel('Name this copy').fill('Temporary')
@@ -121,6 +174,7 @@ try {
   await link('Account').click()
   await click('Exit guest session')
   await see('Editing in this browser')
+  await noHistory()
   await link('Library').click()
   await see('Personal setup')
   await byName('Review').first().click()
@@ -130,6 +184,7 @@ try {
   await click('Clear local data')
   await page.waitForURL(root + 'app')
   await see('Current policy')
+  await noHistory()
   await link('Library').click()
   await see('No saved policies yet')
   assert.equal(
@@ -139,7 +194,7 @@ try {
   assert.deepEqual(errors, [])
   assert.deepEqual(requests, [])
   console.log(
-    'Passed landing, target differences, exceptions, undo, report privacy, backup transfer, guest isolation, clearing and six viewport sizes.',
+    'Passed landing, target differences, exceptions, cross-page undo/redo, tab isolation, report and backup privacy, guest reset, clearing and six viewport sizes.',
   )
 } finally {
   await browser.close()
