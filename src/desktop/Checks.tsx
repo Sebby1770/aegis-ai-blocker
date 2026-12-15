@@ -93,7 +93,12 @@ export function Checks({ impact, settings, update, disabled, onEdit }: Props) {
             <button
               className="icon-button"
               disabled={disabled}
-              aria-label={'Remove check for ' + host}
+              aria-label={
+                'Remove ' +
+                (goal === 'mustWork' ? 'must-work' : 'must-block') +
+                ' check for ' +
+                host
+              }
               onClick={() =>
                 update({
                   ...settings,

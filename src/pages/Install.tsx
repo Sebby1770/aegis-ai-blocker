@@ -12,6 +12,7 @@ import {
   Monitor,
   ShieldCheck,
 } from 'lucide-react'
+import { AppInstall } from '../components/AppInstall'
 import { MarketingHeader } from '../components/MarketingHeader'
 import { Link } from '../components/Link'
 import './install.css'
@@ -346,6 +347,7 @@ export function Install() {
           </div>
         </section>
 
+        <AppInstall />
         <section className="install-notes" aria-label="What to expect">
           <article>
             <LockKeyhole size={20} />

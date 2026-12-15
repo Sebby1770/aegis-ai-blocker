@@ -1,19 +1,21 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPolicyBackup } from '../../src/lib/policy-backup.js'
+import { rulePack } from '../../src/lib/blocklists.js'
 import { defaultSettings } from '../../src/lib/rules-storage.js'
 import handler from '../export.js'
 import { testHandler } from './test-handler.js'
 
-const { from, writeAuditLog, authenticateBearer } = vi.hoisted(() => ({
+const { from, rpc, writeAuditLog, authenticateBearer } = vi.hoisted(() => ({
   from: vi.fn(),
+  rpc: vi.fn(),
   writeAuditLog: vi.fn(),
   authenticateBearer: vi.fn(),
 }))
 vi.mock('./supabase.js', () => ({
-  hasSupabaseAdmin: () => false,
+  hasSupabaseAdmin: () => true,
   authenticateBearer,
-  supabaseAdmin: () => ({ from }),
+  supabaseAdmin: () => ({ from, rpc }),
   writeAuditLog,
 }))
 
@@ -47,6 +49,7 @@ const tables: Record<string, Record<string, unknown>[]> = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  rpc.mockResolvedValue({ data: true, error: null })
   authenticateBearer.mockImplementation((value?: string) => (value ? { id: value.slice(7) } : null))
   from.mockImplementation((table: string) => {
     let rows = tables[table]
@@ -77,9 +80,15 @@ it('rejects anonymous and revoked callers before reading a saved policy', async 
 })
 
 it('returns the same error for an unknown ID and another licensed user’s policy', async () => {
-  for (const result of [await download(savedQuery, other), await download('?policyId=' + randomUUID())]) {
+  for (const result of [
+    await download(savedQuery, other),
+    await download('?policyId=' + randomUUID()),
+  ]) {
     expect(result.status).toBe(404)
-    expect(await result.json()).toEqual({ error: 'policy_not_found', requestId: expect.any(String) })
+    expect(await result.json()).toEqual({
+      error: 'policy_not_found',
+      requestId: expect.any(String),
+    })
   }
   expect(writeAuditLog).not.toHaveBeenCalled()
 })
@@ -119,6 +128,11 @@ it('rejects ambiguous overrides, duplicates and malformed IDs', async () => {
     '?policyId=invalid',
     '?strict=0&strict=1',
     '?format=plain&format=hosts',
+    '?metadata=0',
+    '?metadata=1&metadata=1',
+    '?metadata=true',
+    '?metadata=1&unknown=1',
+    '?metadata=1&format=bad',
   ])
     expect((await download(query)).status).toBe(400)
   expect(from).not.toHaveBeenCalled()
@@ -141,4 +155,120 @@ it('rejects local requirements in account export queries', async () => {
     expect((await download('?' + key + '=private.example.com')).status).toBe(400)
   }
   expect(from).not.toHaveBeenCalled()
+})
+
+const conditional = (tag: string, query = '', account = owner) =>
+  request({ headers: { authorization: 'Bearer ' + account, 'if-none-match': tag } }, query)
+
+async function checkBytes(response: Response) {
+  expect(response.status).toBe(200)
+  const raw = Buffer.from(await response.arrayBuffer())
+  const digest = createHash('sha256').update(raw).digest()
+  const sha256 = digest.toString('hex')
+  expect(response.headers.get('etag')).toBe('"' + sha256 + '"')
+  expect(response.headers.get('content-digest')).toBe('sha-256=:' + digest.toString('base64') + ':')
+  expect(response.headers.get('content-length')).toBe(String(raw.length))
+  expect(response.headers.get('cache-control')).toContain('no-store')
+  expect(response.headers.get('cache-control')).toContain('private')
+  expect(response.headers.get('x-rule-pack-version')).toBe(rulePack.version)
+  return { raw, sha256, bytes: raw.length }
+}
+
+it.each(['adguard', 'hosts', 'dnsmasq', 'plain', 'safari'])(
+  'describes the actual %s file without including names or identifiers',
+  async (format) => {
+    const query = savedQuery + '&format=' + format
+    const file = await checkBytes(await download(query))
+    const response = await download(query + '&metadata=1')
+    expect(response.headers.has('content-disposition')).toBe(false)
+    expect(response.headers.get('content-type')).toContain('application/json')
+    const summary = await checkBytes(response)
+    expect(summary.sha256).not.toBe(file.sha256)
+    const lines = file.raw.toString('utf8').split('\n')
+    const entries =
+      format === 'safari'
+        ? JSON.parse(file.raw.toString('utf8')).length
+        : lines.filter((line) => line && !line.startsWith('#')).length
+    const allow = format === 'hosts' || format === 'plain' ? 0 : 2
+    expect(JSON.parse(summary.raw.toString('utf8'))).toEqual({
+      schema: 1,
+      format,
+      packVersion: rulePack.version,
+      bytes: file.bytes,
+      sha256: file.sha256,
+      rules: { block: entries - allow, allow },
+    })
+    expect(writeAuditLog.mock.lastCall?.[0].action).toBe('export.metadata')
+    expect(JSON.stringify(writeAuditLog.mock.calls)).not.toContain('example.com')
+  },
+)
+
+it('validates the default file, metadata and changes independently', async () => {
+  const first = await checkBytes(await download())
+  const tag = '"' + first.sha256 + '"'
+  const summary = await checkBytes(await conditional(tag, '?metadata=1'))
+  expect(JSON.parse(summary.raw.toString('utf8')).sha256).toBe(first.sha256)
+  const strict = await checkBytes(await conditional(tag, '?strict=1'))
+  expect(strict.sha256).not.toBe(first.sha256)
+  expect((await conditional('"' + summary.sha256 + '"', '?metadata=1')).status).toBe(304)
+  expect((await conditional(tag + ', broken')).status).toBe(200)
+})
+
+it('accepts quoted tags, weak validators, lists and wildcard only for a readable export', async () => {
+  const first = await checkBytes(await download(savedQuery))
+  const tag = '"' + first.sha256 + '"'
+  for (const value of [tag, 'W/' + tag, '"other,tag", W/' + tag, '*']) {
+    const result = await conditional(value, savedQuery)
+    expect(result.status).toBe(304)
+    expect(result.headers.get('etag')).toBe(tag)
+    expect(result.headers.get('cache-control')).toContain('no-store')
+    expect(result.headers.has('content-digest')).toBe(false)
+    expect(result.headers.has('content-disposition')).toBe(false)
+    expect(await result.text()).toBe('')
+    expect(writeAuditLog.mock.lastCall?.[0].action).toBe('export.unchanged')
+  }
+})
+
+it('rechecks authentication, license, policy ownership and guards before returning a validator', async () => {
+  const query = savedQuery + '&metadata=1'
+  const first = await checkBytes(await download(query))
+  const tag = '"' + first.sha256 + '"'
+  writeAuditLog.mockClear()
+  const denied = async (response: Response, code: number) => {
+    expect(response.status).toBe(code)
+    expect(response.headers.has('etag')).toBe(false)
+    expect(response.headers.has('content-digest')).toBe(false)
+    expect(response.headers.get('cache-control')).toContain('no-store')
+  }
+  await denied(await request({ headers: { 'if-none-match': tag } }, query), 401)
+  await denied(await conditional(tag, query, other), 404)
+  await denied(await conditional('*', query + '&strict=1'), 400)
+  await denied(await request({ method: 'POST', headers: { 'if-none-match': '*' } }, query), 405)
+  rpc.mockResolvedValueOnce({ data: false, error: null })
+  await denied(await conditional(tag, query), 429)
+  const license = tables.lifetime_licenses[0]
+  license.status = 'revoked'
+  try {
+    await denied(await conditional(tag, query), 403)
+    await denied(await conditional('*', savedQuery), 403)
+  } finally {
+    license.status = 'active'
+  }
+  expect(writeAuditLog).not.toHaveBeenCalled()
+})
+
+it('refuses a stored local-only requirement even with a wildcard validator', async () => {
+  const id = randomUUID()
+  const invalidBackup = JSON.parse(
+    createPolicyBackup({ ...defaultSettings(), mustWork: ['private.example'] }),
+  )
+  tables.policy_history.push({ user_id: owner, id, backup: invalidBackup })
+  try {
+    const result = await conditional('*', '?metadata=1&policyId=' + id)
+    expect(result.status).toBe(409)
+    expect(result.headers.has('etag')).toBe(false)
+    expect(await result.text()).not.toContain('private.example')
+  } finally {
+    tables.policy_history.pop()
+  }
 })

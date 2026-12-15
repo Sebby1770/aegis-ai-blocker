@@ -7,7 +7,6 @@ import {
   Laptop,
   LockKeyhole,
   Plus,
-  RotateCcw,
   X,
 } from 'lucide-react'
 import { Link } from '../../components/Link'
@@ -22,6 +21,7 @@ import {
 import { policies } from '../../lib/policies'
 import { createPolicyBackup, parsePolicyBackup } from '../../lib/policy-backup'
 import { downloadText } from '../../lib/download'
+import { transferProblem } from '../../lib/guided-setup'
 import { useRules } from '../../lib/rules-context'
 import type { RulesSettings } from '../../lib/rules-storage'
 import './impact.css'
@@ -33,20 +33,17 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
   const [target, setTarget] = useState<(typeof targets)[number]>('browser')
   const [query, setQuery] = useState(initialHost)
   const [kind, setKind] = useState<Requirement>('mustWork')
-  const [undo, setUndo] = useState<RulesSettings>()
-  const [confirm, setConfirm] = useState(false)
+  // An exception must be approved against the exact draft that was reviewed.
+  // A workspace undo or redo can change that draft without changing the query.
+  const [reviewed, setReviewed] = useState<RulesSettings | null>(null)
+  const confirm = reviewed === rules
   const [error, setError] = useState('')
   const [all, setAll] = useState(false)
   const model = useMemo(() => compileImpact(rules), [rules])
   const host = canonicalHost(query)
   const current = host && model.trace(host, target)
   const checks = model.check(target)
-  const unsupported =
-    target === 'desktop'
-      ? model.desktop.size > 2000
-      : [rules.mustWork, rules.mustBlock, rules.allowDomains, rules.blockDomains].some(
-          (list) => (list?.length ?? 0) > 500,
-        )
+  const unsupported = transferProblem(rules, target, model.desktop.size)
   const conflicts = checks.filter((c) => c.verdict === 'conflict')
   const required = host && rules[kind]?.includes(host)
   const scope = toValidDomain(query)
@@ -60,15 +57,14 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
   )
   function select(value: string) {
     setQuery(value)
-    setConfirm(false)
+    setReviewed(null)
     setError('')
   }
   function update(settings: RulesSettings) {
     try {
       parsePolicyBackup(createPolicyBackup(settings))
-      setUndo(JSON.parse(createPolicyBackup(rules)).settings)
       rules.replaceSettings(settings)
-      setConfirm(false)
+      setReviewed(null)
       setError('')
     } catch {
       setError('This policy exceeds the backup limits. Remove some entries and retry.')
@@ -129,9 +125,8 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
             <select
               value={rules.activePolicyId}
               onChange={(e) => {
-                setUndo(JSON.parse(createPolicyBackup(rules)).settings)
                 rules.applyPolicy(e.target.value)
-                setConfirm(false)
+                setReviewed(null)
               }}
             >
               {rules.activePolicyId === 'custom' && (
@@ -186,7 +181,7 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
                   value={kind}
                   onChange={(e) => {
                     setKind(e.target.value as Requirement)
-                    setConfirm(false)
+                    setReviewed(null)
                   }}
                 >
                   <option value="mustWork">Must keep working</option>
@@ -211,7 +206,7 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
                         aria-pressed={t === target}
                         onClick={() => {
                           setTarget(t)
-                          setConfirm(false)
+                          setReviewed(null)
                         }}
                       >
                         <span>
@@ -249,7 +244,7 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
                   </p>
                 )}
                 {canFix && !confirm && (
-                  <button className="secondary-button" onClick={() => setConfirm(true)}>
+                  <button className="secondary-button" onClick={() => setReviewed(rules)}>
                     Review {kind === 'mustWork' ? 'allow exception' : 'custom block'}{' '}
                     <ArrowRight size={15} />
                   </button>
@@ -298,7 +293,7 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
                       <button className="primary-button" onClick={() => update(propose())}>
                         Approve change
                       </button>
-                      <button className="secondary-button" onClick={() => setConfirm(false)}>
+                      <button className="secondary-button" onClick={() => setReviewed(null)}>
                         Cancel
                       </button>
                     </div>
@@ -313,19 +308,6 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
           <section className="review-card">
             <div className="impact-line">
               <h2>Your checks</h2>
-              {undo && (
-                <button
-                  className="impact-text"
-                  onClick={() => {
-                    rules.replaceSettings(undo)
-                    setUndo(undefined)
-                    setConfirm(false)
-                    setError('')
-                  }}
-                >
-                  <RotateCcw size={14} /> Undo edit
-                </button>
-              )}
             </div>
             {!checks.length && (
               <p>
@@ -397,18 +379,14 @@ export function Impact({ initialHost = 'api.openai.com' }: { initialHost?: strin
               hostname cannot distinguish accounts or paths.
             </p>
             <p>
-              {unsupported
-                ? target === 'desktop'
-                  ? 'Desktop supports up to 2,000 exact entries including aliases.'
-                  : 'The extension supports up to 500 names in each list. Shorten the lists before transferring.'
-                : conflicts.length
-                  ? 'Resolve the selected target’s conflicts before preparing a transfer.'
-                  : 'The file includes exceptions and checks. Use the matching app to review and apply it.'}
+              {unsupported || (conflicts.length
+                ? 'Resolve the selected target’s conflicts before preparing a transfer.'
+                : 'The file includes exceptions and checks. Review it in the matching app, then use guided setup to compare a receipt.')}
             </p>
           </div>
           <button
             className="primary-button"
-            disabled={unsupported || conflicts.length > 0}
+            disabled={!!unsupported || conflicts.length > 0}
             onClick={download}
           >
             <Download size={16} /> Download policy

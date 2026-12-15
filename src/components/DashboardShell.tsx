@@ -7,11 +7,14 @@ import {
   LockKeyhole,
   LayoutDashboard,
   ScanSearch,
+  Route,
   Library,
   FileDown,
   HardDrive,
   ShieldCheck,
   SlidersHorizontal,
+  Undo2,
+  Redo2,
   UserRound,
   WifiOff,
 } from 'lucide-react'
@@ -25,10 +28,14 @@ import './dashboard.css'
 
 const navItems = [
   { to: '/app', label: 'Overview', Icon: LayoutDashboard },
+  { to: '/app/setup', label: 'Setup', Icon: Route },
   { to: '/app/impact', label: 'Impact', Icon: ScanSearch },
   { to: '/app/protection', label: 'Protection', Icon: ShieldCheck },
   { to: '/app/blocklists', label: 'Exports', Icon: FileDown },
   { to: '/app/library', label: 'Library', Icon: Library },
+  ...(import.meta.env.VITE_AEGIS_PILOT_ENABLED === 'true'
+    ? [{ to: '/app/pilot', label: 'Browser pilot', Icon: HardDrive }]
+    : []),
   { to: '/app/account', label: 'Account', Icon: UserRound },
 ]
 
@@ -126,7 +133,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </Link>
 
-        <nav className="nav-list" aria-label="Dashboard pages">
+        <nav className="nav-list" data-pilot={navItems.length === 8} aria-label="Dashboard pages">
           {navItems.map(({ to, label, Icon }) => (
             <Link
               key={to}
@@ -175,7 +182,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             Workspace <span aria-hidden="true">/</span>{' '}
             <strong>{navItems.find((item) => item.to === pathname)?.label}</strong>
           </span>
-          <span>
+          <span className="workspace-status">
             {online ? <HardDrive size={15} /> : <WifiOff size={15} />}
             {guest
               ? 'Guest · temporary session'
@@ -183,6 +190,38 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 ? 'Editing in this browser'
                 : 'Offline · local changes only'}
           </span>
+          {pathname !== '/app/setup' && (rules.canUndo || rules.canRedo) && (
+            <div className="draft-history" role="group" aria-label="Draft history in this tab">
+              <button
+                type="button"
+                aria-label="Undo edit"
+                title="Undo the last draft edit in this tab"
+                aria-disabled={!rules.canUndo}
+                onClick={() => {
+                  if (!rules.canUndo) return
+                  rules.undoEdit()
+                  showToast('Draft edit undone')
+                }}
+              >
+                <Undo2 size={16} aria-hidden="true" />
+                <span>Undo</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Redo edit"
+                title="Redo the last undone edit in this tab"
+                aria-disabled={!rules.canRedo}
+                onClick={() => {
+                  if (!rules.canRedo) return
+                  rules.redoEdit()
+                  showToast('Draft edit restored')
+                }}
+              >
+                <Redo2 size={16} aria-hidden="true" />
+                <span>Redo</span>
+              </button>
+            </div>
+          )}
         </div>
         {checkoutBanner && (
           <div

@@ -1,3 +1,4 @@
+import './catalog-filters.css'
 import { useMemo, useState } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { Link } from '../components/Link'
@@ -16,6 +17,8 @@ const riskClass: Record<BreakageRisk, string> = {
 
 export function Catalog() {
   const [query, setQuery] = useState('')
+  const [risk, setRisk] = useState<BreakageRisk | 'all'>('all')
+  const [strictOnly, setStrictOnly] = useState(false)
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()
@@ -25,13 +28,15 @@ export function Catalog() {
         category,
         services: category.services.filter(
           (service) =>
-            !term ||
-            service.name.toLowerCase().includes(term) ||
-            service.domains.some((domain) => domain.includes(term)),
+            (risk === 'all' || service.breakageRisk === risk) &&
+            (!strictOnly || service.strictOnly) &&
+            (!term ||
+              service.name.toLowerCase().includes(term) ||
+              service.domains.some((domain) => domain.includes(term))),
         ),
       }))
       .filter((group) => group.services.length > 0)
-  }, [query])
+  }, [query, risk, strictOnly])
 
   const riskCounts = useMemo(() => {
     const counts = { low: 0, medium: 0, high: 0 }
@@ -51,14 +56,11 @@ export function Catalog() {
         <p className="eyebrow">Catalog</p>
         <SplitText
           as="h1"
-          segments={[
-            { text: 'Every rule, in the' },
-            { text: 'open', highlight: true },
-          ]}
+          segments={[{ text: 'Every rule, in the' }, { text: 'open', highlight: true }]}
         />
         <p className="hero-copy">
-          Aegis is a maintained garden, not a static download. Here is every service we track, what
-          it belongs to, when it was last verified, and how likely it is to affect anything else.
+          Search the bundled list by service or domain. Check the review date and see which rules
+          could affect other tools on the same domain.
         </p>
       </section>
 
@@ -78,7 +80,7 @@ export function Catalog() {
           </div>
           <div>
             <strong>{rulePack.updatedAt}</strong>
-            <span>last verified</span>
+            <span>pack updated</span>
           </div>
           <div>
             <strong>
@@ -106,8 +108,47 @@ export function Catalog() {
           />
         </label>
 
+        <div className="catalog-filters">
+          <label>
+            Breakage risk
+            <select
+              value={risk}
+              onChange={(event) => setRisk(event.target.value as BreakageRisk | 'all')}
+            >
+              <option value="all">All levels</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={strictOnly}
+              onChange={(event) => setStrictOnly(event.target.checked)}
+            />{' '}
+            Strict mode only
+          </label>
+          <span role="status">
+            {filtered.reduce((sum, group) => sum + group.services.length, 0)} of {serviceCount}{' '}
+            services
+          </span>
+          {(query || risk !== 'all' || strictOnly) && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('')
+                setRisk('all')
+                setStrictOnly(false)
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+
         {filtered.length === 0 ? (
-          <p className="catalog-empty">No services match “{query}”.</p>
+          <p className="catalog-empty">No services match these filters.</p>
         ) : (
           filtered.map(({ category, services }) => (
             <div className="catalog-category" key={category.id}>
@@ -118,7 +159,10 @@ export function Catalog() {
                   <article className="catalog-card spotlight" key={service.name}>
                     <div className="catalog-card-head">
                       <strong>{service.name}</strong>
-                      <span className={`risk-badge ${riskClass[service.breakageRisk]}`} title={breakageLabels[service.breakageRisk]}>
+                      <span
+                        className={`risk-badge ${riskClass[service.breakageRisk]}`}
+                        title={breakageLabels[service.breakageRisk]}
+                      >
                         {service.breakageRisk}
                       </span>
                     </div>

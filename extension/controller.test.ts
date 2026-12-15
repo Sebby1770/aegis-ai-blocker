@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
+import { execFileSync } from 'node:child_process'
 // @ts-expect-error — extension modules deliberately run as plain JavaScript
-import { createController, loadActivePack, REFRESH_ALARM, RESUME_ALARM } from './controller.js'
+import { createController, loadActivePack, REFRESH_ALARM, RESUME_ALARM, SCHEDULE_ALARM } from './controller.js'
 // @ts-expect-error — extension modules deliberately run as plain JavaScript
 import { normalizeState, MAX_EXCEPTIONS } from './state.js'
 // @ts-expect-error — extension modules deliberately run as plain JavaScript
 import { sanitizePack } from './pack-validate.js'
+// @ts-expect-error — shared plain JavaScript clock logic
+import { readSchedule, scheduleWindow } from './schedule.js'
 import pack from './rules/pack.json'
 
 type Rule = { id: number; condition?: { urlFilter: string }; action?: { type: string } }
@@ -276,5 +279,184 @@ describe('verified browser changes', () => {
     settings.blockDomains = Array.from({ length: 501 }, (_, i) => i + '.example')
     expect((await controller.importPolicy(raw())).ok).toBe(false)
     expect(data.blockDomains).toEqual([])
+  })
+})
+
+describe('weekly preset windows', () => {
+  const monday = { days: [1], start: '09:00', end: '17:00', policyId: 'focus' }
+  const at = (date: number, hour: number, minutes = 0) =>
+    new Date(2026, 11, date, hour, minutes).getTime() // 14 December is Monday.
+  const allOff = { chat: false, search: false, creative: false, api: false, coding: false }
+
+  it.each([
+    { days: [] }, { days: [0, 0] }, { days: [7] }, { days: [0.1] },
+    { start: '9:00' }, { end: '24:00' }, { end: '09:00' },
+    { end: '19:60' }, { policyId: 'unrecognized' },
+  ])('rejects invalid windows before scheduling %o', update => {
+    expect(() => readSchedule({ ...monday, ...update }, pack)).toThrow()
+  })
+
+  it('starts inclusively, ends exclusively and advances through the next week', () => {
+    expect(scheduleWindow(monday, at(14, 8, 59) + 59_900)).toEqual({ active: false, next: at(14, 9) })
+    expect(scheduleWindow(monday, at(14, 9))).toEqual({ active: true, next: at(14, 17) })
+    expect(scheduleWindow(monday, at(14, 17))).toEqual({ active: false, next: at(21, 9) })
+  })
+
+  it('assigns the early hours of an overnight window to the previous weekday', () => {
+    const overnight = { ...monday, days: [6], start: '22:15', end: '02:30' }
+    expect(scheduleWindow(overnight, at(12, 1)).active).toBe(false)
+    expect(scheduleWindow(overnight, at(12, 23))).toEqual({ active: true, next: at(13, 2, 30) })
+    expect(scheduleWindow(overnight, at(13, 1))).toEqual({ active: true, next: at(13, 2, 30) })
+    expect(scheduleWindow(overnight, at(13, 2, 30))).toEqual({ active: false, next: at(19, 22, 15) })
+  })
+
+  it('follows local wall time through skipped and repeated hours', () => {
+    // Keep the test isolated from the runner's local timezone and other workers.
+    const output = execFileSync(process.execPath, ['--input-type=module', '-e', `
+      import { scheduleWindow } from './extension/schedule.js'
+      const span = { days: [0], start: '02:15', end: '04:00' }
+      const next = (start) => new Date(scheduleWindow(span, Date.parse(start)).next).toISOString()
+      const spring = next('2026-10-03T15:59:30Z')
+      span.end = '02:45'
+      const repeat = next('2026-04-04T15:55:00Z')
+      console.log(JSON.stringify([spring, repeat]))
+    `], { env: { ...process.env, TZ: 'Australia/Melbourne' }, encoding: 'utf8' })
+    expect(JSON.parse(output)).toEqual(['2026-10-03T16:00:00.000Z', '2026-04-04T16:15:00.000Z'])
+  })
+
+  it('restores a custom policy across sleep, including local exceptions and checks', async () => {
+    const selected = {
+      activePolicyId: 'custom', enabledCategories: { ...allOff, coding: true }, strictMode: true,
+      mustBlock: ['always.example'], mustWork: ['api.openai.com'],
+      blockDomains: ['always.example'], allowDomains: ['api.openai.com'],
+    }
+    const { api, data, rules } = browser(selected)
+    let clock = at(14, 8, 51)
+    const opts = { loadBundled: bundled, now: () => clock }
+    const controller = createController(api, opts)
+    const baseline = await controller.start()
+    const original = rules()
+    expect((await controller.setSchedule(monday)).ok).toBe(true)
+    expect(api.alarms.create).toHaveBeenCalledWith(SCHEDULE_ALARM, {
+      when: at(14, 9), periodInMinutes: 30,
+    })
+    expect(rules()).toEqual(original)
+    clock = at(14, 13)
+    const middle = await createController(api, opts).start()
+    expect(middle.receipt.kind).toBe('schedule')
+    expect(middle.receipt.digest).not.toBe(baseline.receipt.digest)
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'focus', normal: selected })
+    expect(data.activePolicyId).toBe('custom')
+    expect((await controller.reconcile()).receipt.revision).toBe(middle.receipt.revision)
+    clock = at(15, 2)
+    expect((await controller.reconcile()).receipt.digest).toBe(baseline.receipt.digest)
+    expect(data.appliedState).toMatchObject(selected)
+    expect(rules()).toEqual(original)
+    clock = at(21, 10)
+    await controller.reconcile()
+    expect((await controller.setSchedule(null)).ok).toBe(true)
+    expect(api.alarms.clear).toHaveBeenCalledWith(SCHEDULE_ALARM)
+    expect(data.focusSchedule).toBeNull()
+    expect(rules()).toEqual(original)
+  })
+
+  it('preflights the inactive preset and prevents covert replacements by imports or undo', async () => {
+    const { api, data, rules } = browser({
+      activePolicyId: 'custom', enabledCategories: allOff, mustWork: ['chatgpt.com'],
+    })
+    const controller = createController(api, { loadBundled: bundled, now: () => at(14, 8) })
+    const original = await controller.start()
+    expect((await controller.setSchedule(monday)).error).toContain('Scheduled policy')
+    expect(data.focusSchedule).toBeUndefined()
+    expect(data.receipt).toEqual(original.receipt)
+    expect(rules()).toEqual([])
+    data.allowDomains = ['chatgpt.com']
+    await controller.apply()
+    expect((await controller.setSchedule(monday)).ok).toBe(true)
+    expect((await controller.importPolicy('{}')).error).toContain('weekly schedule')
+    expect((await controller.undo()).error).toContain('weekly schedule')
+    expect(data.focusSchedule).toEqual(monday)
+  })
+
+  it('honours manual pauses and resumes into the current window, even after restart', async () => {
+    const { api, data, rules } = browser({ blockDomains: ['custom.example'] })
+    let clock = at(14, 8)
+    const opts = { loadBundled: bundled, now: () => clock }
+    const controller = createController(api, opts)
+    await controller.start()
+    await controller.setSchedule(monday)
+    data.paused = true
+    data.resumeAt = at(14, 10)
+    await controller.apply()
+    clock = at(14, 9)
+    await controller.reconcile()
+    expect(data.appliedState).toMatchObject({ paused: true })
+    expect(rules().map(rule => rule.condition?.urlFilter)).toEqual(['||custom.example^'])
+    clock = at(14, 11)
+    await createController(api, opts).start()
+    expect(data.appliedState).toMatchObject({ paused: false, activePolicyId: 'focus' })
+    data.paused = true
+    data.resumeAt = null
+    await controller.apply()
+    clock = at(14, 19)
+    await controller.reconcile()
+    expect(data.appliedState).toMatchObject({ paused: true, activePolicyId: 'strict-no-ai' })
+  })
+
+  it('keeps the old schedule and rules if rearming or replacing them fails', async () => {
+    const { api, data, rules } = browser()
+    const controller = createController(api, { loadBundled: bundled, now: () => at(14, 10) })
+    const initial = await controller.start()
+    const prior = rules()
+    api.alarms.create.mockRejectedValueOnce(new Error('alarm failed'))
+    expect((await controller.setSchedule(monday)).ok).toBe(false)
+    expect(data.receipt).toEqual(initial.receipt)
+    expect(data.focusSchedule).toBeUndefined()
+    expect(rules()).toEqual(prior)
+    expect((await controller.setSchedule(monday)).ok).toBe(true)
+    const scheduled = rules()
+    api.declarativeNetRequest.updateDynamicRules.mockRejectedValueOnce(new Error('update failed'))
+    expect((await controller.setSchedule(null)).ok).toBe(false)
+    expect(data.focusSchedule).toEqual(monday)
+    expect(rules()).toEqual(scheduled)
+    expect((await controller.setSchedule(null)).ok).toBe(true)
+    expect(rules()).toEqual(prior)
+  })
+
+  it('continues the last confirmed schedule without accepting a conflicting edit', async () => {
+    const { api, data, rules } = browser({ activePolicyId: 'custom', enabledCategories: allOff })
+    let clock = at(14, 10)
+    const controller = createController(api, { loadBundled: bundled, now: () => clock })
+    await controller.start()
+    await controller.setSchedule(monday)
+    data.mustBlock = ['chatgpt.com']
+    expect((await controller.apply()).error).toContain('Normal policy')
+    clock = at(14, 18)
+    await controller.reconcile()
+    expect(data.enforcementStatus).toBe('error')
+    expect(data.mustBlock).toEqual(['chatgpt.com'])
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'custom', mustBlock: [] })
+    expect(rules()).toEqual([])
+    expect((await controller.discard()).ok).toBe(true)
+    expect(data.mustBlock).toEqual([])
+  })
+
+  it('rejects a candidate pack that would break a check during future windows', async () => {
+    const { api, data } = browser({
+      activePolicyId: 'custom', enabledCategories: allOff, mustWork: ['work.example'],
+    })
+    const newer = sanitizePack({ ...pack, version: '2026.07.11' })
+    newer.services[0].domains.push('work.example')
+    const controller = createController(api, {
+      loadBundled: bundled, now: () => at(14, 7),
+      fetchPack: async () => ({
+        pack: newer, meta: { counter: 2, digest: 'new', expires: at(14, 15) },
+      }),
+    })
+    await controller.start()
+    const current = await controller.setSchedule(monday)
+    expect((await controller.refresh()).ok).toBe(false)
+    expect(data.receipt).toEqual(current.receipt)
+    expect(data.signedRelease).toBeUndefined()
   })
 })

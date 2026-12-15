@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
 import {
-  ArrowDown,
   ArrowRight,
   ArrowUpRight,
   Check,
@@ -277,9 +276,9 @@ export function Landing() {
                 <Link to="/install" className="home-button">
                   <Download size={18} aria-hidden /> Get the app
                 </Link>
-                <a className="home-try" href="#how-it-works">
-                  Try a policy <ArrowDown size={17} aria-hidden />
-                </a>
+                <Link className="home-try" to="/app/setup">
+                  Guided setup <ArrowRight size={17} aria-hidden />
+                </Link>
               </div>
             </div>
           </div>

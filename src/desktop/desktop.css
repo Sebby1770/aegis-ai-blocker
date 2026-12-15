@@ -94,6 +94,7 @@ svg {
 }
 aside {
   height: 100vh;
+  overflow-y: auto;
   position: sticky;
   top: 0;
   display: flex;
@@ -117,7 +118,7 @@ aside {
   color: #bbf1b2;
 }
 nav {
-  margin-top: 41px;
+  margin-top: clamp(18px, 4vh, 41px);
   display: grid;
   gap: 6px;
 }
@@ -183,6 +184,7 @@ dialog footer,
 }
 .topline {
   min-height: 82px;
+  flex-wrap: wrap;
 }
 .topline h1 {
   margin-right: auto;
@@ -352,7 +354,12 @@ dialog footer,
   flex-direction: column;
   padding: 19px 12px 12px;
 }
-.policies h2 {
+.policies .policy-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   padding: 0 10px 13px;
 }
 .policies [role='group'] {
@@ -361,7 +368,7 @@ dialog footer,
   gap: 3px;
   flex: 1;
 }
-.policies button {
+.policies [role='group'] button {
   width: 100%;
   text-align: left;
   justify-content: flex-start;
@@ -372,14 +379,14 @@ dialog footer,
   border-radius: 10px;
   font-size: 13.5px;
 }
-.policies button > svg {
+.policies [role='group'] button > svg {
   color: #59806b;
 }
-.policies button:hover:not(:disabled) {
+.policies [role='group'] button:hover:not(:disabled) {
   background: #f2f6f1;
 }
-.policies button[aria-pressed='true'],
-.policies button[aria-pressed='true']:hover:not(:disabled) {
+.policies [role='group'] button[aria-pressed='true'],
+.policies [role='group'] button[aria-pressed='true']:hover:not(:disabled) {
   background: var(--soft);
   border-color: #b5d9b6;
   color: #1e5439;
@@ -449,7 +456,7 @@ dialog footer,
 .review-button:hover svg {
   transform: translateX(3px);
 }
-.preview .review-button {
+.preview > .review-button {
   border-top: 1px solid var(--line);
   padding-top: 13px;
   margin-top: 13px;
@@ -720,7 +727,7 @@ dialog footer {
   .policies {
     padding: 16px 8px 9px;
   }
-  .policies button {
+  .policies [role='group'] button {
     font-size: 12.5px;
     gap: 8px;
     padding: 5px 8px;
@@ -762,10 +769,10 @@ dialog footer {
   .permission {
     font-size: 11px;
   }
-  .policies button {
+  .policies [role='group'] button {
     min-height: 47px;
   }
-  .policies button > svg {
+  .policies [role='group'] button > svg {
     display: none;
   }
   .preview p {
@@ -802,10 +809,10 @@ dialog footer {
   .workspace .policies {
     padding: 12px 8px 8px;
   }
-  .policies h2 {
+  .policies .policy-head {
     padding-bottom: 6px;
   }
-  .policies button {
+  .policies [role='group'] button {
     min-height: 34px;
   }
   .preview strong {
@@ -817,7 +824,7 @@ dialog footer {
     font-size: 12px;
     min-height: 35px;
   }
-  .preview .review-button {
+  .preview > .review-button {
     margin-top: 7px;
     padding-top: 7px;
   }
@@ -874,7 +881,8 @@ dialog footer {
 .desktop-checks details {
   margin-top: 20px;
 }
-.desktop-checks summary {
+.desktop-checks summary,
+.transfer-content summary {
   cursor: pointer;
   color: var(--green);
   font-weight: 600;
@@ -963,8 +971,174 @@ dialog footer {
   border-top: 1px solid var(--line);
 }
 .desktop-transfer { margin-top: 12px; }
+.rule-review h2 { overflow-wrap: anywhere; }
 .transfer-dialog[open] { display: flex; flex-direction: column; gap: 12px; max-height: min(85vh, 680px); }
 .transfer-content { overflow-y: auto; overflow-wrap: anywhere; min-height: 0; padding: 2px 8px 8px 2px; }
 .transfer-content details { margin-top: 11px; }
 .transfer-content li { padding-top: 4px; }
 .transfer-content .warning { margin-top: 10px; }
+
+.draft-title,
+.desktop-library header,
+.saved-drafts li,
+.transfer-actions,
+.empty-library,
+.save-draft form {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.draft-title,
+.desktop-library header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.desktop-library {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+.desktop-library h2 + p {
+  margin-top: 4px;
+}
+.desktop-library header svg,
+.empty-library svg {
+  color: var(--green);
+}
+.save-draft form {
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+.save-draft form button,
+.saved-drafts li button {
+  flex-shrink: 0;
+}
+.save-draft .warning {
+  margin: 12px 0 0;
+}
+.saved-drafts header,
+.saved-drafts li:not(:last-child) {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.saved-drafts li {
+  padding-top: 12px;
+}
+.saved-drafts li div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.saved-drafts li small {
+  color: #895121;
+}
+.saved-drafts .icon-button:hover {
+  background: #fff0e6;
+  color: #9a3e1d;
+}
+.empty-library {
+  margin-top: 16px;
+  border-radius: 12px;
+  background: #f3f8ef;
+  padding: 16px;
+}
+.transfer-actions {
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  gap: 12px 24px;
+}
+.transfer-actions .desktop-transfer {
+  margin-top: 0;
+}
+.transfer-actions .warning {
+  margin: 8px 0 0;
+}
+.remove-copy,
+.remove-copy:hover:not(:disabled) {
+  background: #99391c;
+}
+@media (max-width: 900px) {
+  .undo-draft {
+    font-size: 11px;
+    padding: 7px;
+  }
+  .draft-title .review-button {
+    font-size: 12px;
+  }
+  .topline {
+    margin-block: 6px;
+    gap: 6px;
+  }
+}
+@media (max-width: 820px) {
+  .topline .demo {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .draft-title .review-button svg {
+    display: none;
+  }
+}
+@media (max-width: 515px) {
+  .saved-drafts li, .save-draft form {
+    flex-wrap: wrap;
+  }
+}
+
+.customize label {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.customize label:hover {
+  background: var(--soft);
+}
+.customize label input {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  accent-color: var(--green);
+}
+.customize small {
+  display: block;
+}
+.category-impact {
+  font-size: 13px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--green);
+}
+.needs-review {
+  color: #913b1a;
+}
+@media (max-width: 970px) {
+  .policy-head .review-button svg {
+    display: none;
+  }
+  .policy-head h2 {
+    font-size: 16px;
+  }
+  .policy-head .review-button {
+    font-size: 12px;
+  }
+}
+
+.matches-draft {
+  display: inline-block;
+  color: var(--green);
+  background: var(--soft);
+  margin-left: 9px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 620;
+  vertical-align: middle;
+}

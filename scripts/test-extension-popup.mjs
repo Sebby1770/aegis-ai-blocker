@@ -63,8 +63,59 @@ try {
   const receipt = await popup.locator('#receipt').textContent()
   assert.equal(JSON.parse(receipt).kind, 'undo')
   assert.ok(!receipt.includes('openai') && !receipt.includes('/private'))
+  // Exercise a window surrounding the current local time, including midnight.
+  // Select every starting day so this test works in any CI timezone.
+  await click('#weekly > summary')
+  await popup.selectOption('#weekly-policy', 'strict-no-ai')
+  await click('#weekly-days [data-day="6"]')
+  await click('#weekly-days [data-day="0"]')
+  await popup.fill('#weekly-end', '09:00')
+  await has('#weekly-warning', 'different start and end')
+  assert.ok(await popup.isDisabled('#weekly-save'))
+  const [start, end] = await popup.evaluate(() => {
+    const date = new Date()
+    const time = hour => String((hour + 24) % 24).padStart(2, '0') + ':00'
+    return [time(date.getHours() - 2), time(date.getHours() + 2)]
+  })
+  await popup.fill('#weekly-start', start)
+  await popup.fill('#weekly-end', end)
+  await has('#weekly-changes', 'blocks added')
+  await click('#weekly-save')
+  await has('#weekly-badge', 'Active')
+  await has('#profile', 'Strict no-AI')
+  await has('#verification', 'Revision 6')
+  const scheduled = JSON.parse(await popup.locator('#receipt').textContent())
+  assert.equal(scheduled.kind, 'schedule')
+  assert.notEqual(scheduled.digest, JSON.parse(receipt).digest)
+  assert.ok(await popup.isDisabled('#policy-file'))
+  assert.ok(await popup.isHidden('#undo'))
+  const runtime = () => popup.evaluate(async () => ({
+    alarm: !!(await chrome.alarms.get('aegis-schedule')),
+    base: (await chrome.storage.local.get('activePolicyId')).activePolicyId,
+    codingBlocked: (await chrome.declarativeNetRequest.getDynamicRules()).some(rule => rule.condition.urlFilter === '||cursor.com^'),
+    overflow: document.documentElement.scrollWidth > window.innerWidth,
+  }))
+  assert.deepEqual(await runtime(), { alarm: true, base: 'focus', codingBlocked: true, overflow: false })
+  await popup.locator('#weekly').evaluate(node => node.scrollIntoView({ block: 'start' }))
+  await popup.screenshot({ path: 'output/playwright/extension-schedule.png' })
+  await popup.reload()
+  await has('#weekly-badge', 'Active')
+  const recheck = await popup.evaluate(() => chrome.runtime.sendMessage({ type: 'aegis:reconcile' }))
+  assert.equal(recheck.receipt.revision, scheduled.revision)
+  await popup.selectOption('#pause-duration', '0')
+  await click('#pause')
+  await has('#status', 'Policy paused')
+  await has('#weekly-badge', 'Paused')
+  await click('#pause')
+  await has('#weekly-badge', 'Active')
+  await click('#weekly > summary')
+  await click('#weekly-off')
+  await has('#weekly-badge', 'Off')
+  await has('#profile', 'Focus')
+  assert.equal(JSON.parse(await popup.locator('#receipt').textContent()).digest, JSON.parse(receipt).digest)
+  assert.deepEqual(await runtime(), { alarm: false, base: 'focus', codingBlocked: false, overflow: false })
   assert.deepEqual(errors, [])
-  console.log('Passed popup preflight, explicit exception, local import, proof and verified undo')
+  console.log('Passed popup preflight, exception, import, proof, undo, recurring schedule, pause and restoration')
 } finally {
   await context.close()
 }

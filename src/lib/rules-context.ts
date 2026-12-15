@@ -10,6 +10,10 @@ export type RulesContextValue = RulesSettings & {
   activeDomains: string[]
   activeAllowed: string[]
   activeServiceCount: number
+  canUndo: boolean
+  canRedo: boolean
+  undoEdit: () => void
+  redoEdit: () => void
   replaceSettings: (settings: RulesSettings) => void
   resetSettings: () => void
   toggleCategory: (id: string) => void

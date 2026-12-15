@@ -50,6 +50,22 @@ new build for updated rules. There is no background service or automatic updater
 Desktop previews, like the extension, do not implement the web export license
 check; resolve distribution/licensing before a commercial desktop launch.
 
+## Save and compare drafts
+
+Use **Customize** to change categories or strict mode. In **Library**, give
+the draft a name and select **Save copy**. Each computer can keep ten named
+copies. Review the exact entries, exceptions and checks before loading one.
+A load updates the draft and preserves your existing local checks. Review any
+conflicts before selecting **Apply changes**. **Undo draft edit** restores the
+previous draft. Restoring installed entries is a separate action in Recovery.
+
+Treat exported JSON as private because it includes your exceptions and checks.
+To compare installed entries with the dashboard, choose **Recovery → Save
+receipt** after applying. Aegis requests a fresh status from the native helper
+and hashes the sorted, unique hostnames in the managed section. The option
+requires a successful readback and is unavailable in the demo. See the
+[dashboard walkthrough](../docs/guided-setup.md) for comparison instructions.
+
 ## Architecture and safeguards
 
 - React renderer with a dedicated offline entry point and no cloud credentials.

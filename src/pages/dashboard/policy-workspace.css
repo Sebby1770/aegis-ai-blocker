@@ -259,3 +259,23 @@
 .policy-import-preview .button-row {
   margin-top: 16px;
 }
+
+.check-export {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  color: #264739;
+  line-height: 1.55;
+  font-size: 14px;
+}
+.check-export summary { cursor: pointer; font-weight: 600; }
+.check-export p { margin: 10px 0; font-size: 13px; }
+.check-export [role='status'] {
+  padding: 16px;
+  margin-top: 16px;
+  background: #fff5e7;
+  border-radius: 12px;
+  color: #774220;
+}
+.check-export [data-match='true'] { background: #eef6ea; color: #245339; }
+.check-export code { display: block; font-size: 12px; overflow-wrap: anywhere; }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { guardRequest, requestId, sendError } from './_lib/http.js'
 import { getPolicyBackup } from './_lib/policy-history.js'
@@ -17,6 +18,7 @@ const querySchema = z
     format: z.enum(['adguard', 'hosts', 'dnsmasq', 'plain', 'safari']).optional(),
     strict: z.enum(['0', '1']).optional(),
     policyId: z.uuid().optional(),
+    metadata: z.literal('1').optional(),
   })
   .strict()
   .refine((query) => !query.policyId || query.strict === undefined)
@@ -24,6 +26,21 @@ const querySchema = z
 const allCategoriesEnabled = Object.fromEntries(
   rulePack.categories.map((category) => [category.id, true]),
 )
+
+// GET validators use weak comparison. Opaque tags may themselves contain a
+// comma, so parse whole quoted tags and ignore malformed conditions.
+function matchesValidator(header: string | undefined, etag: string) {
+  if (!header) return false
+  if (header.trim() === '*') return true
+  const tag = /[\t ]*(?:W\/)?("[!#-~\x80-\xff]*")[\t ]*(,|$)/y
+  let matches = false
+  while (tag.lastIndex < header.length) {
+    const token = tag.exec(header)
+    if (!token) return false
+    if (token[1] === etag) matches = true
+  }
+  return matches
+}
 
 // Canonical, server-side rule downloads for licensed accounts. The dashboard
 // generates files in the browser for instant UX; this endpoint exists for
@@ -49,10 +66,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const url = new URL(req.url ?? '/', 'http://localhost')
     const parsed = querySchema.safeParse(Object.fromEntries(url.searchParams))
 
-    if (
-      !parsed.success ||
-      ['format', 'strict', 'policyId'].some((key) => url.searchParams.getAll(key).length > 1)
-    ) {
+    if (!parsed.success || new Set(url.searchParams.keys()).size !== url.searchParams.size) {
       return sendError(res, 400, 'invalid_request')
     }
 
@@ -76,30 +90,63 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const saved = policyId ? await getPolicyBackup(user.id, policyId) : null
     if (policyId && !saved) return sendError(res, 404, 'policy_not_found')
 
-    if (saved?.settings.mustWork || saved?.settings.mustBlock) return sendError(res, 409, 'local_requirements')
+    if (saved?.settings.mustWork || saved?.settings.mustBlock)
+      return sendError(res, 409, 'local_requirements')
     const format = parsed.data.format ?? saved?.settings.exportFormat ?? 'adguard'
     const strict = saved?.settings.strictMode ?? parsed.data.strict === '1'
     const { blocked, allowed } = saved
       ? resolveRules(saved.settings)
       : { blocked: getActiveDomains(allCategoriesEnabled, strict), allowed: [] }
-    const body = buildExport(format, blocked, allowed)
+    const file = Buffer.from(buildExport(format, blocked, allowed), 'utf8')
+    const fileDigest = createHash('sha256').update(file).digest()
+    const metadata = parsed.data.metadata === '1'
+    // Metadata describes the downloadable bytes. Its own JSON is a different
+    // representation with independent validators. Comments do not count as rules.
+    const body = metadata
+      ? Buffer.from(
+          JSON.stringify({
+            schema: 1,
+            format,
+            packVersion: rulePack.version,
+            bytes: file.length,
+            sha256: fileDigest.toString('hex'),
+            rules: {
+              block: format === 'hosts' ? blocked.length * 2 : blocked.length,
+              allow: format === 'plain' || format === 'hosts' ? 0 : allowed.length,
+            },
+          }),
+          'utf8',
+        )
+      : file
+    const digest = metadata ? createHash('sha256').update(body).digest() : fileDigest
+    const etag = '"' + digest.toString('hex') + '"'
+    const unchanged = matchesValidator(req.headers['if-none-match'], etag)
     const filename = `aegis-ai-blocker-${format}${strict ? '-strict' : ''}.${extensionForFormat(format)}`
 
     await writeAuditLog({
       actor: 'api',
-      action: 'export.downloaded',
+      action: unchanged ? 'export.unchanged' : metadata ? 'export.metadata' : 'export.downloaded',
       subjectType: 'rule_pack',
       subjectId: rulePack.version,
       userId: user.id,
       metadata: { format, strict, savedPolicy: Boolean(saved) },
     })
 
+    res.setHeader('Cache-Control', 'private, no-store, no-transform')
+    res.setHeader('Vary', 'Origin, Authorization')
+    res.setHeader('X-Rule-Pack-Version', rulePack.version)
+    res.setHeader('ETag', etag)
+    if (unchanged) return res.status(304).end()
+
+    res.setHeader('Content-Digest', 'sha-256=:' + digest.toString('base64') + ':')
+    res.setHeader('Content-Length', body.length)
     res.setHeader(
       'Content-Type',
-      format === 'safari' ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+      metadata || format === 'safari'
+        ? 'application/json; charset=utf-8'
+        : 'text/plain; charset=utf-8',
     )
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
-    res.setHeader('X-Rule-Pack-Version', rulePack.version)
+    if (!metadata) res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
     res.statusCode = 200
     res.end(body)
     return

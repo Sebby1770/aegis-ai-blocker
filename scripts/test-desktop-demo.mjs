@@ -2,7 +2,7 @@
 // under test never calls OS elevation or writes to the system hosts file.
 import { _electron as electron } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -21,6 +21,29 @@ try {
   await page.getByText('Preview mode · no system changes').waitFor()
   assert.equal(await page.evaluate(async () => (await window.aegisDesktop.getStatus()).demo), true)
   await button('Focus').click()
+  await button('Customize').click()
+  const categories = page.getByRole('dialog')
+  await categories.getByRole('checkbox', { name: 'AI APIs' }).check()
+  await categories.getByRole('checkbox', { name: 'Strict mode' }).check()
+  await button('Update draft').click()
+  const modified = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('aegis.desktop.preferences.v1')),
+  )
+  assert.equal(modified.enabledCategories.api, true)
+  assert.equal(modified.strictMode, true)
+  assert.equal((await page.evaluate(() => window.aegisDesktop.getStatus())).enabled, false)
+  await button('Undo draft edit').click()
+  assert.equal(await button('Focus').getAttribute('aria-pressed'), 'true')
+  await button('Save or switch').click()
+  const save = async (name) => {
+    await page.getByLabel('Copy name').fill(name)
+    await button('Save copy').click()
+    await button('Review ' + name).waitFor()
+  }
+  await save('Work')
+  await page.reload()
+  await button('Library').click()
+  await button('Review Work').waitFor()
   await button('Policy checks').click()
   await page.getByText('6 catalog differences with the browser extension').waitFor()
   await page.getByLabel('Hostname to test').fill('https://chatgpt.com/private')
@@ -84,7 +107,71 @@ try {
   )
   const stale = await page.evaluate(() => window.aegisDesktop.disable('0'.repeat(64)))
   assert.ok(stale.error && stale.revision === active.revision)
+  await button('Library').click()
+  await save('Study')
+  assert.equal(await page.getByText('Matches draft', { exact: true }).count(), 1)
+  await mkdir('output/playwright', { recursive: true })
+  await page.screenshot({
+    path: 'output/playwright/desktop-library.png',
+    fullPage: true,
+    scale: 'css',
+    animations: 'disabled',
+    style: '.toast { visibility: hidden }',
+  })
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 620))
+  await page.waitForFunction(() => window.innerWidth <= 760)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
+
+  // Route the real Electron download into this disposable profile, without
+  // presenting the operating system's Save dialog or using Downloads.
+  const target = path.join(profile, 'aegis-policy.json')
+  const exported = app.evaluate(
+    ({ session }, target) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('No policy file downloaded')), 10000)
+        session.defaultSession.once('will-download', (_event, item) => {
+          item.setSavePath(target)
+          item.once('done', (_event, state) => {
+            clearTimeout(timer)
+            resolve(state)
+          })
+        })
+      }),
+    target,
+  )
+  await button('Export draft JSON').click()
+  assert.equal(await exported, 'completed')
+  const file = JSON.parse(await readFile(target, 'utf8'))
+  assert.equal(file.kind, 'aegis-policy')
+  assert.deepEqual(file.settings.mustWork, ['chatgpt.com', 'api.openai.com'])
+  assert.deepEqual(file.settings.allowDomains, ['chatgpt.com'])
+  assert.deepEqual(file.settings.blockDomains, ['example.test'])
+  assert.equal(file.settings.revision, undefined)
+  await button('Review Work').click()
+  const review = page.getByRole('dialog')
+  await review.getByText('3 checks · 1 conflict').waitFor()
+  await review.getByText('Removed allow exceptions (1)').waitFor()
+  await review.getByText('Removed extra blocks (1)').waitFor()
+  await button('Use as draft').click()
+  assert.ok(await button('Apply changes').isDisabled())
+  assert.equal(
+    (await page.evaluate(() => window.aegisDesktop.getStatus())).revision,
+    active.revision,
+  )
+  await button('Undo draft edit').click()
+  assert.equal(await button('Apply changes').count(), 0)
+  assert.deepEqual(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('aegis.desktop.preferences.v1'))),
+    file.settings,
+  )
+  await button('Delete Work').click()
+  await button('Cancel').click()
+  await button('Delete Work').click()
+  await button('Delete copy').click()
+  assert.equal(await button('Review Work').count(), 0)
+  await button('Review Study').waitFor()
   await button('Recovery').click()
+  assert.ok(await button('Save receipt').isDisabled())
   await button('Review previous rules').click()
   await button('Restore previous rules').click()
   await page.getByText('Protection is off', { exact: true }).waitFor()
@@ -92,7 +179,7 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem('aegis.desktop.recovery.v1')), null)
   assert.deepEqual(errors, [])
   console.log(
-    'Desktop demo passed JSON transfer, conflict, exception, review, readback, stale edit, undo and local clearing.',
+    'Desktop demo passed local library, JSON import/export, conflict, stale edit, readback, draft undo and recovery.',
   )
 } finally {
   await app?.close()

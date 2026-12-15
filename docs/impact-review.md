@@ -44,6 +44,8 @@ npm ci
 npx playwright install chromium
 npm run verify
 npm run test:workspace
+npm run test:guided
+npm run test:offline
 npm run test:chromium
 npm run test:pilot-ui
 npm run review:catalog

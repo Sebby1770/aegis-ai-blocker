@@ -1,4 +1,4 @@
-import { resolveRules, canonicalHost } from '../lib/blocklists'
+import { resolveRules, canonicalHost, rulePack } from '../lib/blocklists'
 import { matchDomainTrie, trieFor } from '../lib/domain-trie'
 import type { RulesSettings } from '../lib/rules-storage'
 
@@ -33,4 +33,19 @@ export function compareDesktopRules(installed: string[], selected: string[]) {
     removed: installed.filter((domain) => !after.has(domain)),
     kept: selected.filter((domain) => before.has(domain)),
   }
+}
+
+export function desktopPolicyId(settings: RulesSettings) {
+  const standard =
+    !settings.strictMode &&
+    rulePack.categories.every(({ id }) => settings.enabledCategories[id])
+  return standard ? 'standard' : settings.activePolicyId
+}
+
+export function desktopPolicyName(settings: RulesSettings) {
+  const selected = desktopPolicyId(settings)
+  return selected === 'standard'
+    ? 'Standard'
+    : (rulePack.policies.find(({ id }) => id === selected)?.name ??
+        'Custom policy')
 }
