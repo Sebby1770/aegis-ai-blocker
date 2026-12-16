@@ -15,6 +15,11 @@ try {
   const errors = [],
     requests = []
   page.setDefaultTimeout(6000)
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      console.error('Blocked by the offline policy', event.effectiveDirective, event.blockedURI)
+    })
+  })
   page.on('console', (m) => {
     if (m.type() === 'error') {
       console.error(m.text().slice(0, 250))

@@ -1,3 +1,4 @@
+import './portable-config'
 import { createRoot } from 'react-dom/client'
 import { useRef, useState } from 'react'
 import { FileUp, LockKeyhole, Redo2, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react'
