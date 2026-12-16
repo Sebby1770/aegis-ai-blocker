@@ -20,6 +20,11 @@ struct Baseline: Decodable {
 func load<T: Decodable>(_ type: T.Type, _ file: String) throws -> T {
     try JSONDecoder().decode(type, from: Data(contentsOf: URL(fileURLWithPath: file)))
 }
+func expectPolicy(_ name: String, _ operation: () throws -> Policy, line: UInt = #line) -> Policy {
+    do { return try operation() }
+    catch { fatalError("Policy case '\(name)' failed on line \(line): \(error)") }
+}
+
 let baseline = try load(Baseline.self, "rules/baseline-2026-06-11.json")
 let catalog = try Catalog.read(URL(fileURLWithPath: "src/data/ai-services.json"))
 var count = 0
@@ -31,7 +36,7 @@ for policy in catalog.policies {
     var draft = Policy()
     draft.choose(policy)
     let saved = try PolicyFile(draft).encoded()
-    let restored = try PolicyFile.read(saved, catalog: catalog)
+    let restored = expectPolicy("native round trip " + policy.id, { try PolicyFile.read(saved, catalog: catalog) })
     precondition(restored == draft)
     let impact = PolicyImpact(restored)
     let exact = Array(baseline.presets[policy.id]!.desktop)
@@ -98,14 +103,24 @@ func decode(replacing patch: [String: Any]) throws -> Policy {
     let updated = json.merging(patch, uniquingKeysWith: { _, new in new })
     return try PolicyFile.read(JSONSerialization.data(withJSONObject: updated), catalog: catalog)
 }
-let incoming = try decode(replacing: ["createdAt": "2026-12-16T01:59:02.352Z", "privateUnknownField": "redacted"])
+let incoming = expectPolicy("dashboard milliseconds", {
+    try decode(replacing: ["createdAt": "2026-12-16T01:59:02.352Z", "privateUnknownField": "redacted"])
+})
+for timestamp in ["2026-12-16T01:59:02Z", "2024-02-29T23:59:59.123456Z", "2026-01-01T00:00:00.0Z"] {
+    let parsed = expectPolicy(timestamp, { try decode(replacing: ["createdAt": timestamp]) })
+    precondition(parsed == focus)
+}
+for badTime in ["2026-12-16T01:59:02.Z", "2026-12-16T01:59:02.352", "2026-12-16T01:59:02.352Z\n",
+                "2026-02-29T01:59:02Z", "2026-12-16T01:59:02+00:00", "01:59:02.352Z"] {
+    rejects(.invalid) { _ = try decode(replacing: ["createdAt": badTime]) }
+}
 precondition(incoming == focus)
 let reexported = try PolicyFile(incoming).encoded()
 precondition(!String(decoding: reexported, as: UTF8.self).contains("redacted"))
 var legacy = json["settings"] as! [String: Any]
 legacy.removeValue(forKey: "mustWork")
 legacy.removeValue(forKey: "mustBlock")
-let old = try decode(replacing: ["settings": legacy])
+let old = expectPolicy("legacy settings", { try decode(replacing: ["settings": legacy]) })
 precondition(old.mustWork.isEmpty && old.mustBlock.isEmpty)
 rejects(.invalid) { _ = try decode(replacing: ["createdAt": "invalid"]) }
 rejects(.wrongPack) { _ = try decode(replacing: ["rulePackVersion": "2000.01.01"]) }

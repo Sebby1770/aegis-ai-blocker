@@ -227,7 +227,7 @@ struct PolicyFile: Codable, Sendable {
     init(_ policy: Policy) {
         kind = "aegis-policy"
         version = 1
-        createdAt = Date().ISO8601Format()
+        createdAt = ISO8601DateFormatter().string(from: Date())
         rulePackVersion = RuleStore.version
         settings = policy
     }
@@ -240,13 +240,24 @@ struct PolicyFile: Codable, Sendable {
         return data
     }
 
+    // Older Foundation versions differ in how ISO8601FormatStyle parses
+    // fractional seconds. Validate the optional fraction independently, then
+    // round-trip the whole UTC seconds to reject normalized dates like Feb 30.
+    private static func validTimestamp(_ text: String) -> Bool {
+        guard text.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z\z"#,
+                         options: .regularExpression) != nil else { return false }
+        let seconds = text.prefix(19) + "Z"
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        guard let date = formatter.date(from: String(seconds)) else { return false }
+        return formatter.string(from: date) == seconds
+    }
+
     static func read(_ data: Data, catalog: Catalog) throws -> Policy {
         guard data.count <= maxBytes else { throw PolicyError.tooLarge }
         guard let file = try? JSONDecoder().decode(Self.self, from: data),
               file.kind == "aegis-policy", file.version == 1,
-              file.createdAt.hasSuffix("Z"),
-              (try? Date(file.createdAt, strategy: .iso8601)) != nil ||
-              (try? Date(file.createdAt, strategy: .iso8601.time(includingFractionalSeconds: true))) != nil
+              validTimestamp(file.createdAt)
         else { throw PolicyError.invalid }
         guard file.rulePackVersion == RuleStore.version else { throw PolicyError.wrongPack }
         try file.settings.validate(catalog: catalog)

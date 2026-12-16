@@ -60,7 +60,10 @@ try {
       'Overflow at ' + width,
     )
   }
-  const stored = () => page.evaluate(() => localStorage.getItem('aegis.rules.v2'))
+  const stored = async () => {
+    await page.locator('[data-draft-status="saved"]').waitFor()
+    return page.evaluate(() => localStorage.getItem('aegis.rules.v2'))
+  }
   const upload = async (value) =>
     page.getByLabel('Local receipt file').setInputFiles({
       name: 'receipt.json',
@@ -103,6 +106,7 @@ try {
   await click('Hosts file')
   assert.equal(await page.locator('.check-export [role="status"]').count(), 0)
   await click('AdGuard/uBlock DNS')
+  assert.equal(JSON.parse(await stored()).exportFormat, 'adguard')
   await size(1400)
   await page.goto(root + 'app/setup')
   await see('Where do you want')
@@ -167,7 +171,18 @@ try {
   await see('up to 4 KB')
   await upload(policy)
   await see('Choose a local Aegis receipt')
+  // Hold the writer lock to reproduce a slow save. Undo should remain
+  // responsive without reporting success before storage actually changes.
+  await page.evaluate(() => new Promise((held) => {
+    void navigator.locks.request('aegis.rules.v2', () => new Promise((release) => {
+      window.releaseDraft = release
+      held()
+    }))
+  }))
   await click('Undo draft save')
+  await page.locator('[data-draft-status="saving"]').waitFor()
+  assert.notEqual(await page.evaluate(() => localStorage.getItem('aegis.rules.v2')), original)
+  await page.evaluate(() => window.releaseDraft())
   assert.equal(await stored(), original)
   await page.getByRole('link', { name: 'Overview', exact: true }).last().click()
   await see('Check installed rules')

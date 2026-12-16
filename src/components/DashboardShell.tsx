@@ -178,7 +178,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </section>
       </aside>
 
-      <section className="workspace" id="dashboard-content" tabIndex={-1}>
+      <section
+        className="workspace"
+        id="dashboard-content"
+        data-draft-status={rules.draftStatus}
+        tabIndex={-1}
+      >
         <div className="workspace-bar">
           <span>
             Workspace <span aria-hidden="true">/</span>{' '}
@@ -188,9 +193,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             {online ? <HardDrive size={15} /> : <WifiOff size={15} />}
             {guest
               ? 'Guest · temporary session'
-              : online
-                ? 'Editing in this browser'
-                : 'Offline · local changes only'}
+              : rules.draftStatus === 'saving'
+                ? 'Saving draft…'
+                : online
+                  ? 'Editing in this browser'
+                  : 'Offline · local changes only'}
           </span>
           {pathname !== '/app/setup' && (rules.canUndo || rules.canRedo) && (
             <div className="draft-history" role="group" aria-label="Draft history in this tab">
@@ -225,7 +232,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </div>
           )}
         </div>
-        {rules.draftStatus !== 'saved' && (
+        {(rules.draftStatus === 'conflict' || rules.draftStatus === 'unavailable') && (
           <div className="draft-alert" role="alert">
             <AlertTriangle size={19} aria-hidden="true" />
             <div>

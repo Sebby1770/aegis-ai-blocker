@@ -11,7 +11,7 @@ export type RulesContextValue = RulesSettings & {
   activeDomains: string[]
   activeAllowed: string[]
   activeServiceCount: number
-  draftStatus: DraftStatus
+  draftStatus: DraftStatus | 'saving'
   canUndo: boolean
   canRedo: boolean
   undoEdit: () => void

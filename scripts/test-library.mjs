@@ -70,7 +70,10 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true })
   const click = (name) => button(name).click()
   const see = (text) => page.getByText(text, { exact: false }).first().waitFor()
-  const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('aegis.rules.v2')))
+  const settings = async () => {
+    await page.locator('[data-draft-status="saved"]').waitFor()
+    return page.evaluate(() => JSON.parse(localStorage.getItem('aegis.rules.v2')))
+  }
   await page.goto(root + 'app/impact')
   await page.getByLabel('Website to review').fill('api.openai.com')
   copy.backup = {

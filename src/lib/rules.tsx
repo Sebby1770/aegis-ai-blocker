@@ -23,7 +23,7 @@ export function RulesProvider({
   const [storage] = useState(() =>
     guest || temporary ? null : openDraft(() => window.localStorage),
   )
-  const [draftStatus, setDraftStatus] = useState<DraftStatus>('saved')
+  const [persisted, setPersisted] = useState<{ settings: RulesSettings; status: DraftStatus }>()
   const [history, setHistory] = useState(() => {
     const parsed = storage?.settings ?? defaultSettings()
     // Reconcile the stored policy label with the stored switches in case the
@@ -31,20 +31,28 @@ export function RulesProvider({
     return createRulesHistory({ ...parsed, activePolicyId: matchPolicyId(parsed) })
   })
   const settings = history.present
+  const draftStatus = !storage
+    ? 'saved'
+    : persisted?.settings === settings
+      ? persisted.status
+      : 'saving'
   const canUndo = history.past.length > 0
   const canRedo = history.future.length > 0
 
   useEffect(() => {
     if (!storage) return
     let active = true
+    let pending = true
+    const save = () => {
+      if (!active) return
+      pending = false
+      setPersisted({ settings, status: storage.save(settings) })
+    }
     function persist() {
-      const save = () => {
-        if (active && storage) setDraftStatus(storage.save(settings))
-      }
       // Serialize simultaneous writers in browsers with the Web Locks API.
       if (navigator.locks)
         void navigator.locks.request(STORAGE_KEY, save).catch(() => {
-          if (active) setDraftStatus('unavailable')
+          if (active) setPersisted({ settings, status: 'unavailable' })
         })
       else save()
     }
@@ -54,11 +62,18 @@ export function RulesProvider({
         location.replace('/app')
       } else if (event.key === STORAGE_KEY || event.key === null) persist()
     }
+    // A navigation can discard a queued lock request. On exit only, fall back
+    // to the same guarded write used in browsers without Web Locks.
+    function flushPending() {
+      if (pending) save()
+    }
+    window.addEventListener('pagehide', flushPending)
     window.addEventListener('storage', onStorage)
     window.addEventListener('focus', persist)
     persist()
     return () => {
       active = false
+      window.removeEventListener('pagehide', flushPending)
       window.removeEventListener('storage', onStorage)
       window.removeEventListener('focus', persist)
     }
