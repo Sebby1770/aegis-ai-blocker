@@ -17,7 +17,7 @@ const results = {
   'different-pack':
     'Different catalog. Update both apps to the same rule pack and repeat the comparison.',
   'different-rules':
-    'Different rules. Check the imported policy, exceptions, schedule and any active pause. Reapply if needed, then save a new receipt.',
+    'Different rules. Check the imported policy, exceptions, schedule, focus session and any active pause. Reapply if needed, then save a new receipt.',
   stale:
     'The rules matched when checked. This receipt is at least ten minutes old. Save a new receipt to compare again.',
   future:
@@ -138,7 +138,8 @@ export function ReceiptCheck({
       )}
       <small>
         Files stay in this tab. Receipts are unsigned snapshots. They cannot prove current
-        protection, device identity or connectivity. Schedules and pauses can change the result.
+        protection, device identity or connectivity. Focus sessions, schedules and pauses can change
+        the result.
       </small>
     </section>
   )

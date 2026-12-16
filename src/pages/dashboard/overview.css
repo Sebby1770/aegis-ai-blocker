@@ -120,16 +120,22 @@
   font-size: 12px;
   color: #c0d7c9;
 }
-.policy-hero a {
+.policy-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
   border-top: 1px solid #ffffff30;
   padding-top: 16px;
+}
+.policy-hero a {
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
   color: #dcf8b6;
 }
-.policy-hero a svg:last-child {
-  margin-left: auto;
+.policy-hero a:hover {
+  color: white;
 }
 .overview-categories {
   padding: 24px 26px 14px;
@@ -199,8 +205,8 @@
   padding: 23px 28px;
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(220px, 0.9fr) 1.2fr;
-  gap: 32px;
+  grid-template-columns: minmax(210px, 0.85fr) 2fr;
+  gap: 24px;
 }
 .overview-input {
   margin-top: 12px;
@@ -223,8 +229,55 @@
   border: 0;
   color: var(--ink);
 }
+.overview-results {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+}
+.overview-results > p,
+.preview-heading {
+  grid-column: 1 / -1;
+}
+.overview-trace {
+  padding: 14px;
+  background: #f7f9f6;
+  border-radius: 13px;
+  border: 1px solid #e4ebe2;
+}
+.preview-heading,
+.overview-trace > div,
+.preview-heading button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.preview-heading {
+  justify-content: space-between;
+  color: #4c6254;
+}
+.preview-heading button {
+  color: #226544;
+  cursor: pointer;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  gap: 4px;
+}
+.preview-heading button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.preview-heading [data-differs='true'],
+.overview-trace .preview-conflict {
+  color: #8b4910;
+  font-weight: 600;
+}
 .overview-lookup strong {
-  display: inline-block;
+  margin-left: auto;
   color: #435672;
   background: #e9eff8;
   font-size: 12px;
@@ -260,9 +313,19 @@
     transform: translate(2px, -2px);
   }
 }
-@media (max-width: 960px) and (min-width: 851px), (max-width: 715px) {
-  .overview-grid,
+@media (max-width: 1090px) {
   .overview-lookup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 590px) {
+  .overview-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 960px) and (min-width: 851px), (max-width: 715px) {
+  .overview-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 // @ts-expect-error — extension modules deliberately run as plain JavaScript
-import { createController, loadActivePack, REFRESH_ALARM, RESUME_ALARM, SCHEDULE_ALARM } from './controller.js'
+import { createController, loadActivePack, REFRESH_ALARM, RESUME_ALARM, SCHEDULE_ALARM, SESSION_ALARM } from './controller.js'
 // @ts-expect-error — extension modules deliberately run as plain JavaScript
 import { normalizeState, MAX_EXCEPTIONS } from './state.js'
 // @ts-expect-error — extension modules deliberately run as plain JavaScript
@@ -458,5 +458,199 @@ describe('weekly preset windows', () => {
     expect((await controller.refresh()).ok).toBe(false)
     expect(data.receipt).toEqual(current.receipt)
     expect(data.signedRelease).toBeUndefined()
+  })
+})
+
+describe('timed focus sessions', () => {
+  const start = { action: 'start', minutes: 25, policyId: 'strict-no-ai', domains: ['temporary.example'] }
+  const endAt = (now: number) => now + start.minutes * 60_000
+  const base = { activePolicyId: 'focus', blockDomains: ['always.example'], allowDomains: ['api.openai.com'] }
+  const filters = (items: Rule[]) => items.filter(rule => rule.action?.type === 'block').map(rule => rule.condition?.urlFilter)
+
+  it.each([
+    { minutes: '25' }, { minutes: 24.5 }, { minutes: -1 }, { minutes: 600 }, { policyId: 'missing' },
+    { domains: [null] }, { domains: ['user:secret@example.com'] }, { domains: ['private.example/token'] },
+    { domains: Array.from({ length: 21 }, (_, index) => index + '.test') },
+    { policyId: null, domains: [] }, { action: 'replace' }, { action: 'extend' },
+  ])('refuses malformed session requests without touching the installed rules %o', async change => {
+    const { api, data, rules } = browser(base)
+    const controller = createController(api, { loadBundled: bundled })
+    const prior = await controller.start()
+    const original = rules()
+    expect((await controller.setSession({ ...start, ...change })).ok).toBe(false)
+    expect(data.focusSession).toBeUndefined()
+    expect(data.receipt).toEqual(prior.receipt)
+    expect(rules()).toEqual(original)
+  })
+
+  it('adds to the existing rules, preserves exceptions and does not disclose session sites in receipts', async () => {
+    const { api, data, rules } = browser({ ...base, mustBlock: ['chatgpt.com'], mustWork: ['api.openai.com'] })
+    const controller = createController(api, { loadBundled: bundled, now: () => 1000 })
+    const initial = await controller.start()
+    const original = rules()
+    const session = await controller.setSession({ ...start, endsAt: 1001 })
+    expect(session.receipt).toMatchObject({ revision: 2, kind: 'session' })
+    expect(session.receipt.digest).not.toBe(initial.receipt.digest)
+    expect(JSON.stringify(session.receipt)).not.toMatch(/temporary|example|strict-no-ai/)
+    expect(data.focusSession).toMatchObject({ startedAt: 1000, endsAt: endAt(1000) })
+    expect(api.alarms.create).toHaveBeenCalledWith(SESSION_ALARM, { when: endAt(1000), periodInMinutes: 1 })
+    expect(filters(rules())).toEqual(expect.arrayContaining([...filters(original), '||temporary.example^', '||cursor.com^']))
+    expect(filters(rules())).not.toContain('||api.openai.com^')
+    expect(data.blockDomains).toEqual(base.blockDomains)
+    expect(data.activePolicyId).toBe(base.activePolicyId)
+    const unchanged = await controller.reconcile()
+    expect(unchanged.receipt.revision).toBe(session.receipt.revision)
+    const ended = await controller.setSession({ action: 'end', endsAt: endAt(1000) })
+    expect(ended.receipt).toMatchObject({ revision: 3, kind: 'session', digest: initial.receipt.digest })
+    expect(data.focusSession).toBeNull()
+    expect(JSON.stringify(data)).not.toContain('temporary.example')
+    expect(rules()).toEqual(original)
+    expect(api.alarms.clear).toHaveBeenCalledWith(SESSION_ALARM)
+  })
+
+  it('preserves exact www scope without widening a strict rule to unrelated categories', async () => {
+    const selected = {
+      activePolicyId: 'custom', strictMode: true,
+      enabledCategories: { chat: false, coding: true, search: false, creative: false, api: false },
+    }
+    const { api, rules } = browser(selected)
+    const controller = createController(api, { loadBundled: bundled })
+    await controller.start()
+    const prior = filters(rules())
+    await controller.setSession({ ...start, domains: ['www.temporary.example'], policyId: 'focus' })
+    const updated = filters(rules())
+    expect(updated).toEqual(expect.arrayContaining([...prior, '||chatgpt.com^', '||www.temporary.example^']))
+    expect(updated).not.toContain('||temporary.example^')
+    expect(updated).not.toContain('||aiplatform.googleapis.com^')
+  })
+
+  it('persists an extension of the deadline across restart and rejects stale or excessive requests', async () => {
+    const { api, data, rules } = browser(base)
+    let now = 5000
+    const options = { loadBundled: bundled, now: () => now }
+    const controller = createController(api, options)
+    const initial = await controller.start()
+    const session = await controller.setSession(start)
+    const first = endAt(now)
+    const extend = { action: 'extend', endsAt: first }
+    const [updated, duplicate] = await Promise.all([controller.setSession(extend), controller.setSession(extend)])
+    expect(updated.receipt).toMatchObject({ revision: 3, kind: 'session', digest: session.receipt.digest })
+    expect(duplicate.ok).toBe(false)
+    expect((await controller.setSession({ action: 'end', endsAt: first })).ok).toBe(false)
+    now = first
+    expect((await createController(api, options).start()).receipt.revision).toBe(3)
+    expect(filters(rules())).toContain('||temporary.example^')
+    const increment = 15 * 60_000
+    for (let i = 1; i < 14; i++) {
+      expect((await controller.setSession({ action: 'extend', endsAt: first + i * increment })).ok).toBe(true)
+    }
+    const final = first + 14 * increment
+    expect((await controller.setSession({ action: 'extend', endsAt: final })).ok).toBe(false)
+    now = final - 1
+    expect((await controller.reconcile()).receipt.digest).toBe(session.receipt.digest)
+    now = final
+    expect((await createController(api, options).start()).receipt.digest).toBe(initial.receipt.digest)
+    expect(data.focusSession).toBeNull()
+  })
+
+  it('keeps session rules over a weekly boundary then returns to the current scheduled policy', async () => {
+    const { api, data, rules } = browser(base)
+    const date = (hour: number, minute: number) => new Date(2026, 11, 14, hour, minute).getTime()
+    let now = date(8, 50)
+    const controller = createController(api, { now: () => now, loadBundled: bundled })
+    await controller.start()
+    await controller.setSchedule({ days: [1], start: '09:00', end: '17:00', policyId: 'strict-no-ai' })
+    await controller.setSession({ ...start, policyId: null })
+    expect(filters(rules())).toContain('||temporary.example^')
+    expect(filters(rules())).not.toContain('||cursor.com^')
+    now = date(9, 1)
+    await controller.reconcile()
+    expect(filters(rules())).toEqual(expect.arrayContaining(['||temporary.example^', '||cursor.com^']))
+    now = date(9, 16)
+    await controller.reconcile()
+    expect(filters(rules())).not.toContain('||temporary.example^')
+    expect(filters(rules())).toContain('||cursor.com^')
+    expect(data.focusSchedule).toBeTruthy()
+    expect(data.focusSession).toBeNull()
+    expect(data.activePolicyId).toBe('focus')
+  })
+
+  it('keeps checks and allow exceptions effective, including after expiration', async () => {
+    const { api, data, rules } = browser({ ...base, mustWork: ['cursor.com'] })
+    let now = 1000
+    const controller = createController(api, { loadBundled: bundled, now: () => now })
+    await controller.start()
+    const original = rules()
+    expect((await controller.setSession(start)).error).toContain('must keep working')
+    expect((await controller.setSession({ ...start, domains: ['sub.api.openai.com'] })).error).toContain('allow exception')
+    expect(rules()).toEqual(original)
+    expect((await controller.setSession({ ...start, policyId: null })).ok).toBe(true)
+    data.mustBlock = ['temporary.example']
+    expect((await controller.apply()).error).toContain('must stay blocked')
+    now = endAt(now)
+    await controller.reconcile()
+    expect(data.focusSession).toBeNull()
+    expect(rules()).toEqual(original)
+    expect(data.mustBlock).toEqual(['temporary.example'])
+    expect(data.enforcementStatus).toBe('error')
+    await controller.discard()
+    expect(data.mustBlock).toEqual([])
+  })
+
+  it('prevents a concurrent pause, schedule change, import or undo from bypassing the session', async () => {
+    const { api, data, rules } = browser({ ...base, paused: true })
+    const controller = createController(api, { loadBundled: bundled, now: () => 1000 })
+    await controller.start()
+    expect((await controller.setSession(start)).error).toContain('Resume')
+    data.paused = false
+    await controller.apply()
+    await controller.setSession(start)
+    const during = rules()
+    expect((await controller.setSession(start)).ok).toBe(false)
+    expect((await controller.undo()).ok).toBe(false)
+    expect((await controller.importPolicy('{}')).ok).toBe(false)
+    expect((await controller.setSchedule(null)).ok).toBe(false)
+    data.paused = true
+    expect((await controller.apply()).ok).toBe(false)
+    expect(rules()).toEqual(during)
+    expect((await controller.setSession({ action: 'end', endsAt: endAt(1000) })).ok).toBe(true)
+    expect(data.enforcementStatus).toBe('error')
+    expect(data.paused).toBe(true)
+    expect(filters(rules())).not.toContain('||temporary.example^')
+    expect(filters(rules())).toContain('||chatgpt.com^')
+  })
+
+  it('rolls back a rejected start or expiry and schedules a retry for the last confirmed session', async () => {
+    const { api, data, rules } = browser(base)
+    let now = 1000
+    const controller = createController(api, { loadBundled: bundled, now: () => now })
+    const initial = await controller.start()
+    const before = rules()
+    api.alarms.create.mockRejectedValueOnce(new Error('no alarm'))
+    expect((await controller.setSession(start)).ok).toBe(false)
+    expect(data.receipt).toEqual(initial.receipt)
+    expect(rules()).toEqual(before)
+    await controller.apply()
+    const session = await controller.setSession(start)
+    const during = rules()
+    now = endAt(now)
+    api.declarativeNetRequest.getDynamicRules.mockResolvedValueOnce(during).mockResolvedValueOnce([])
+    expect((await controller.reconcile()).ok).toBe(false)
+    expect(rules()).toEqual(during)
+    expect(data.receipt).toEqual(session.receipt)
+    expect(api.alarms.create).toHaveBeenLastCalledWith(SESSION_ALARM, { when: now + 60000, periodInMinutes: 1 })
+    now += 60_000
+    expect((await controller.reconcile()).ok).toBe(true)
+    expect(data.focusSession).toBeNull()
+    expect(rules()).toEqual(before)
+  })
+
+  it('offers an explicit recovery for unusable session data', async () => {
+    const { api, data } = browser({ ...base, focusSession: { startedAt: 100, endsAt: 30 } })
+    const controller = createController(api, { loadBundled: bundled, now: () => 200 })
+    expect((await controller.start()).ok).toBe(false)
+    expect((await controller.setSession({ action: 'end', endsAt: 30 })).ok).toBe(true)
+    expect(data.focusSession).toBeNull()
+    expect(data.enforcementStatus).toEqual('applied')
   })
 })

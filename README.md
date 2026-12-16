@@ -8,10 +8,16 @@ rules affect them before changing a browser or computer.
 
 **[Start with guided setup](docs/guided-setup.md)** · [See the test results](docs/impact-review.md) · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
 
-**New in the 2.5 preview** · Schedule a weekly preset in the extension, switch
-between named desktop policies, install the dashboard for offline use and
-compare installed rules with your draft. The 20 most recent workspace edits
-can be undone and redone in the current tab.
+**Try the 2.6 preview** · Open **Planner** in the dashboard, choose
+**Software development** and select **Compare policies**. See which preset
+passes your checks on both browser and desktop with the fewest new exceptions.
+Or open the [standalone planner](docs/guided-setup.md#open-the-offline-planner)
+offline without installing anything.
+
+Start a timed focus session in the browser, check for missing or unexpected
+desktop rules in Diagnostics, and review a private policy file with the
+[iPhone and iPad companion](ios/README.md). The companion is a developer
+preview for editing and transfer. It cannot filter traffic on iOS.
 
 The Focus example shows why checking matters. A Chromium rule for `openai.com`
 also matches `api.openai.com`. A desktop hosts file needs a separate entry for
@@ -70,6 +76,10 @@ counts. The metadata omits hostnames and account identifiers. Hosts files emit
 two block lines per hostname. Plain and hosts files have no allow directives.
 Each response has its own quoted SHA-256 `ETag`. Send that value in
 `If-None-Match` on the same authorized request to skip an unchanged body.
+Use a strong `If-Match` with the file's quoted digest to require the bytes
+you reviewed. A mismatch returns HTTP 412 after authorization and ownership
+checks. A metadata ETag applies only to the metadata JSON. The dashboard
+also verifies the returned file, pack version and ETag before saving.
 A successful download includes a `Content-Digest` header. Checksums describe
 the bytes delivered and cannot establish who produced the policy.
 

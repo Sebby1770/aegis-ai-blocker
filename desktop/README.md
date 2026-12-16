@@ -29,7 +29,7 @@ The website's installer/store buttons accept published HTTPS URLs through
    approve the OS prompt. Reopen sites already in use.
 5. **Recovery** lets you review and restore the previous confirmed list.
    Undo affects installed rules only. The current settings draft stays intact.
-   **Forget snapshot** clears the local undo copy.
+   **Forget snapshot** clears the local undo copy and comparison list.
 6. Use **Recovery → Remove protection** before uninstalling. Closing Aegis or
    dragging the Mac app to Trash leaves its rules in place. Windows uninstallation
    also attempts cleanup and stops on failure. Upgrades retain the rules.
@@ -65,6 +65,39 @@ receipt** after applying. Aegis requests a fresh status from the native helper
 and hashes the sorted, unique hostnames in the managed section. The option
 requires a successful readback and is unavailable in the demo. See the
 [dashboard walkthrough](../docs/guided-setup.md) for comparison instructions.
+
+## Check installed protection
+
+**Diagnostics** compares the exact entries currently managed by Aegis with
+the last list this app confirmed. While the window is visible Aegis checks
+about once a minute. It also checks when you return to the app, or on the
+next timer tick after a long sleep. **Check status** requests an immediate
+read. Closing the window stops these checks and leaves installed rules in place.
+
+- A draft can differ from installed entries simply because you edited a
+  preset. Review **Draft** against **Installed** before applying changes.
+- An amber **Installed rules changed** banner means the managed list differs
+  from the last confirmed one. **Review repair** shows exactly what would be
+  added and removed to restore the confirmed list. It leaves your draft
+  untouched and requires your approval. Current check conflicts prevent repair.
+- A change elsewhere in the hosts file pauses undo without reporting missing
+  rules. An older 2.5 snapshot lacks the comparison list, so after a file
+  change Aegis asks you to review your current draft instead.
+- Successful changes keep the last confirmed list and one previous list locally.
+  Use **Recovery → Forget snapshot** to clear both. A changed revision during
+  review closes the dialog or stops the update.
+
+The comparison table shows saved checks and optional temporary websites.
+Paste up to 100 unique addresses, one per line. Aegis strips paths and
+compares exact hostnames without contacting them. Leaving Diagnostics or
+selecting **Clear temporary list** drops the temporary comparison. **No entry**
+means this section contains no block for that name. Other software or
+network rules can still intervene.
+
+**Save summary** exports counts, comparison status, simulation flag and
+the latest read time. It omits hostnames, fingerprints, system details and
+file revisions. This summary describes one local observation. Use
+**Recovery → Save receipt** for the separate dashboard comparison.
 
 ## Architecture and safeguards
 

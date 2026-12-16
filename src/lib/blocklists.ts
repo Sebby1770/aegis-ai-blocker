@@ -75,6 +75,7 @@ export function getActiveServices(enabledCategories: Record<string, boolean>, st
   })
 }
 
+// Sort canonical ASCII hosts by code unit so export fingerprints agree across locales.
 export function getActiveDomains(enabledCategories: Record<string, boolean>, strictMode: boolean) {
   return Array.from(
     new Set(
@@ -83,7 +84,7 @@ export function getActiveDomains(enabledCategories: Record<string, boolean>, str
         .map((domain) => domain.trim().toLowerCase())
         .filter(Boolean),
     ),
-  ).sort((a, b) => a.localeCompare(b))
+  ).sort()
 }
 
 export type ResolvedRules = { blocked: string[]; allowed: string[] }
@@ -114,8 +115,8 @@ export function resolveRules(settings: {
   }
 
   return {
-    blocked: Array.from(blockedSet).sort((a, b) => a.localeCompare(b)),
-    allowed: allow.sort((a, b) => a.localeCompare(b)),
+    blocked: Array.from(blockedSet).sort(),
+    allowed: allow.sort(),
   }
 }
 

@@ -45,6 +45,9 @@ npx playwright install chromium
 npm run verify
 npm run test:workspace
 npm run test:guided
+npm run test:planner
+npm run test:portable
+npm run test:library
 npm run test:offline
 npm run test:chromium
 npm run test:pilot-ui
@@ -53,7 +56,8 @@ npm run benchmark:impact
 npm run evidence:packet
 ```
 
-Open `output/proof/index.html`. To repeat the interactive walkthrough locally
+Open `output/proof/index.html` for results or `output/proof/Aegis-Planner.html`
+to compare policies directly. To repeat the interactive walkthrough locally
 run `npm run preview` and open the address it prints. The browser evidence
 uses `.test` fixtures. Its elapsed time includes readback and a new network
 check. Benchmark timings measure policy compilation and requirement checks on

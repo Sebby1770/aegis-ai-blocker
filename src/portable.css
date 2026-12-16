@@ -1,0 +1,98 @@
+.portable {
+  min-height: 100svh;
+  color: #142e23;
+}
+.portable .workspace,
+.portable-bar > div {
+  width: min(1160px, 92%);
+  margin: auto;
+  padding: 0;
+}
+.portable-bar {
+  background: #10372b;
+  color: #f6faef;
+}
+.portable-bar :is(div, strong, span, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.portable-bar > div {
+  flex-wrap: wrap;
+  padding: 18px 0;
+  gap: 12px 22px;
+}
+.portable-bar strong {
+  font-size: 24px;
+  font-weight: 550;
+  letter-spacing: -0.8px;
+}
+.portable-bar strong svg {
+  color: #c1e699;
+}
+.portable-bar span {
+  font-size: 13px;
+  color: #d0e2d7;
+}
+.portable-actions {
+  margin-left: auto;
+}
+.portable-bar button {
+  border: 1px solid #ffffff45;
+  border-radius: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  font: 550 14px var(--sans);
+  color: inherit;
+  background: #ffffff10;
+  cursor: pointer;
+}
+.portable-bar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.portable-bar button:hover:enabled {
+  background: #ffffff24;
+}
+.portable-bar button:focus-visible {
+  outline: 2px solid #ddf7bb;
+  outline-offset: 3px;
+}
+.portable-note {
+  color: #436955;
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 20px 0 30px;
+}
+.portable-review .plan-panel {
+  display: grid;
+  gap: 16px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.portable-review pre {
+  white-space: pre-wrap;
+  max-height: 38vh;
+  overflow: auto;
+}
+.portable .topbar {
+  margin-bottom: 24px;
+}
+.portable .plan-foot {
+  padding-bottom: 24px;
+}
+@media (max-width: 650px) {
+  .portable-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+  .portable-bar button {
+    padding: 0 10px;
+  }
+  .portable-actions button:first-of-type {
+    margin-right: auto;
+  }
+  .portable-note {
+    margin: 14px 0 20px;
+  }
+}

@@ -12,6 +12,8 @@ const files = [
   'state.js',
   'schedule.js',
   'schedule-ui.js',
+  'session.js',
+  'session-ui.js',
   'hostname.js',
   'release.js',
   'pilot.html',

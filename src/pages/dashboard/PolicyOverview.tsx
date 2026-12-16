@@ -1,33 +1,49 @@
 import { useMemo, useState } from 'react'
-import { ArrowUpRight, BookmarkPlus, Check, ChevronDown, Search, ShieldCheck } from 'lucide-react'
+import {
+  ArrowUpRight,
+  BookmarkPlus,
+  Check,
+  ChevronDown,
+  Columns2,
+  Globe,
+  Laptop,
+  Search,
+  ShieldCheck,
+} from 'lucide-react'
 import { Link } from '../../components/Link'
-import { rulePack, toValidDomain } from '../../lib/blocklists'
-import { explainDomain } from '../../lib/explain'
+import { canonicalHost, rulePack } from '../../lib/blocklists'
+import { compileImpact } from '../../lib/impact'
 import { policies } from '../../lib/policies'
 import { useRules } from '../../lib/rules-context'
-import './overview.css'
-import { compileImpact } from '../../lib/impact'
+import { navigate } from '../../router'
 import './impact.css'
+import './overview.css'
+
+const targets = [
+  { id: 'browser', label: 'Browser', Icon: Globe },
+  { id: 'desktop', label: 'Desktop', Icon: Laptop },
+] as const
+
+function conflictCount(count: number, target: string) {
+  return count + ' ' + target + (count === 1 ? ' conflict' : ' conflicts')
+}
 
 export function PolicyOverview() {
   const rules = useRules()
   const model = useMemo(() => compileImpact(rules), [rules])
-  const conflicts = model.check('browser').filter((c) => c.verdict === 'conflict').length
-  const [query, setQuery] = useState('chatgpt.com')
+  const checks = useMemo(
+    () => targets.map(({ id }) => model.check(id).filter((check) => check.verdict === 'conflict')),
+    [model],
+  )
+  const [browserConflicts, desktopConflicts] = checks
+  const hasChecks = !!(rules.mustBlock?.length || rules.mustWork?.length)
+  const [query, setQuery] = useState('api.openai.com')
   const categoryCount = Object.values(rules.enabledCategories).filter(Boolean).length
   const current = policies.find((policy) => policy.id === rules.activePolicyId)
-  const domain = toValidDomain(query)
-  const result =
-    domain &&
-    explainDomain(
-      domain,
-      rules.strictMode,
-      {
-        allow: rules.allowDomains,
-        block: rules.blockDomains,
-      },
-      rules.enabledCategories,
-    )
+  const host = canonicalHost(query)
+  const traces = host ? targets.map(({ id }) => model.trace(host, id)) : null
+  const differs = traces && traces[0].blocked !== traces[1].blocked
+  const differenceCount = model.differences.length
 
   return (
     <>
@@ -76,11 +92,18 @@ export function PolicyOverview() {
               <dd>{rules.strictMode ? 'On' : 'Off'}</dd>
             </div>
           </dl>
-          <Link to="/app/library">
-            <BookmarkPlus size={16} />
-            Save this policy
-            <ArrowUpRight size={15} />
-          </Link>
+          <div className="policy-links">
+            <Link to="/app/library">
+              <BookmarkPlus size={16} />
+              Save this policy
+              <ArrowUpRight size={15} />
+            </Link>
+            <Link to="/app/planner">
+              <Columns2 size={16} />
+              Compare policies
+              <ArrowUpRight size={15} />
+            </Link>
+          </div>
         </section>
         <section className="overview-categories" aria-label="Blocked categories">
           <header>
@@ -109,16 +132,25 @@ export function PolicyOverview() {
           ))}
         </section>
       </div>
-      <section className="impact-summary" data-warning={conflicts > 0}>
-        <div>
+      <section
+        className="impact-summary"
+        data-warning={browserConflicts.length + desktopConflicts.length > 0}
+      >
+        <div aria-live="polite">
           <strong>
-            {conflicts
-              ? conflicts + (conflicts === 1 ? ' browser conflict' : ' browser conflicts')
+            {hasChecks
+              ? conflictCount(browserConflicts.length, 'browser') +
+                ' · ' +
+                conflictCount(desktopConflicts.length, 'desktop')
               : 'Check the impact before installing'}
           </strong>
           <p>
-            {model.differences.length} catalog names differ between browser and desktop. Add checks
-            for tools you rely on.
+            {differenceCount === 0
+              ? 'Both apps agree on every catalog domain.'
+              : differenceCount +
+                (differenceCount === 1 ? ' catalog domain differs' : ' catalog domains differ') +
+                ' between browser and desktop.'}
+            {!hasChecks && ' Add checks for tools you rely on.'}
           </p>
         </div>
         <Link className="secondary-button" to="/app/impact">
@@ -136,19 +168,52 @@ export function PolicyOverview() {
               value={query}
               spellCheck={false}
               autoComplete="off"
+              autoCapitalize="none"
+              aria-describedby="preview-help"
+              aria-invalid={!!query.trim() && !host}
               onChange={(event) => setQuery(event.target.value)}
+              onBlur={() => {
+                if (host) setQuery(host)
+              }}
               placeholder="example.com"
               maxLength={2048}
             />
           </div>
+          <p id="preview-help">Local preview only. No site visit.</p>
         </div>
-        <div aria-live="polite">
-          {result ? (
+        <div className="overview-results" aria-live="polite" aria-atomic="true">
+          {host && traces ? (
             <>
-              <strong data-blocked={result.status === 'blocked'}>
-                {result.status === 'blocked' ? 'Would block' : 'Would allow'}
-              </strong>
-              <p>{result.reason}</p>
+              <div className="preview-heading">
+                <span data-differs={differs}>
+                  {differs ? 'Different outcomes' : 'Same outcome'}
+                </span>
+                <button type="button" onClick={() => navigate('/app/impact', host)}>
+                  Review this site <ArrowUpRight size={14} />
+                </button>
+              </div>
+              {targets.map(({ id, Icon, label }, index) => {
+                const trace = traces[index]
+                const conflict = checks[index].find((check) => check.host === host)
+                return (
+                  <div key={id} className="overview-trace">
+                    <div>
+                      <Icon size={16} />
+                      {label}
+                      <strong data-blocked={trace.blocked}>
+                        {trace.blocked ? 'Would block' : 'Would allow'}
+                      </strong>
+                    </div>
+                    <p>{trace.reason}</p>
+                    {conflict && (
+                      <p className="preview-conflict">
+                        Conflict ·{' '}
+                        {conflict.kind === 'mustWork' ? 'Must keep working' : 'Must block'}
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
             </>
           ) : (
             <p>

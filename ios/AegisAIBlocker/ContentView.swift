@@ -1,226 +1,234 @@
 import SwiftUI
-import UIKit
+
+private enum Tab { case policy, checks, transfer }
 
 struct ContentView: View {
-    @State private var enabledCategories = Set(RuleStore.categories.map(\.id))
-    @State private var strictMode = false
-    @State private var testerValue = "chatgpt.com"
-    @State private var copied = false
-
-    private var activeDomains: [String] {
-        RuleStore.activeDomains(enabledCategories: enabledCategories, strictMode: strictMode)
-    }
-
-    private var exportText: String {
-        RuleStore.adguardExport(domains: activeDomains)
-    }
-
-    private var matchedDomain: String? {
-        RuleStore.match(input: testerValue, domains: activeDomains)
-    }
+    let workspace: PolicyWorkspace
+    @State private var tab: Tab = .policy
+    @State private var showReset = false
 
     var body: some View {
+        Group {
+            if workspace.needsReset {
+                ContentUnavailableView {
+                    Label("Draft unavailable", systemImage: "lock.doc")
+                } description: {
+                    Text("Your saved draft was left untouched. Unlock this device and reopen Aegis. If the problem persists, you can erase the draft.")
+                } actions: {
+                    Button("Erase draft", role: .destructive) { showReset = true }
+                }
+            } else {
+                TabView(selection: $tab) {
+                    page("Aegis") { PolicyView(workspace: workspace) { tab = .checks } }
+                        .tabItem { Label("Policy", systemImage: "shield") }.tag(Tab.policy)
+                    page("Site checks") { SiteChecks(workspace: workspace) }
+                        .tabItem { Label("Checks", systemImage: "checklist") }.tag(Tab.checks)
+                    page("Transfer") { TransferView(workspace: workspace) { tab = .policy } }
+                        .tabItem { Label("Transfer", systemImage: "arrow.left.arrow.right") }.tag(Tab.transfer)
+                }
+                .tint(.aegis)
+            }
+        }
+        .alert("Couldn’t finish that change", isPresented: Binding(
+            get: { workspace.message != nil },
+            set: { if !$0 { workspace.message = nil } }
+        )) {
+            Button("OK") { workspace.message = nil }
+        } message: { Text(workspace.message ?? "") }
+        .confirmationDialog("Erase this draft and its edit history?", isPresented: $showReset, titleVisibility: .visible) {
+            Button("Erase draft", role: .destructive) { workspace.clear() }
+        } message: {
+            Text("Files you exported and rules installed in other apps will stay in place.")
+        }
+    }
+
+    private func page<Contents: View>(_ title: String, @ViewBuilder content: () -> Contents) -> some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    summarySection
-                    categorySection
-                    testerSection
-                    exportSection
-                    guidanceSection
-                }
-                .padding(18)
-            }
-            .onChange(of: exportText) { _, _ in copied = false }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Aegis AI Blocker")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        strictMode.toggle()
-                    } label: {
-                        Image(systemName: strictMode ? "lock.shield.fill" : "lock.shield")
-                    }
-                    .accessibilityLabel("Toggle strict mode")
-                }
-            }
-        }
-    }
-
-    private var summarySection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(systemName: "shield.checkered")
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(.teal)
-                    .frame(width: 44, height: 44)
-                    .background(.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Rule preview")
-                        .font(.title2.weight(.bold))
-                    Text("This companion prepares rules for a compatible blocker. It does not filter traffic on this device.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            HStack {
-                metric(title: "Domains", value: "\(activeDomains.count)")
-                Divider()
-                metric(title: "Services", value: "\(RuleStore.activeServiceCount(enabledCategories: enabledCategories, strictMode: strictMode))")
-                Divider()
-                metric(title: "Strict", value: strictMode ? "On" : "Off")
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .cardStyle()
-    }
-
-    private var categorySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Choose categories")
-                .font(.headline)
-
-            ForEach(RuleStore.categories) { category in
-                Toggle(isOn: binding(for: category.id)) {
-                    HStack(spacing: 12) {
-                        Image(systemName: category.symbol)
-                            .foregroundStyle(Color(hex: category.colorHex))
-                            .frame(width: 30)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(category.name)
-                                .font(.subheadline.weight(.semibold))
-                            Text("\(domainCount(for: category)) domains")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+            content()
+                .frame(maxWidth: 740)
+                .frame(maxWidth: .infinity)
+                .background(Color(uiColor: .systemGroupedBackground))
+                .navigationTitle(title)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button("Undo edit", systemImage: "arrow.uturn.backward") { workspace.undo() }
+                            .disabled(workspace.undoStack.isEmpty)
+                        Button("Redo edit", systemImage: "arrow.uturn.forward") { workspace.redo() }
+                            .disabled(workspace.redoStack.isEmpty)
+                        Menu {
+                            Button("Erase draft", systemImage: "trash", role: .destructive) { showReset = true }
+                        } label: {
+                            Label("Draft options", systemImage: "ellipsis")
                         }
                     }
                 }
-                .toggleStyle(.switch)
-            }
         }
-        .cardStyle()
     }
+}
 
-    private var testerSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Rule tester")
-                .font(.headline)
+private struct PolicyView: View {
+    let workspace: PolicyWorkspace
+    let showChecks: () -> Void
+    private var policy: Policy { workspace.policy }
+    private var impact: PolicyImpact { workspace.impact }
 
-            TextField("URL or domain", text: $testerValue)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
-                .textFieldStyle(.roundedBorder)
-
-            HStack {
-                Image(systemName: "magnifyingglass")
-                Text(RuleStore.normalizedDomain(testerValue).isEmpty ? "Enter a valid website address." : (matchedDomain.map { "Would match \($0)" } ?? "No matching rule in the preview."))
-                    .font(.subheadline.weight(.semibold))
-            }
-            .foregroundStyle(.secondary)
-        }
-        .cardStyle()
-    }
-
-    private var exportSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Export rules")
-                .font(.headline)
-
-            Text(exportText)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(.green)
-                .lineLimit(8)
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.black.opacity(0.88), in: RoundedRectangle(cornerRadius: 8))
-
-            HStack {
-                Button {
-                    UIPasteboard.general.setItems([["public.utf8-plain-text": exportText]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(300)])
-                    copied = true
-                } label: {
-                    Label(copied ? "Copied" : "Copy DNS rules", systemImage: "doc.on.doc")
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                hero
+                Button(action: showChecks) {
+                    HStack(spacing: 14) {
+                        let conflicts = impact.checks.filter { $0.browserConflict || $0.desktopConflict }.count
+                        Image(systemName: conflicts > 0 ? "exclamationmark.triangle.fill" : "magnifyingglass")
+                            .font(.title3).foregroundStyle(conflicts > 0 ? Color.orange : .aegis)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(conflicts > 0 ? "Review site conflicts" : "Compare a website").font(.headline)
+                            Text(conflicts > 0 ? "\(conflicts) of \(impact.checks.count) checks need review." : "See what would happen in each app.")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary).font(.caption.bold())
+                    }
+                    .multilineTextAlignment(.leading)
+                    .panel()
                 }
-                .buttonStyle(.bordered)
-
-                ShareLink(item: exportText) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.plain)
+                categories
+                Text("Rule pack \(RuleStore.version)  ·  Saved on this device")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
         }
-        .cardStyle()
     }
 
-    private var guidanceSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("How to use your export", systemImage: "square.and.arrow.up")
-                .font(.headline)
-            Text("Copy or share these rules, then import them into a compatible DNS filter. Turn the filter on and test it there.")
-            Text("The tester runs locally. It cannot confirm which rules another app installed. Copied rules stay on this device and expire from the clipboard after five minutes.")
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("POLICY PREVIEW", systemImage: "shield.lefthalf.filled")
+                .font(.caption.weight(.bold)).tracking(1.4).foregroundStyle(Color.mintLeaf)
+            Menu {
+                ForEach(workspace.catalog.policies) { preset in
+                    Button { workspace.edit { $0.choose(preset) } } label: {
+                        if preset.id == policy.activePolicyId {
+                            Label(preset.name, systemImage: "checkmark")
+                        } else {
+                            Text(preset.name)
+                        }
+                    }
+                }
+                Button("All categories") {
+                    workspace.edit {
+                        $0.enabledCategories = Policy().enabledCategories
+                        $0.activePolicyId = "custom"
+                        $0.strictMode = false
+                    }
+                }
+            } label: {
+                HStack {
+                    Text(policy.label(in: workspace.catalog))
+                        .font(.system(.largeTitle, design: .serif, weight: .medium))
+                        .multilineTextAlignment(.leading)
+                    Spacer()
+                    Image(systemName: "chevron.down.circle.fill")
+                        .font(.title2).foregroundStyle(Color.mintLeaf)
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint("Choose a preset and keep your exceptions and site checks")
+            Text("Edit rules here, then apply them in another app. This companion can’t filter traffic on iOS.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Text("Rule pack \(RuleStore.version)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Divider().overlay(.white.opacity(0.3))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { metrics }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 12) { metrics }
+            }
         }
-        .cardStyle()
-    }
-
-    private func binding(for categoryID: String) -> Binding<Bool> {
-        Binding(
-            get: { enabledCategories.contains(categoryID) },
-            set: { isEnabled in
-                if isEnabled {
-                    enabledCategories.insert(categoryID)
-                } else {
-                    enabledCategories.remove(categoryID)
+        .foregroundStyle(.white)
+        .padding(22)
+        .background {
+            ZStack(alignment: .topTrailing) {
+                LinearGradient(colors: [Color(hex: 0x12352f), Color(hex: 0x2d6448)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                ForEach(0..<8) { i in
+                    Circle().stroke(Color.mintLeaf.opacity(0.09), lineWidth: 1)
+                        .frame(width: CGFloat(120 + i * 22)).offset(x: CGFloat(35 + i * 11), y: CGFloat(-38 - i * 11))
                 }
             }
-        )
-    }
-
-    private func domainCount(for category: RuleCategory) -> Int {
-        category.services
-            .filter { strictMode || !$0.strictOnly }
-            .flatMap(\.domains)
-            .count
-    }
-
-    private func metric(title: String, value: String) -> some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.title3.weight(.bold))
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+    }
+
+    @ViewBuilder private var metrics: some View {
+        metric("Browser rules", impact.blocked.count)
+        metric("Desktop entries", impact.desktop.count)
+        metric("Checks", impact.checks.count)
+    }
+
+    private func metric(_ label: String, _ count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(count.formatted()).font(.title2.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(Color.mintLeaf)
+            Text(label).font(.caption)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var categories: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            Text("Blocked categories").font(.headline)
+            ForEach(RuleStore.categories) { category in
+                Toggle(isOn: Binding(
+                    get: { policy.enabledCategories[category.id] == true },
+                    set: { value in workspace.edit {
+                        $0.enabledCategories[category.id] = value
+                        $0.activePolicyId = "custom"
+                    }}
+                )) {
+                    HStack(spacing: 10) {
+                        Image(systemName: category.symbol).foregroundStyle(Color(hex: category.colorHex))
+                            .frame(width: 30, height: 30)
+                            .background(Color(hex: category.colorHex).opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                        Text(category.name)
+                    }
+                }
+            }
+            Divider()
+            Toggle("Include strict-only services", isOn: Binding(
+                get: { policy.strictMode },
+                set: { value in workspace.edit {
+                    $0.strictMode = value
+                    $0.activePolicyId = "custom"
+                }}
+            ))
+            Text("Strict mode also includes shared tools in the selected categories. Check work sites before applying.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .panel()
     }
 }
 
-private extension View {
-    func cardStyle() -> some View {
-        padding(16)
+extension Policy {
+    func label(in catalog: Catalog) -> String {
+        catalog.preset(activePolicyId)?.name ?? (enabled == Self.categoryIDs && !strictMode ? "All categories" : "Custom policy")
+    }
+}
+
+extension View {
+    func panel() -> some View {
+        padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 }
 
-private extension Color {
+extension Color {
+    static let aegis = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.61, green: 0.91, blue: 0.68, alpha: 1)
+            : UIColor(red: 0.1, green: 0.36, blue: 0.26, alpha: 1)
+    })
+    static let mintLeaf = Color(hex: 0xd3f5b9)
+
     init(hex: UInt) {
-        self.init(
-            red: Double((hex >> 16) & 0xff) / 255,
-            green: Double((hex >> 8) & 0xff) / 255,
-            blue: Double(hex & 0xff) / 255
-        )
+        self.init(red: Double((hex >> 16) & 0xff) / 255, green: Double((hex >> 8) & 0xff) / 255, blue: Double(hex & 0xff) / 255)
     }
-}
-
-#Preview {
-    ContentView()
 }

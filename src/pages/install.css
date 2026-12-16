@@ -51,6 +51,7 @@
   justify-content: center;
   gap: 10px;
   min-width: 150px;
+  white-space: nowrap;
   padding: 15px 30px;
   border: 1px solid #d9e2d2;
   border-radius: 9px;
@@ -367,7 +368,26 @@
   border-right: 0;
   border-bottom: 0;
 }
+.install-product[data-mobile='true'] .install-product-copy > p {
+  text-wrap: pretty;
+}
+.install-product[data-mobile='true'] .install-preview-note {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+.install-product[data-mobile='true'] .install-walkthrough {
+  align-content: center;
+}
+.install-product[data-mobile='true'] .install-walkthrough li p {
+  font-size: 14px;
+  color: #475e46;
+}
 @media (max-width: 760px) {
+  .install-platforms {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 450px;
+  }
   .install-main {
     padding-top: 42px;
   }
@@ -397,7 +417,7 @@
   }
   .install-heading h1 {
     letter-spacing: -1.6px;
-    font-size: 39px;
+    font-size: clamp(34px, 10vw, 39px);
   }
   .install-heading > p:last-child {
     font-size: 13px;
@@ -406,14 +426,21 @@
     display: none;
   }
   .install-platforms {
+    margin-block: 20px;
     gap: 6px;
   }
   .install-platforms button {
-    padding: 14px 14px;
+    padding: 12px 4px;
     min-width: 0;
     flex: 1;
     font-size: 12px;
     gap: 7px;
+  }
+  .install-platforms button > svg:last-child:not(:first-child) {
+    right: 3px;
+    top: 3px;
+    width: 11px;
+    height: 11px;
   }
   .install-platforms button > svg:first-child {
     width: 18px;
@@ -421,6 +448,12 @@
   .install-product-copy,
   .install-walkthrough {
     padding: 27px 23px;
+  }
+  .install-product[data-mobile='true'] .install-app-icon {
+    display: none;
+  }
+  .install-product[data-mobile='true'] .install-product-label {
+    margin-top: 0;
   }
   .install-product h2 {
     font-size: 26px;

@@ -7,6 +7,7 @@ import {
   LockKeyhole,
   LayoutDashboard,
   ScanSearch,
+  Columns3,
   Route,
   Library,
   FileDown,
@@ -29,6 +30,7 @@ import './dashboard.css'
 const navItems = [
   { to: '/app', label: 'Overview', Icon: LayoutDashboard },
   { to: '/app/setup', label: 'Setup', Icon: Route },
+  { to: '/app/planner', label: 'Planner', Icon: Columns3 },
   { to: '/app/impact', label: 'Impact', Icon: ScanSearch },
   { to: '/app/protection', label: 'Protection', Icon: ShieldCheck },
   { to: '/app/blocklists', label: 'Exports', Icon: FileDown },
@@ -133,7 +135,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </Link>
 
-        <nav className="nav-list" data-pilot={navItems.length === 8} aria-label="Dashboard pages">
+        <nav className="nav-list" data-pilot={navItems.length === 9} aria-label="Dashboard pages">
           {navItems.map(({ to, label, Icon }) => (
             <Link
               key={to}
@@ -176,7 +178,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </section>
       </aside>
 
-      <section className="workspace" id="dashboard-content" tabIndex={-1}>
+      <section
+        className="workspace"
+        id="dashboard-content"
+        data-draft-status={rules.draftStatus}
+        tabIndex={-1}
+      >
         <div className="workspace-bar">
           <span>
             Workspace <span aria-hidden="true">/</span>{' '}
@@ -186,9 +193,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             {online ? <HardDrive size={15} /> : <WifiOff size={15} />}
             {guest
               ? 'Guest · temporary session'
-              : online
-                ? 'Editing in this browser'
-                : 'Offline · local changes only'}
+              : rules.draftStatus === 'saving'
+                ? 'Saving draft…'
+                : online
+                  ? 'Editing in this browser'
+                  : 'Offline · local changes only'}
           </span>
           {pathname !== '/app/setup' && (rules.canUndo || rules.canRedo) && (
             <div className="draft-history" role="group" aria-label="Draft history in this tab">
@@ -223,6 +232,40 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </div>
           )}
         </div>
+        {(rules.draftStatus === 'conflict' || rules.draftStatus === 'unavailable') && (
+          <div className="draft-alert" role="alert">
+            <AlertTriangle size={19} aria-hidden="true" />
+            <div>
+              <strong>
+                {rules.draftStatus === 'conflict'
+                  ? 'Another tab changed the saved draft.'
+                  : 'Browser storage is unavailable.'}
+              </strong>
+              <p>
+                Edits stay in this tab. Download a private backup in Exports before closing or
+                reloading.
+              </p>
+              <div>
+                <Link to="/app/blocklists">Open exports</Link>
+                {rules.draftStatus === 'conflict' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          'Discard the draft in this tab and reload the saved version?',
+                        )
+                      )
+                        location.reload()
+                    }}
+                  >
+                    Reload saved draft
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
         {checkoutBanner && (
           <div
             className={`checkout-banner ${checkoutBanner === 'cancelled' ? 'cancelled' : ''}`}

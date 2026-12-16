@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type SetStateAction } from 'react'
 import {
+  Activity,
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   BookMarked,
@@ -57,8 +59,10 @@ import {
   recoveryKey,
   canRestore,
 } from './recovery'
+import { compareSites, inspectInstallation } from './desktop-health'
+import { Diagnostics } from './Diagnostics'
+import { useReadback } from './useReadback'
 import { RuleReview } from './RuleReview'
-import type { DesktopStatus } from './types'
 
 const storageKey = 'aegis.desktop.preferences.v1'
 const views = [
@@ -66,11 +70,13 @@ const views = [
   { id: 'checks', label: 'Policy checks', Icon: ClipboardCheck },
   { id: 'exceptions', label: 'Exceptions', Icon: ListFilter },
   { id: 'library', label: 'Library', Icon: BookMarked },
+  { id: 'diagnostics', label: 'Diagnostics', Icon: Activity },
   { id: 'recovery', label: 'Recovery', Icon: History },
   { id: 'help', label: 'Setup & help', Icon: CircleHelp },
 ] as const
 type View = (typeof views)[number]['id']
-type Operation = 'apply' | 'disable' | 'check' | 'undo' | 'receipt'
+type Review = 'apply' | 'undo' | 'repair'
+type Operation = Review | 'disable' | 'check' | 'receipt'
 const icons: Record<string, typeof Shield> = {
   'strict-no-ai': LockKeyhole,
   focus: Crosshair,
@@ -105,24 +111,50 @@ export function DesktopApp() {
     replaceDraft(next)
     setMessage('')
   }
-  const [status, setStatus] = useState<DesktopStatus | null>(null)
   const bridge = window.aegisDesktop
-  const [operation, setOperation] = useState<Operation | null>(
-    bridge ? 'check' : null,
-  )
-  const [review, setReview] = useState<'apply' | 'undo' | null>(null)
+  const [operation, setOperation] = useState<Operation | null>(null)
+  const [review, setReview] = useState<Review | null>(null)
+  const [names, setNames] = useState<string[]>([])
   const [receipt, setReceipt] = useState(() =>
     readReceipt(() => localStorage.getItem(recoveryKey)),
   )
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const { status, at, invalidate, record } = useReadback(
+    bridge,
+    !!operation,
+    () => {
+      if (!review) return
+      setReview(null)
+      setError(
+        'Installed status changed during review. Check the current entries before continuing.',
+      )
+    },
+  )
   const [query, setQuery] = useState('chatgpt.com')
   const [drafts, setDrafts] = useState({ allow: '', block: '' })
   const impact = useMemo(() => compileImpact(settings), [settings])
   const selectedDomains = useMemo(() => [...impact.desktop], [impact])
-  const checks = impact.check('desktop')
+  const checks = useMemo(() => impact.check('desktop'), [impact])
   const conflicts = checks.filter(({ verdict }) => verdict !== 'pass').length
   const known = status && !status.unavailable ? status : null
+  const installation = useMemo(
+    () => inspectInstallation(known, receipt),
+    [known, receipt],
+  )
+  const { repair } = installation
+  const comparison = useMemo(
+    () =>
+      compareSites(
+        checks,
+        names,
+        known?.domains ?? null,
+        impact.desktop,
+        receipt?.installed,
+      ),
+    [checks, names, known, receipt, impact.desktop],
+  )
+  const canRepair = !!repair && comparison.repairConflicts === 0
   const changes = useMemo(
     () => (known ? compareDesktopRules(known.domains, selectedDomains) : null),
     [known, selectedDomains],
@@ -131,9 +163,11 @@ export function DesktopApp() {
     receipt && known && canRestore(receipt, known)
       ? compareDesktopRules(known.domains, receipt.previous)
       : null
-  const reviewed = review === 'undo' ? undoChanges : changes
-  const busy = operation !== null
-  const reading = operation === 'check' || operation === 'receipt'
+  const reviewed =
+    review === 'undo' ? undoChanges : review === 'repair' ? repair : changes
+  const reading =
+    (!!bridge && !at) || operation === 'check' || operation === 'receipt'
+  const busy = operation !== null || reading
   const pending = Boolean(
     changes && (changes.added.length || changes.removed.length),
   )
@@ -163,16 +197,20 @@ export function DesktopApp() {
       ? 'Updating protection…'
       : !known
         ? 'Status unavailable'
-        : known.enabled
-          ? 'Protection is on'
-          : 'Protection is off'
+        : repair
+          ? 'Installed rules changed'
+          : known.enabled
+            ? 'Protection is on'
+            : 'Protection is off'
   const Icon = busy
     ? LoaderCircle
-    : !known
-      ? Info
-      : known.enabled
-        ? ShieldCheck
-        : ShieldMinus
+    : repair
+      ? AlertTriangle
+      : !known
+        ? Info
+        : known.enabled
+          ? ShieldCheck
+          : ShieldMinus
 
   useEffect(() => {
     try {
@@ -183,26 +221,6 @@ export function DesktopApp() {
   }, [settings])
 
   useEffect(() => {
-    let current = true
-    if (!bridge) return
-    bridge
-      .getStatus()
-      .then((next) => {
-        if (current) setStatus(next)
-      })
-      .catch(() => {
-        if (current)
-          setError('Could not read protection status. Check again to retry.')
-      })
-      .finally(() => {
-        if (current) setOperation(null)
-      })
-    return () => {
-      current = false
-    }
-  }, [bridge])
-
-  useEffect(() => {
     if (!message) return
     const timer = setTimeout(() => setMessage(''), 3500)
     return () => clearTimeout(timer)
@@ -210,13 +228,14 @@ export function DesktopApp() {
 
   async function action(kind: Operation) {
     if (!bridge || busy) return
+    invalidate()
     setOperation(kind)
     setError('')
     setMessage('')
     try {
       if (kind === 'check' || kind === 'receipt') {
         const next = await bridge.getStatus()
-        setStatus(next)
+        record(next)
         if (kind === 'receipt') {
           try {
             const proof = await desktopReceipt(next)
@@ -234,16 +253,19 @@ export function DesktopApp() {
       }
       if (!known?.revision || (kind === 'apply' && !canApply)) return
       if (kind === 'undo' && !undoChanges) return
+      if (kind === 'repair' && (!canRepair || !receipt?.installed)) return
       const expected =
         kind === 'apply'
           ? selectedDomains
-          : kind === 'undo'
-            ? receipt!.previous
-            : []
+          : kind === 'repair'
+            ? receipt!.installed!
+            : kind === 'undo'
+              ? receipt!.previous
+              : []
       const next = expected.length
         ? await bridge.apply(expected, known.revision)
         : await bridge.disable(known.revision)
-      setStatus(next)
+      record(next)
       if (next.error) return
       const saved = confirmedReceipt(known, expected, next)
       if (!saved) {
@@ -261,14 +283,16 @@ export function DesktopApp() {
         )
       }
       setMessage(
-        kind === 'undo'
-          ? 'Previous rules restored and checked.'
-          : kind === 'disable'
-            ? 'Aegis rules removed and checked.'
-            : 'Rules applied and checked. Reopen any sites already in use.',
+        kind === 'repair'
+          ? 'Last confirmed list restored and checked. Draft unchanged.'
+          : kind === 'undo'
+            ? 'Previous rules restored and checked.'
+            : kind === 'disable'
+              ? 'Aegis rules removed and checked.'
+              : 'Rules applied and checked. Reopen any sites already in use.',
       )
     } catch {
-      setStatus(null)
+      record(null)
       setError('Could not confirm protection. Check status to try again.')
     } finally {
       setOperation(null)
@@ -339,6 +363,7 @@ export function DesktopApp() {
   }
 
   function navigate(next: View) {
+    if (next !== 'diagnostics') setNames([])
     setView(next)
     setError('')
     setMessage('')
@@ -372,10 +397,24 @@ export function DesktopApp() {
             <button
               key={id}
               aria-current={view === id ? 'page' : undefined}
+              aria-description={
+                id === 'diagnostics' &&
+                (repair || comparison.installedConflicts)
+                  ? 'Review installed entries'
+                  : undefined
+              }
               onClick={() => navigate(id)}
             >
               <Icon size={18} />
               {label}
+              {id === 'diagnostics' &&
+                (repair || !!comparison.installedConflicts) && (
+                  <AlertTriangle
+                    size={14}
+                    className="counter"
+                    aria-hidden="true"
+                  />
+                )}
               {id === 'checks' && conflicts > 0 && (
                 <span className="counter" aria-hidden="true">
                   {conflicts}
@@ -463,7 +502,7 @@ export function DesktopApp() {
         {view !== 'help' && (
           <section
             aria-label="Protection status"
-            className={`protection ${known?.enabled ? 'on' : ''}`}
+            className={`protection ${repair ? 'unexpected' : known?.enabled ? 'on' : ''}`}
           >
             <div className="status-content">
               <span className="status-icon">
@@ -478,9 +517,13 @@ export function DesktopApp() {
                       : 'Waiting for administrator approval.'
                     : !known
                       ? 'Check status before changing rules.'
-                      : known.enabled
-                        ? `${known.domains.length} hostname rules installed${pending ? ' · Changes pending' : ''}`
-                        : 'The draft has no effect until you turn protection on.'}
+                      : repair
+                        ? view === 'diagnostics'
+                          ? 'Undo paused to protect newer changes.'
+                          : `${repair.added.length} missing · ${repair.removed.length} unexpected · ${known.domains.length} installed`
+                        : known.enabled
+                          ? `${known.domains.length} hostname rules installed${pending ? ' · Draft differs' : ''}`
+                          : 'The draft has no effect until you turn protection on.'}
                 </p>
               </div>
             </div>
@@ -511,15 +554,43 @@ export function DesktopApp() {
                 </button>
               )}
             </div>
-            <p className="permission">
+            <div className="permission">
               <LockKeyhole size={13} />
-              Changes need administrator approval. Protection stays on when you
-              close Aegis.
-            </p>
+              <span>Changes need administrator approval.</span>
+              {known && at && (
+                <span className="last-read">
+                  Checked {at.toLocaleTimeString()}
+                </span>
+              )}
+              {view !== 'diagnostics' && (
+                <button
+                  className="inspect-link"
+                  onClick={() => navigate('diagnostics')}
+                >
+                  {repair ? 'Inspect changes' : 'View diagnostics'}{' '}
+                  <ChevronRight size={13} />
+                </button>
+              )}
+            </div>
           </section>
         )}
 
         <div className="view" key={view}>
+          {view === 'diagnostics' && (
+            <Diagnostics
+              installation={installation}
+              comparison={comparison}
+              known={known}
+              readAt={at}
+              disabled={busy}
+              names={names}
+              setNames={setNames}
+              onChecks={() => navigate('checks')}
+              onRepair={() => setReview('repair')}
+              onDraft={() => setReview('apply')}
+              pending={pending}
+            />
+          )}
           {view === 'protection' && (
             <div className="workspace">
               <section className="panel policies">
@@ -707,6 +778,14 @@ export function DesktopApp() {
                       protect newer edits.
                     </p>
                   )}
+                  {repair && (
+                    <button
+                      className="review-button"
+                      onClick={() => navigate('diagnostics')}
+                    >
+                      Inspect installed rules <ArrowRight size={15} />
+                    </button>
+                  )}
                   <div className="choices">
                     <button
                       className="primary"
@@ -739,6 +818,7 @@ export function DesktopApp() {
                 </p>
               )}
               <small>
+                Forget snapshot clears the local comparison list and undo copy.
                 Undo restores installed hostnames only. Your current policy
                 draft and checks stay unchanged. Readback confirms file
                 contents. It cannot verify network access.
@@ -884,6 +964,20 @@ export function DesktopApp() {
                 website checker reads installed rules locally without connecting
                 to the site. Aegis does not collect your browsing history.
               </p>
+              <h2>Did my installed rules change?</h2>
+              <p>
+                While Aegis is open and visible, it reads the local entries
+                about once a minute and on return to the app. Closing Aegis
+                leaves installed rules in place. Open Diagnostics to compare the
+                last confirmed list with installed entries, review a repair and
+                check websites without visiting them.
+              </p>
+              <button
+                className="review-button"
+                onClick={() => navigate('diagnostics')}
+              >
+                Open Diagnostics <ChevronRight size={16} />
+              </button>
               <h2>A site still opens?</h2>
               <p>
                 Close and reopen your browser. Existing connections, a VPN, a
@@ -924,13 +1018,26 @@ export function DesktopApp() {
         <RuleReview
           changes={reviewed}
           restoring={review === 'undo'}
-          applyLabel={review === 'undo' ? 'Restore previous rules' : applyLabel}
+          repairing={review === 'repair'}
+          applyLabel={
+            review === 'repair'
+              ? receipt?.installed?.length
+                ? 'Restore confirmed rules'
+                : 'Restore protection off'
+              : review === 'undo'
+                ? 'Restore previous rules'
+                : applyLabel
+          }
           onApply={
             review === 'undo'
               ? () => void action('undo')
-              : canApply
-                ? () => void action('apply')
-                : undefined
+              : review === 'repair'
+                ? canRepair
+                  ? () => void action('repair')
+                  : undefined
+                : canApply
+                  ? () => void action('apply')
+                  : undefined
           }
           onClose={() => setReview(null)}
         />

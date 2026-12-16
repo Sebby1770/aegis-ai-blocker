@@ -9,6 +9,8 @@ const [run, bench, catalog, desktop, mobile, pilot, guide, confirmed, mobileGuid
   image('impact-desktop'), image('impact-mobile'), image('pilot-fixture'),
   image('setup-review'), image('setup-receipt'), image('setup-mobile'),
 ])
+const planner = await image('planner')
+const session = 'data:image/png;base64,' + (await readFile('output/playwright/extension-session.png', 'base64'))
 const escape = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 const ms = (n) => {
@@ -68,6 +70,17 @@ figure,table,li{break-inside:avoid}img{max-height:105mm;object-fit:contain}code{
 <div class="stats"><div><strong>${ms(run.recoveryMs)}</strong>Undo and browser recheck</div>
 <div><strong>${ms(bench.p95Ms)}</strong>Policy computation at p95</div>
 <div><strong>${catalog.overdue.length} of ${catalog.services.length}</strong>Services due for review</div></div></header>
+<section><small>Try it &nbsp; / &nbsp; Policy planner</small>
+<h2>Compare the same four sites in both apps</h2>
+<p>Open <b>Aegis-Planner.html</b> from this folder. Choose Software development and compare policies.
+Focus keeps the developer API available with one new exception. Switch the priority to catalog coverage
+to explore a stricter policy. The comparison runs entirely on your device.</p>
+<div class="screens"><figure><img src="${planner}" alt="Proposed Focus policy with four passing checks for both browser and desktop">
+<figcaption>Dashboard · Review the proposed exceptions and changes before saving</figcaption></figure>
+<figure><img src="${session}" alt="Chromium extension showing its timed focus session controls">
+<figcaption>Extension · Temporary blocks can expire or be ended early</figcaption></figure></div>
+<aside>In a separate Chromium test a temporary rule blocked a test hostname during the session.
+The hostname was reachable again after both manual completion and simulated expiry.</aside></section>
 <section><small>01 &nbsp; / &nbsp; Dashboard prediction</small>
 <h2>Find the rule behind the conflict</h2>
 <p>Start at the inherited block. Focus covers openai.com and its subdomains in the browser.

@@ -8,18 +8,26 @@
 
 /* Begin PBXBuildFile section */
 		532C9AEB76CD18502E0DE1E7 /* AegisAIBlockerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9D8ABA00F0FB9BC8581437 /* AegisAIBlockerApp.swift */; };
+		6BE02CB7C185F5A938849E35 /* TransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1125D5873EF062A7C6A02B5 /* TransferView.swift */; };
 		89A5D55DC1D29526B95AA386 /* RuleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4F4CA037CACB3A9D7D7BE23 /* RuleStore.swift */; };
-		1076A669B45B52AFA5428E64 /* RulePackData.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962151BBF7236EC8357FE4F7 /* RulePackData.generated.swift */; };
+		9C47B57FE24B0C636A307A8C /* SiteChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C1DA9EFF03DE80AFEB5F82 /* SiteChecks.swift */; };
+		A057EF8FE3229044EDDCF30A /* PolicyWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C590DC8CE14DE1F6091461CA /* PolicyWorkspace.swift */; };
+		B3EBBFAB50C0108E7824D883 /* ai-services.json in Resources */ = {isa = PBXBuildFile; fileRef = F5EFA267C0AA96DA4FFEA5DD /* ai-services.json */; };
 		B767245DA320E9AEEB675EE8 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 649F6585444A1518958072A7 /* ContentView.swift */; };
+		F8723EFE649B784437E7B972 /* RulePackData.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0BF94A3CB4E723B94CA85B6 /* RulePackData.generated.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		15E077BFC4D9B629CA4272C3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		649F6585444A1518958072A7 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8E9D8ABA00F0FB9BC8581437 /* AegisAIBlockerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AegisAIBlockerApp.swift; sourceTree = "<group>"; };
+		B1125D5873EF062A7C6A02B5 /* TransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferView.swift; sourceTree = "<group>"; };
+		C590DC8CE14DE1F6091461CA /* PolicyWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyWorkspace.swift; sourceTree = "<group>"; };
+		D0BF94A3CB4E723B94CA85B6 /* RulePackData.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulePackData.generated.swift; sourceTree = "<group>"; };
 		D4F4CA037CACB3A9D7D7BE23 /* RuleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuleStore.swift; sourceTree = "<group>"; };
-		962151BBF7236EC8357FE4F7 /* RulePackData.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RulePackData.generated.swift; sourceTree = "<group>"; };
 		E0527D6F1904E7448236B714 /* AegisAIBlocker.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AegisAIBlocker.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E3C1DA9EFF03DE80AFEB5F82 /* SiteChecks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteChecks.swift; sourceTree = "<group>"; };
+		F5EFA267C0AA96DA4FFEA5DD /* ai-services.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "ai-services.json"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -31,10 +39,20 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		84978A1D23F6E289B9270976 /* data */ = {
+			isa = PBXGroup;
+			children = (
+				F5EFA267C0AA96DA4FFEA5DD /* ai-services.json */,
+			);
+			name = data;
+			path = ../src/data;
+			sourceTree = "<group>";
+		};
 		C03F2BECAD9BF2B36144AD41 = {
 			isa = PBXGroup;
 			children = (
 				EDF6A1DBCF512E3534824BFD /* AegisAIBlocker */,
+				84978A1D23F6E289B9270976 /* data */,
 				478C0CE6BCA2BCA484BE144A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -45,8 +63,11 @@
 				8E9D8ABA00F0FB9BC8581437 /* AegisAIBlockerApp.swift */,
 				649F6585444A1518958072A7 /* ContentView.swift */,
 				15E077BFC4D9B629CA4272C3 /* Info.plist */,
+				C590DC8CE14DE1F6091461CA /* PolicyWorkspace.swift */,
+				D0BF94A3CB4E723B94CA85B6 /* RulePackData.generated.swift */,
 				D4F4CA037CACB3A9D7D7BE23 /* RuleStore.swift */,
-				962151BBF7236EC8357FE4F7 /* RulePackData.generated.swift */,
+				E3C1DA9EFF03DE80AFEB5F82 /* SiteChecks.swift */,
+				B1125D5873EF062A7C6A02B5 /* TransferView.swift */,
 			);
 			path = AegisAIBlocker;
 			sourceTree = "<group>";
@@ -59,6 +80,7 @@
 			buildConfigurationList = 99687C56031E5C6AA2A2BAB9 /* Build configuration list for PBXNativeTarget "AegisAIBlocker" */;
 			buildPhases = (
 				88A8676917C6F06292C8293E /* Sources */,
+				8CA836095618FB53D6EA2EA1 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -104,6 +126,17 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		8CA836095618FB53D6EA2EA1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B3EBBFAB50C0108E7824D883 /* ai-services.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		88A8676917C6F06292C8293E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -111,8 +144,11 @@
 			files = (
 				532C9AEB76CD18502E0DE1E7 /* AegisAIBlockerApp.swift in Sources */,
 				B767245DA320E9AEEB675EE8 /* ContentView.swift in Sources */,
+				A057EF8FE3229044EDDCF30A /* PolicyWorkspace.swift in Sources */,
+				F8723EFE649B784437E7B972 /* RulePackData.generated.swift in Sources */,
 				89A5D55DC1D29526B95AA386 /* RuleStore.swift in Sources */,
-				1076A669B45B52AFA5428E64 /* RulePackData.generated.swift in Sources */,
+				9C47B57FE24B0C636A307A8C /* SiteChecks.swift in Sources */,
+				6BE02CB7C185F5A938849E35 /* TransferView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -170,7 +206,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -183,7 +219,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -245,7 +281,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -264,7 +300,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

@@ -145,3 +145,36 @@ body { padding: 16px; }
   button:not(:disabled):active { transform: translateY(1px); }
   .weekly > summary::after { transition: transform .15s ease-out; }
 }
+
+.session { overflow-wrap: anywhere; }
+#session-summary { display: block; font-size: 11px; color: #435c4c; margin-top: 4px; }
+#session-timer { margin-left: 6px; background: #125541; color: white; padding: 3px 9px;
+  font-size: 12px; letter-spacing: .25px; border-radius: 20px; font-variant-numeric: tabular-nums; }
+#session-progress { width: 100%; display: block; height: 5px; margin: 9px 0 1px; appearance: none; }
+#session-progress::-webkit-progress-bar { border-radius: 5px; background: #d3e6cd; }
+#session-progress::-webkit-progress-value { border-radius: 5px; background: #257554; }
+#session-editor { padding: 0 12px; border-top: 1px solid var(--line); }
+#session-editor fieldset { margin: 12px 0; }
+#session-editor label + label { margin-top: 11px; }
+.session-lengths { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 5px; }
+#session-editor .session-lengths label {
+  position: relative; margin: 0; padding: 8px; border: 1px solid #bfcebd;
+  background: white; border-radius: 8px; cursor: pointer; text-align: center;
+}
+.session-lengths input { opacity: 0; position: absolute; inset: 0; margin: 0; height: 100%; cursor: pointer; }
+#session-editor label:has(input:checked) { background: #d4efbc; border-color: #79a57c; }
+.session-lengths label:focus-within { outline: 3px solid #ce9c37; outline-offset: 2px; }
+#session-sites {
+  display: block; width: 100%; resize: vertical; margin-top: 5px; padding: 8px; border-radius: 8px;
+  background: white; border: 1px solid #bfcebd; color: inherit; font: 400 12px/1.45 system-ui;
+}
+#session-sites:focus-visible { outline: 3px solid #ce9c37; outline-offset: 3px; }
+#session-actions { padding: 0 12px 12px; }
+#session-changes { color: #18503e; text-decoration: underline; text-underline-offset: 3px; }
+#session-list { margin: 6px 0 0; background: white; }
+#session-start, #session-extend { background: var(--accent); color: white; border-color: var(--accent); flex: 1; }
+#session-end { flex: 1; }
+#session-warning { color: #94351b; font-weight: 600; }
+#session-feedback { margin-bottom: 0; font-weight: 600; }
+#session-feedback:empty { display: none; }
+.session button:disabled, .mode:disabled { cursor: not-allowed; }

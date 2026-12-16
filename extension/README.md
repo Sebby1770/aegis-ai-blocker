@@ -10,6 +10,16 @@ The first policy is Strict no-AI. Pick a preset, or import a v1 Aegis JSON backu
 
 Choose **Must keep working** or **Must stay blocked** to check the candidate policy and future updates. These are tests only. A failed check keeps the previous browser rules and lets you review exceptions or discard pending edits. A pause keeps explicit custom blocks in place. Timed pauses recover on browser startup. An assertion that would fail during a pause or after resuming prevents that change.
 
+## Focus sessions
+
+1. Open **Focus session**. Choose 25, 50 or 90 minutes. Select a preset to add to the current policy, or choose **Only my extra sites**.
+2. Optionally paste up to 20 extra sites, one per line. Aegis keeps hostnames only. Each one covers its subdomains, so `www.example.com` covers `news.www.example.com` and leaves `example.com` alone. Saved allow exceptions keep priority. A site already covered by an exception cannot become a temporary block.
+3. Expand the preview to inspect added domain rules. A session can only add blocks to the policy currently in effect. If your existing rules already cover every site, the timer still works. Your normal and scheduled rules must each pass your site checks independently, so adding a temporary block cannot satisfy a permanent requirement.
+4. Select **Start session**. The timer keeps running when the popup closes. Use **+15 min** to extend the session up to four hours total or **End session** to finish early. Weekly windows continue to switch underneath the session. At the end, Aegis removes the extra rules and checks the normal or scheduled policy due at that time.
+5. Resume a paused policy before starting. End a session before pausing, switching the normal preset, changing the weekly schedule, importing a policy, using undo or approving a pilot assignment.
+
+Session sites and the deadline stay in browser-local storage until the session ends successfully. The receipt includes a fingerprint of the effective rules. A dashboard comparison can differ while a session is active. Recheck after it ends and reload affected tabs. Sleeping devices can delay alarms. Aegis recalculates on startup and when the popup opens, and retries a failed expiry. If the status says changes were not applied, inspect the error and retry before relying on the result.
+
 ## Weekly schedule
 
 1. Pick the normal policy you want outside your scheduled hours. Open **Weekly schedule** and choose the temporary preset, starting days and local times.

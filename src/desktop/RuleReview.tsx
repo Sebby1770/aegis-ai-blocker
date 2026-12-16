@@ -12,6 +12,7 @@ const groups = [
 type Props = {
   changes: Changes
   restoring?: boolean
+  repairing?: boolean
   applyLabel: string
   onApply?: () => void
   onClose: () => void
@@ -20,6 +21,7 @@ type Props = {
 export function RuleReview({
   changes,
   restoring,
+  repairing,
   applyLabel,
   onApply,
   onClose,
@@ -50,7 +52,9 @@ export function RuleReview({
       onCancel={onClose}
     >
       <header>
-        <h2 id="review-title">Review hostnames</h2>
+        <h2 id="review-title">
+          {repairing ? 'Review repair' : 'Review hostnames'}
+        </h2>
         <button
           className="icon-button"
           aria-label="Close review"
@@ -60,9 +64,13 @@ export function RuleReview({
         </button>
       </header>
       <p>
-        {restoring
-          ? 'Restore this earlier list even if it differs from your current checks. Your draft will stay unchanged.'
-          : 'Compare the selected policy with installed rules. Each entry covers one exact hostname.'}{' '}
+        {repairing
+          ? onApply
+            ? 'Restore the last confirmed list, including any removals below. Your draft will stay unchanged.'
+            : 'The confirmed list conflicts with current site checks. Review those checks or prepare a revised draft before changing protection.'
+          : restoring
+            ? 'Restore this earlier list even if it differs from your current checks. Your draft will stay unchanged.'
+            : 'Compare the selected policy with installed rules. Each entry covers one exact hostname.'}{' '}
         Administrator approval is required to change the system file.
       </p>
       <div className="review-filters" role="group" aria-label="Rule changes">

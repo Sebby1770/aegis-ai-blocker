@@ -34,6 +34,42 @@
       <button id="undo" type="button" hidden>Undo last change</button>
       <button id="discard" type="button" hidden>Discard edits</button>
     </div>
+    <details id="session" class="weekly session">
+      <summary>
+        <span class="weekly-title">Focus session <span id="session-timer" role="timer" hidden></span></span>
+        <span id="session-summary">Add temporary blocks for 25, 50 or 90 minutes</span>
+        <progress id="session-progress" aria-label="Session time elapsed" max="1" value="0" hidden></progress>
+      </summary>
+      <form id="session-editor">
+        <fieldset>
+          <legend>Length in minutes</legend>
+          <div class="session-lengths">
+            <label><input type="radio" name="minutes" value="25" checked>25</label>
+            <label><input type="radio" name="minutes" value="50">50</label>
+            <label><input type="radio" name="minutes" value="90">90</label>
+          </div>
+        </fieldset>
+        <label>Extra preset<select id="session-policy"></select></label>
+        <label>Extra sites for this session
+          <textarea id="session-sites" rows="2" placeholder="One website per line (optional)" maxlength="8192" spellcheck="false" autocomplete="off" autocapitalize="none"></textarea>
+        </label>
+        <p>Each name also blocks its subdomains. Saved allow exceptions still win.</p>
+      </form>
+      <div id="session-actions">
+        <details id="session-diff" class="weekly-review" hidden>
+          <summary id="session-changes"></summary>
+          <pre id="session-list" tabindex="0" aria-label="Additional rules"></pre>
+        </details>
+        <p id="session-note"></p>
+        <p id="session-warning" role="alert" hidden></p>
+        <div class="weekly-actions">
+          <button id="session-start" type="submit" form="session-editor" disabled>Start session</button>
+          <button id="session-extend" type="button" hidden>+15 min</button>
+          <button id="session-end" type="button" hidden>End session</button>
+        </div>
+        <p id="session-feedback" role="status"></p>
+      </div>
+    </details>
     <details id="weekly" class="weekly">
       <summary>
         <span class="weekly-title">Weekly schedule <span id="weekly-badge">Off</span></span>
@@ -65,6 +101,7 @@
           <button id="weekly-save" type="submit">Turn on schedule</button>
           <button id="weekly-off" type="button" hidden>Turn off</button>
         </div>
+        <p id="weekly-locked" hidden>End the focus session before editing the schedule.</p>
         <p role="status" id="weekly-feedback"></p>
       </form>
     </details>
@@ -92,6 +129,7 @@
       <summary>Import a policy or view proof</summary>
       <p class="exception-hint">Choose an Aegis policy JSON. Review the replacement before applying it. Existing requirements stay on this device.</p>
       <p id="schedule-import" class="exception-hint" hidden>Turn off the weekly schedule before importing a policy or approving a pilot assignment.</p>
+      <p id="session-import" class="exception-hint" hidden>End your focus session before importing a policy or approving a pilot assignment.</p>
       <input id="policy-file" type="file" accept=".json,application/json" aria-label="Choose an Aegis policy">
       <pre id="preview" hidden></pre>
       <button id="apply-import" type="button" hidden>Apply reviewed policy</button>

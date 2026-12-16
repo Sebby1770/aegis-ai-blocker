@@ -2,6 +2,23 @@
 
 All notable changes to the product and the rule pack.
 
+## 2.6.0 preview — 2026-12-16
+
+### One policy for two apps
+- Compare the current draft and every preset against the same site checks in the browser and on desktop. Rank working options by new exceptions or by catalog coverage.
+- Review rule changes and individual results, then download a report without hostnames or share a private settings file.
+- Open the standalone planner from a single HTML file. Import a policy, compare alternatives and save the result offline.
+- See both predictions on Overview. A warning appears if another tab changed your saved draft or the browser cannot save your work.
+
+### Browser, desktop and mobile
+- Start a 25, 50 or 90 minute focus session with a preset and up to 20 extra sites. Add 15 minutes or finish early. The weekly schedule continues underneath.
+- Check desktop rules against the last confirmed installation. Inspect up to 100 sites and review a repair before approving it.
+- Follow phone and tablet setup from the install page. Import, review, edit and share private policies in the iOS companion preview. It does not filter iOS traffic.
+
+### Account copies
+- Verify the exact bytes of a reviewed export. A changed file stops the download and prompts a fresh review.
+- Recheck private requirements when an account copy is open. A changed name or shared setting requires matching approval before retrying an upload.
+
 ## 2.5.0 preview — 2026-12-15
 
 ### Setup and everyday use

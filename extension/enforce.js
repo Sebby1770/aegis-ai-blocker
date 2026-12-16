@@ -110,8 +110,19 @@ export function buildDnrRules({ blocked, allowed }) {
 
 // The shortest matching suffix explains the winning rule. Evaluate allow rules
 // first, exactly as the higher DNR priority does, including for child hosts.
-export function inspectPolicy(pack, state) {
+export function inspectPolicy(pack, state, session = null) {
   const resolved = resolveBlockedDomains(pack, state)
+  const temporary = new Set(session?.domains)
+  if (session && !state.paused) {
+    // Add the preset's actual domain rules, never union category switches.
+    // A strict preset should not broaden unrelated categories in a custom policy.
+    const extra = session.policyId
+      ? resolveBlockedDomains(pack, { activePolicyId: session.policyId, allowDomains: state.allowDomains }).blocked
+      : []
+    const names = [...temporary].filter(host =>
+      !resolved.allowed.some(parent => host === parent || host.endsWith('.' + parent)))
+    resolved.blocked = [...new Set([...resolved.blocked, ...extra, ...names])].sort((a, b) => a.localeCompare(b))
+  }
   const blocked = new Set(resolved.blocked)
   const allowed = new Set(resolved.allowed)
   const custom = new Set(state.blockDomains)
@@ -126,7 +137,7 @@ export function inspectPolicy(pack, state) {
     const parents = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.')).reverse()
     const allow = parents.find(domain => allowed.has(domain))
     const match = allow || parents.find(domain => blocked.has(domain))
-    const source = allow ? 'Allow exception' : custom.has(match) ? 'Custom block' : sources.get(match)?.name
+    const source = allow ? 'Allow exception' : custom.has(match) ? 'Custom block' : temporary.has(match) ? 'Focus session' : sources.get(match)?.name
     return { host, blocked: !!match && !allow, match, source, inherited: !!match && match !== host }
   }
   const conflicts = []

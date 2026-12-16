@@ -1142,3 +1142,234 @@ dialog footer {
   font-weight: 620;
   vertical-align: middle;
 }
+
+.protection.unexpected {
+  background: linear-gradient(112deg, #673616, #874921 68%, #a05d31);
+}
+.unexpected :is(.status-content p, .permission, .status-icon) {
+  color: #fff2df;
+}
+.unexpected .primary {
+  color: #523319;
+  background: #ffefca;
+}
+.permission {
+  flex-wrap: wrap;
+}
+.permission .last-read {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.permission .inspect-link {
+  color: white;
+  margin-left: 8px;
+  gap: 4px;
+}
+.permission .inspect-link:hover {
+  color: white;
+  text-decoration: underline;
+}
+.diagnostics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 18px;
+}
+.diagnostic-heading,
+.diagnostic-actions,
+.health-sites header,
+.repair-line,
+.report-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.diagnostic-heading {
+  justify-content: flex-start;
+}
+.diagnostics p {
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.diagnostics .warning {
+  margin: 12px 0 0;
+}
+.diagnostics button.refresh {
+  flex-shrink: 0;
+}
+.diagnostics .refresh[aria-pressed='true'] {
+  color: #164830;
+  background: #e2f4d7;
+  border-color: #9ec8a3;
+}
+.health-symbol {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: #255a45;
+  background: var(--soft);
+  flex-shrink: 0;
+}
+.health-symbol[data-alert='true'] {
+  color: #964e1f;
+  background: #fff4dc;
+}
+.health-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+  margin: 16px 0 13px;
+  padding: 14px 0;
+}
+.health-stats div + div {
+  padding-left: clamp(12px, 2.2vw, 22px);
+  border-left: 1px solid var(--line);
+}
+.health-stats strong {
+  display: block;
+  font-size: 23px;
+  line-height: 1.1;
+  font-weight: 580;
+  letter-spacing: -0.8px;
+  margin-bottom: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.health-stats span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.repair-line {
+  margin-top: 12px;
+  padding: 12px 16px;
+  color: #79431c;
+  background: #fff6e8;
+  border-radius: 9px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.repair-line button {
+  margin-left: auto;
+  color: #79431c;
+}
+.site-scroll {
+  margin: 14px 0;
+  overflow: auto;
+  max-height: min(45vh, 375px);
+}
+.site-scroll table {
+  width: 100%;
+  text-align: left;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 13px;
+}
+.site-scroll thead th {
+  color: #42594a;
+  position: sticky;
+  top: 0;
+  background: #f3f6f1;
+  font-size: 12px;
+}
+.site-scroll th,
+.site-scroll td {
+  padding: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.site-scroll th {
+  font-weight: 570;
+}
+.site-scroll th:first-child {
+  width: 38%;
+  overflow-wrap: anywhere;
+}
+.site-scroll tr[data-flagged='true'] {
+  background: #fffbf4;
+}
+.site-scroll td[data-error='true'] {
+  color: #933d12;
+  font-weight: 600;
+}
+.site-scroll td svg {
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+.site-scroll p {
+  padding-top: 8px;
+}
+.health-sites .health-empty {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: #f5f8f3;
+  color: #3f5d50;
+}
+.batch-sites summary {
+  cursor: pointer;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  padding-block: 4px;
+}
+.batch-sites form {
+  font-size: 13px;
+  margin-top: 10px;
+}
+.batch-sites textarea {
+  display: block;
+  margin: 7px 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: 12px;
+  background: #f7f9f7;
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  border-radius: 10px;
+  resize: vertical;
+  min-height: 90px;
+}
+.batch-sites button,
+.clear-sites {
+  margin-top: 10px;
+}
+.batch-sites small,
+.report-panel small {
+  display: block;
+  margin-top: 5px;
+}
+@media (max-width: 920px) {
+  .site-scroll th,
+  .site-scroll td {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .health-stats span {
+    font-size: 11px;
+  }
+  .health-stats strong {
+    font-size: 21px;
+  }
+  .repair-line {
+    padding: 10px;
+    font-size: 12px;
+    gap: 10px;
+  }
+  .health-sites header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .site-scroll th:first-child {
+    width: 32%;
+  }
+  .diagnostics .review-button {
+    font-size: 12px;
+  }
+}
+@media (max-height: 680px) {
+  nav button {
+    padding-block: 10px;
+  }
+}
