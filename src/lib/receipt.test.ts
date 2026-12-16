@@ -78,6 +78,14 @@ it.each([
     /local Aegis receipt/,
   )
 })
+it('compares focus session receipts against the actual effective rules', async () => {
+  const normal = await expectedReceipt(settings, 'browser')
+  const active = await expectedReceipt({ ...settings, blockDomains: ['session.example'] }, 'browser')
+  const receipt = readReceipt(JSON.stringify({ ...browser, ...active, kind: 'session' }))
+  expect(compareReceipt(receipt, 'browser', normal, now)).toBe('different-rules')
+  expect(compareReceipt(receipt, 'browser', active, now)).toBe('match')
+})
+
 it('bounds UTF-8 input before parsing', () => {
   expect(() => readReceipt('é'.repeat(2050))).toThrow(/4 KB/)
 })

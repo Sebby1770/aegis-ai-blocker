@@ -1,6 +1,6 @@
 import { MAX_DESKTOP_ENTRIES } from '../desktop/import-policy'
-import { canonicalHost, toValidDomain } from './blocklists'
-import { compileImpact, type Requirement } from './impact'
+import { canonicalHost, isDomainBlocked, toValidDomain } from './blocklists'
+import { catalog, compileImpact, type Requirement } from './impact'
 import { createPolicyBackup, parsePolicyBackup } from './policy-backup'
 import { policies, settingsForPolicy } from './policies'
 import type { RulesSettings } from './rules-storage'
@@ -67,9 +67,11 @@ export function prepareDraft(base: RulesSettings, id: string, lines: Record<Requ
   return addRequirements(presetDraft(base, id), lines)
 }
 
-export function reviewDraft(draft: RulesSettings, target: Destination) {
+export function reviewDraft(draft: RulesSettings, target: Destination | 'both') {
   const model = compileImpact(draft)
-  const checks = model.check(target)
+  const evaluate = (input: typeof model) =>
+    target === 'both' ? [...input.check('browser'), ...input.check('desktop')] : input.check(target)
+  const checks = evaluate(model)
   const conflicts = checks.filter((check) => check.verdict !== 'pass')
   const additions = { allowDomains: new Set<string>(), blockDomains: new Set<string>() }
   const explicit = draft.blockDomains
@@ -83,13 +85,20 @@ export function reviewDraft(draft: RulesSettings, target: Destination) {
       additions.blockDomains.add(host)
     }
   }
+  // A parent allow also removes blocked descendants in the desktop export.
+  // Only prune new allows. A desktop block still needs every exact hostname.
+  const parents = [...additions.allowDomains]
+  for (const host of parents) {
+    if (isDomainBlocked(host.slice(host.indexOf('.') + 1), parents).blocked)
+      additions.allowDomains.delete(host)
+  }
   const proposed = {
     ...draft,
     allowDomains: [...draft.allowDomains, ...additions.allowDomains],
     blockDomains: [...draft.blockDomains, ...additions.blockDomains],
   }
   const revised = conflicts.length ? compileImpact(proposed) : model
-  const revisedChecks = conflicts.length ? revised.check(target) : checks
+  const revisedChecks = conflicts.length ? evaluate(revised) : checks
   // An exception for a parent may defeat a required block on a child.
   // Only offer the batch when the complete set of checks passes.
   const canResolve =
@@ -103,6 +112,7 @@ export function compareDrafts(before: RulesSettings, after: RulesSettings, targe
   const a = compileImpact(before),
     b = compileImpact(after)
   const names = new Set([
+    ...catalog.map((item) => item.host),
     ...a.blocked,
     ...b.blocked,
     ...a.allowed,

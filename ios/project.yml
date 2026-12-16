@@ -6,14 +6,16 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   AegisAIBlocker:
     type: application
     platform: iOS
     sources:
       - AegisAIBlocker
+      - path: ../src/data/ai-services.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sebby1770.AegisAIBlocker

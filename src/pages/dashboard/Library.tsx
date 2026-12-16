@@ -1,8 +1,9 @@
 import { guest } from '../../lib/workspace'
 import { sharingCopy, compileImpact } from '../../lib/impact'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Bookmark, Cloud, Download, HardDrive, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from '../../components/Link'
+import { verifiedExport, ExportChanged } from '../../lib/verified-export'
 import { downloadText } from '../../lib/download'
 import { exportLabels, extensionForFormat } from '../../lib/blocklists'
 import { parsePolicyBackup, type PolicyImport } from '../../lib/policy-backup'
@@ -78,6 +79,8 @@ export function Library() {
 
 type Review = { id: string; policy: PolicyImport } | { id: string; deleting: true }
 
+type Mutation = { change: LibraryChange; approval?: string }
+
 function PolicyList({ token }: { token: string | null }) {
   const rules = useRules()
   const { licensed, showToast, userEmail } = useSaas()
@@ -86,19 +89,50 @@ function PolicyList({ token }: { token: string | null }) {
     name: string
     settings: PolicyImport['settings']
   }>()
-  const [consent, setConsent] = useState(false)
   const [name, setName] = useState('')
+  const [approvedCopy, setApprovedCopy] = useState('')
+  const sharedFields = JSON.stringify([name.trim(), sharingCopy(rules)])
+  const consent = approvedCopy === sharedFields
   const [entries, setEntries] = useState<LibraryEntry[]>([])
   const [review, setReview] = useState<Review | null>(null)
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
-  const [failedChange, setFailedChange] = useState<LibraryChange>()
+  const [failedChange, setFailedChange] = useState<Mutation>()
+  // A retry must reuse the original request ID and exactly the fields still approved.
+  const canRetry =
+    !token ||
+    failedChange?.change.action !== 'save' ||
+    (consent && failedChange.approval === approvedCopy)
   const controller = useRef<AbortController | null>(null)
+  const checkGuard = useRef<AbortController | null>(null)
+  const checks = JSON.stringify([rules.mustWork ?? [], rules.mustBlock ?? []])
+  useLayoutEffect(() => {
+    // Undo and redo can change private checks during a download without changing its ETag.
+    const current = new AbortController()
+    checkGuard.current = current
+    return () => current.abort()
+  }, [checks])
+
+  // Account copies never own private checks. Apply the latest ones at render time,
+  // even if the draft changed while loading a review or its comparison baseline.
+  function withChecks(settings: PolicyImport['settings']) {
+    return token ? { ...settings, mustWork: rules.mustWork, mustBlock: rules.mustBlock } : settings
+  }
+  const reviewed =
+    review && 'policy' in review
+      ? {
+          id: review.id,
+          policy: { ...review.policy, settings: withChecks(review.policy.settings) },
+        }
+      : review
+  const compared = baseline && { ...baseline, settings: withChecks(baseline.settings) }
+
   const current =
     policies.find((policy) => policy.id === rules.activePolicyId)?.name ?? 'Custom policy'
 
   const run = useCallback(
-    async (change?: LibraryChange) => {
+    async (mutation?: Mutation) => {
+      const change = mutation?.change
       controller.current?.abort()
       const request = new AbortController()
       controller.current = request
@@ -115,13 +149,13 @@ function PolicyList({ token }: { token: string | null }) {
         if (change) {
           if (change.action === 'save') {
             setName('')
-            setConsent(false)
+            setApprovedCopy('')
           }
           showToast(change.action === 'save' ? 'Policy saved' : 'Saved copy deleted')
         }
       } catch (cause) {
         if (controller.current !== request) return
-        setFailedChange(change)
+        setFailedChange(mutation)
         setError(
           cause instanceof LibraryError
             ? cause.message
@@ -146,9 +180,12 @@ function PolicyList({ token }: { token: string | null }) {
 
   function save(event: FormEvent) {
     event.preventDefault()
-    if (busy || !name.trim() || (token && !consent)) return
+    if (busy || failedChange || !name.trim() || (token && !consent)) return
     try {
-      void run(prepareSave(name, token ? sharingCopy(rules) : rules))
+      void run({
+        change: prepareSave(name, token ? sharingCopy(rules) : rules),
+        approval: token ? approvedCopy : undefined,
+      })
     } catch {
       setError(
         'Could not create a restorable copy. Check the size of your exceptions and try again.',
@@ -170,10 +207,6 @@ function PolicyList({ token }: { token: string | null }) {
       )
       if (controller.current !== request) return
       const policy = parsePolicyBackup(JSON.stringify(backup))
-      if (token) {
-        policy.settings.mustWork = rules.mustWork
-        policy.settings.mustBlock = rules.mustBlock
-      }
       if (compare) setBaseline({ id: entry.id, name: entry.name, settings: policy.settings })
       else {
         setBaseline(undefined)
@@ -192,7 +225,8 @@ function PolicyList({ token }: { token: string | null }) {
   }
 
   async function exportSaved(entry: LibraryEntry, policy: PolicyImport) {
-    if (!token || busy) return
+    const guard = checkGuard.current
+    if (!token || busy || !guard) return
     if (
       compileImpact(policy.settings)
         .check(policy.settings.exportFormat)
@@ -208,18 +242,22 @@ function PolicyList({ token }: { token: string | null }) {
     setBusy(true)
     setError('')
     try {
-      const response = await fetch('/api/export?policyId=' + entry.id, {
-        headers: { Authorization: 'Bearer ' + token },
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]),
-      })
-      if (!response.ok) throw new Error()
       const format = policy.settings.exportFormat
-      const contents = await response.text()
-      if (!request.signal.aborted)
-        downloadText('aegis-' + format + '.' + extensionForFormat(format), contents)
-    } catch {
-      if (request.signal.aborted) return
-      setError('Download failed. Refresh your library and check your license before trying again.')
+      const signal = AbortSignal.any([request.signal, guard.signal, AbortSignal.timeout(15000)])
+      const contents = await verifiedExport(entry.id, policy.settings, token, signal)
+      signal.throwIfAborted()
+      if (controller.current !== request) return
+      downloadText('aegis-' + format + '.' + extensionForFormat(format), contents)
+      showToast('File verified against the reviewed policy')
+    } catch (error) {
+      if (request.signal.aborted || controller.current !== request) return
+      setError(
+        guard.signal.aborted
+          ? 'Local checks changed. Review the copy again before downloading.'
+          : error instanceof ExportChanged
+            ? 'The download differs from your review. Refresh the app and review this copy again.'
+            : 'Download failed. Refresh your library and check your license before trying again.',
+      )
     } finally {
       if (controller.current === request) setBusy(false)
     }
@@ -275,7 +313,7 @@ function PolicyList({ token }: { token: string | null }) {
                 <input
                   type="checkbox"
                   checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
+                  onChange={(e) => setApprovedCopy(e.target.checked ? sharedFields : '')}
                 />{' '}
                 Save the name, preferences and exceptions shown above. Checks stay local.
               </label>
@@ -299,7 +337,12 @@ function PolicyList({ token }: { token: string | null }) {
         {error && (
           <div className="library-error" role="alert">
             {error}
-            <button type="button" disabled={busy} onClick={() => void run(failedChange)}>
+            {!canRetry && ' Review and approve the original fields again, or reload copies.'}
+            <button
+              type="button"
+              disabled={busy || !canRetry}
+              onClick={() => canRetry && void run(failedChange)}
+            >
               Retry
             </button>
             {failedChange && (
@@ -322,7 +365,7 @@ function PolicyList({ token }: { token: string | null }) {
           </div>
         )}
         {entries.map((entry) => {
-          const selected = review?.id === entry.id ? review : null
+          const selected = reviewed?.id === entry.id ? reviewed : null
           return (
             <article className="library-item" key={entry.id}>
               <div className="library-row">
@@ -382,7 +425,7 @@ function PolicyList({ token }: { token: string | null }) {
                     </label>
                   )}
                   <RestorePreview
-                    baseline={baseline}
+                    baseline={compared}
                     pending={selected.policy}
                     cancel={() => setReview(null)}
                     restore={() => {
@@ -409,7 +452,7 @@ function PolicyList({ token }: { token: string | null }) {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void run({ action: 'delete', id: entry.id })}
+                    onClick={() => void run({ change: { action: 'delete', id: entry.id } })}
                   >
                     Delete copy
                   </button>

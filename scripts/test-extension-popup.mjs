@@ -1,5 +1,7 @@
 // End-to-end popup checks require a disposable Chromium profile with the
 // unpacked MV3 extension. No live web services or personal profile are used.
+import { createServer } from 'node:http'
+import { once } from 'node:events'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -9,9 +11,16 @@ import pack from '../extension/rules/pack.json' with { type: 'json' }
 const ext = resolve('extension')
 const context = await chromium.launchPersistentContext('', {
   channel: 'chromium', headless: true, viewport: { width: 370, height: 600 },
-  args: ['--disable-extensions-except=' + ext, '--load-extension=' + ext, '--disable-background-networking'],
+  args: ['--no-proxy-server', '--host-resolver-rules=MAP *.test 127.0.0.1', '--disable-extensions-except=' + ext, '--load-extension=' + ext, '--disable-background-networking'],
+})
+const fixture = createServer((request, response) => {
+  response.setHeader('cache-control', 'no-store')
+  response.setHeader('content-type', 'text/plain; charset=utf-8')
+  response.end('Local fixture · ' + request.headers.host)
 })
 try {
+  fixture.listen(0, '127.0.0.1')
+  await once(fixture, 'listening')
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 12000 })
   const popup = await context.newPage()
   popup.setDefaultTimeout(6000)
@@ -114,8 +123,95 @@ try {
   await has('#profile', 'Focus')
   assert.equal(JSON.parse(await popup.locator('#receipt').textContent()).digest, JSON.parse(receipt).digest)
   assert.deepEqual(await runtime(), { alarm: false, base: 'focus', codingBlocked: false, overflow: false })
+  const checkNavigation = async (host, blocked) => {
+    const page = await context.newPage()
+    try {
+      const url = 'http://' + host + ':' + fixture.address().port
+      if (blocked) await assert.rejects(page.goto(url), /ERR_BLOCKED_BY_CLIENT/)
+      else {
+        await page.goto(url)
+        assert.equal(await page.locator('body').innerText(), 'Local fixture · ' + host + ':' + fixture.address().port)
+      }
+    } finally {
+      await page.close()
+    }
+  }
+  await checkNavigation('www.session.test', false)
+  await click('#weekly > summary')
+  await click('#session > summary')
+  await popup.fill('#session-sites', 'www.session.test\ninvalid')
+  await has('#session-warning', 'line 2')
+  assert.ok(await popup.isDisabled('#session-start'))
+  await popup.fill('#session-sites', 'api.openai.com')
+  await has('#session-warning', 'already allowed')
+  await popup.fill('#session-sites', 'https://www.session.test/private?key=discard\nwww.session.test')
+  await popup.locator('input[name=minutes][value="50"]').check()
+  await has('#session-changes', 'none removed')
+  await click('#session-start')
+  await has('#session-summary', 'Strict no-AI')
+  await has('#session-timer', ':')
+  await has('#profile', '+ session')
+  assert.ok(await popup.isDisabled('#policy-file'))
+  assert.ok(await popup.isDisabled('#weekly-save'))
+  assert.ok(await popup.isHidden('#pause'))
+  assert.ok(await popup.isHidden('#undo'))
+  const state = () => popup.evaluate(async () => {
+    const { focusSession, receipt } = await chrome.storage.local.get(['focusSession', 'receipt'])
+    const alarm = await chrome.alarms.get('aegis-focus-session')
+    return { focusSession, receipt, alarm: alarm?.scheduledTime }
+  })
+  const running = await state()
+  assert.equal(running.receipt.kind, 'session')
+  assert.doesNotMatch(JSON.stringify(running), /private|discard/)
+  assert.doesNotMatch(JSON.stringify(running.receipt), /session.test/)
+  assert.deepEqual(running.focusSession.domains, ['www.session.test'])
+  assert.equal(running.focusSession.endsAt - running.focusSession.startedAt, 50 * 60000)
+  assert.equal(running.alarm, running.focusSession.endsAt)
+  assert.deepEqual(await runtime(), { alarm: false, base: 'focus', codingBlocked: true, overflow: false })
+  await checkNavigation('www.session.test', true)
+  await checkNavigation('nested.www.session.test', true)
+  await checkNavigation('session.test', false)
+  await popup.reload()
+  await has('#session-summary', 'Strict no-AI')
+  await click('#session > summary')
+  await click('#session-extend')
+  await has('#verification', 'Revision ' + (running.receipt.revision + 1))
+  const extended = await state()
+  assert.equal(extended.alarm, running.focusSession.endsAt + 15 * 60000)
+  assert.equal(extended.receipt.digest, running.receipt.digest)
+  await popup.fill('#site', 'www.session.test')
+  await has('#trace', 'Focus session')
+  await popup.evaluate(() => window.scrollTo(0, 0))
+  await popup.screenshot({ path: 'output/playwright/extension-session.png' })
+  await click('#session-end')
+  await has('#session-summary', 'Add temporary blocks')
+  await has('#trace', 'has no Aegis browser block')
+  assert.equal((await state()).receipt.digest, JSON.parse(receipt).digest)
+  assert.ok(await popup.isEnabled('#policy-file'))
+  assert.ok(await popup.isVisible('#pause'))
+  assert.equal((await state()).alarm, undefined)
+  await checkNavigation('www.session.test', false)
+
+  // Move only this disposable profile's timer into the past and deliver an
+  // actual Chrome alarm. The worker must remove the temporary rules itself.
+  await popup.selectOption('#session-policy', '')
+  await popup.fill('#session-sites', 'session.test')
+  await click('#session-start')
+  await has('#session-summary', 'Extra sites')
+  await checkNavigation('session.test', true)
+  await popup.evaluate(async () => {
+    const { focusSession } = await chrome.storage.local.get('focusSession')
+    const endsAt = Date.now() - 1000
+    await chrome.storage.local.set({ focusSession: { ...focusSession, startedAt: endsAt - 25 * 60000, endsAt } })
+    await chrome.alarms.create('aegis-focus-session', { when: Date.now() + 100 })
+  })
+  await has('#session-summary', 'Add temporary blocks')
+  await checkNavigation('session.test', false)
+  assert.equal((await state()).focusSession, null)
+  assert.equal((await state()).receipt.digest, JSON.parse(receipt).digest)
   assert.deepEqual(errors, [])
-  console.log('Passed popup preflight, exception, import, proof, undo, recurring schedule, pause and restoration')
+  console.log('Passed popup preflight, exception, import, proof, undo, recurring schedule, pause, session extension, request blocking, expiry and restoration')
 } finally {
+  fixture.close()
   await context.close()
 }

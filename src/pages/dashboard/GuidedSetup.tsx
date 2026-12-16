@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
-  Download,
   Globe2,
   Laptop,
   LockKeyhole,
@@ -17,9 +16,8 @@ import {
 import { Link } from '../../components/Link'
 import { useRules } from '../../lib/rules-context'
 import { policies } from '../../lib/policies'
-import { createPolicyBackup } from '../../lib/policy-backup'
+import { PolicyTransfer } from './PolicyTransfer'
 import { parseSettings, type RulesSettings } from '../../lib/rules-storage'
-import { downloadText } from '../../lib/download'
 import { destinations } from '../../lib/impact'
 import {
   compareDrafts,
@@ -80,7 +78,6 @@ export function GuidedSetup() {
   const [error, setError] = useState('')
   const [checked, setChecked] = useState<RulesSettings>(base)
   const [saved, setSaved] = useState<RulesSettings>()
-  const [downloaded, setDownloaded] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const starting = useMemo(() => presetDraft(base, id), [base, id])
   const draft = step >= 2 ? checked : starting
@@ -117,7 +114,6 @@ export function GuidedSetup() {
       } else if (step === 2 && !limit && !conflicts.length) {
         rules.replaceSettings(selected)
         setSaved(selected)
-        setDownloaded(false)
         go(3)
       }
     } catch (e) {
@@ -344,22 +340,13 @@ export function GuidedSetup() {
                   <li>
                     <strong>Transfer your settings</strong>
                     <p>This private file includes exceptions and checks.</p>
-                    <button
-                      className="primary-button"
-                      onClick={() => {
-                        downloadText('aegis-policy.json', createPolicyBackup(saved))
-                        setDownloaded(true)
-                      }}
-                    >
-                      <Download size={16} />
-                      {downloaded ? 'Download again' : 'Download policy'}
-                    </button>
+                    <PolicyTransfer settings={saved} />
                   </li>
                   <li>
                     <strong>Review and apply in the app</strong>
                     <p>
                       {target === 'browser'
-                        ? 'Open Import a policy or view proof in the extension. Choose the JSON file and apply the reviewed policy. Turn off active schedules first.'
+                        ? 'Open Import a policy or view proof in the extension. Choose the JSON file and apply the reviewed policy. End active focus sessions and turn off schedules first.'
                         : 'Choose Import policy JSON in the desktop app. Check the changes and approve the system prompt to apply.'}
                     </p>
                   </li>

@@ -27,17 +27,18 @@ const allCategoriesEnabled = Object.fromEntries(
   rulePack.categories.map((category) => [category.id, true]),
 )
 
-// GET validators use weak comparison. Opaque tags may themselves contain a
-// comma, so parse whole quoted tags and ignore malformed conditions.
-function matchesValidator(header: string | undefined, etag: string) {
+// If-Match needs a strong tag. If-None-Match permits weak comparison on GET.
+// Opaque tags may contain a comma. Parse whole quoted tags.
+function matchesValidator(header: string | undefined, etag: string, strong = false) {
   if (!header) return false
   if (header.trim() === '*') return true
-  const tag = /[\t ]*(?:W\/)?("[!#-~\x80-\xff]*")[\t ]*(,|$)/y
+  const tag = /[\t ]*(W\/)?("[!#-~\x80-\xff]*")[\t ]*(,|$)/y
   let matches = false
   while (tag.lastIndex < header.length) {
     const token = tag.exec(header)
     if (!token) return false
-    if (token[1] === etag) matches = true
+    if (token[2] === etag && (!strong || !token[1])) matches = true
+    if (token[3] && tag.lastIndex === header.length) return false
   }
   return matches
 }
@@ -120,6 +121,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       : file
     const digest = metadata ? createHash('sha256').update(body).digest() : fileDigest
     const etag = '"' + digest.toString('hex') + '"'
+    // Resolve ownership and entitlement before any fingerprint comparison.
+    const condition = req.headers['if-match']
+    if (condition !== undefined && !matchesValidator(condition, etag, true)) {
+      return sendError(res, 412, 'export_changed')
+    }
     const unchanged = matchesValidator(req.headers['if-none-match'], etag)
     const filename = `aegis-ai-blocker-${format}${strict ? '-strict' : ''}.${extensionForFormat(format)}`
 
@@ -135,6 +141,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.setHeader('Cache-Control', 'private, no-store, no-transform')
     res.setHeader('Vary', 'Origin, Authorization')
     res.setHeader('X-Rule-Pack-Version', rulePack.version)
+    res.setHeader('Access-Control-Expose-Headers', 'ETag, Content-Digest, X-Rule-Pack-Version')
     res.setHeader('ETag', etag)
     if (unchanged) return res.status(304).end()
 

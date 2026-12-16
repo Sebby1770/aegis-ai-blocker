@@ -1,6 +1,8 @@
 import { canonicalHost } from './hostname.js'
 import { RELEASE_KEYS } from './config.js'
 import { readSchedule, scheduledState, scheduleWindow } from './schedule.js'
+import { readSession } from './session.js'
+import { renderSession } from './session-ui.js'
 import { renderSchedule } from './schedule-ui.js'
 import { inspectPolicy } from './enforce.js'
 import { loadActivePack } from './controller.js'
@@ -152,12 +154,14 @@ async function render() {
   try {
     const [pack, stored] = await Promise.all([
       loadActivePack(chrome),
-      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null }),
+      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null, focusSession: null }),
     ])
     if (revision !== renderRevision) return
     const base = normalizeState(stored)
     let plan
     try { plan = readSchedule(stored.focusSchedule, pack) } catch { plan = null }
+    let session, invalidSession = false
+    try { session = readSession(stored.focusSession, pack) } catch { invalidSession = true }
     const slot = scheduleWindow(plan)
     const state = slot.active && !base.paused ? scheduledState(base, plan) : base
     clearTimeout(scheduleWakeup)
@@ -166,18 +170,25 @@ async function render() {
       void render()
     }, Math.max(250, slot.next - Date.now() + 50))
     renderModes(pack, base)
+    for (const button of modesEl.children) button.disabled = !!stored.focusSession
+    byId('session-import').hidden = !stored.focusSession
+    pauseEl.closest('.pause-controls').hidden = !!stored.focusSession
     renderChips(byId('allow-list'), state.allowDomains, 'allowDomains')
     renderChips(byId('block-list'), state.blockDomains, 'blockDomains')
     byId('exception-count').textContent = String(state.allowDomains.length + state.blockDomains.length)
     const applied = stored.appliedState
-    byId('profile').textContent = applied ? (pack.policies.find(policy => policy.id === applied.activePolicyId)?.name ?? 'Custom') + ' · last confirmed policy' : ''
+    byId('profile').textContent = applied ? (pack.policies.find(policy => policy.id === applied.activePolicyId)?.name ?? 'Custom') + (applied.sessionEndsAt ? ' + session' : '') + ' · last confirmed policy' : ''
     const pending = stored.enforcementStatus === 'applying' || !applied ||
+      session?.endsAt !== applied.sessionEndsAt ||
       (plan && applied.nextChange !== slot.next) ||
       Object.keys(DEFAULT_STATE).some((key) => JSON.stringify(state[key]) !== JSON.stringify(applied[key]) ||
         JSON.stringify(base[key]) !== JSON.stringify((applied.normal ?? applied)[key]))
-    const failed = stored.enforcementStatus === 'error' || (!!stored.focusSchedule && !plan)
+    const failed = invalidSession || stored.enforcementStatus === 'error' || (!!stored.focusSchedule && !plan)
     renderSchedule(pack, base, stored, pending, failed)
-    renderReview(pack, state, stored, pending, failed)
+    if (stored.focusSession) byId('policy-hint').textContent = 'End your session before switching'
+    renderSession({ activePack: pack, selection: state, normal: base, schedule: plan, stored, session,
+      checking: pending, error: failed })
+    renderReview(pack, state, stored, session, pending, failed)
     const paused = Boolean(applied?.paused)
     byId('protection').dataset.state = failed ? 'error' : pending ? 'pending' : paused ? 'paused' : 'active'
     statusEl.textContent = failed ? 'Changes not applied' : pending ? 'Applying your settings…' : paused ? 'Policy paused' : 'Browser protection active'
@@ -189,7 +200,7 @@ async function render() {
     pauseEl.textContent = state.paused ? 'Resume now' : 'Pause policy'
     durationEl.hidden = state.paused
     byId('error').hidden = !failed
-    byId('error-message').textContent = stored.enforcementError || (failed ? 'Review the weekly schedule or turn it off.' : '')
+    byId('error-message').textContent = stored.enforcementError || (invalidSession ? 'End the invalid focus session and check your system clock.' : failed ? 'Review the weekly schedule or turn it off.' : '')
     packEl.textContent = `Rule pack ${stored.packVersion || pack.version}`
     if (!Object.keys(RELEASE_KEYS).length) {
       refreshEl.hidden = true
@@ -284,20 +295,20 @@ function setRequirement(key, host, remove = false) {
     notice('')
   }).catch(() => {})
 }
-function renderReview(pack, state, stored, pending, failed) {
+function renderReview(pack, state, stored, session, pending, failed) {
   lastReceipt = stored.receipt
   byId('receipt').textContent = lastReceipt ? JSON.stringify(lastReceipt, null, 2) : 'No successful readback yet.'
   byId('save-proof').disabled = !lastReceipt
   byId('verification').textContent = failed ? 'Proposed changes pending'
     : pending || !lastReceipt ? 'Checking browser rules…'
       : 'Revision ' + lastReceipt.revision + ' · ' + new Date(lastReceipt.checkedAt).toLocaleTimeString()
-  byId('undo').hidden = !stored.previousState || !!stored.focusSchedule || pending || failed
+  byId('undo').hidden = !stored.previousState || !!stored.focusSchedule || !!stored.focusSession || pending || failed
   byId('discard').hidden = !failed || !stored.appliedState
-  const signature = JSON.stringify([pack.version, state, stored.focusSchedule])
+  const signature = JSON.stringify([pack.version, state, stored.focusSchedule, session])
   if (signature === reviewSignature) return
   reviewSignature = signature
   if (previewRaw) clearPreview()
-  inspection = inspectPolicy(pack, state)
+  inspection = inspectPolicy(pack, state, session)
   traceInput()
   const required = byId('requirements')
   required.replaceChildren()

@@ -36,6 +36,7 @@ const pageTitles: Record<string, string> = {
   '/pricing': 'Pricing — Aegis AI Blocker',
   '/faq': 'FAQ — Aegis AI Blocker',
   '/app': 'Overview — Aegis AI Blocker',
+  '/app/planner': 'Policy planner — Aegis AI Blocker',
   '/app/setup': 'Guided setup — Aegis AI Blocker',
   '/app/impact': 'Impact review — Aegis AI Blocker',
   '/app/protection': 'Protection — Aegis AI Blocker',

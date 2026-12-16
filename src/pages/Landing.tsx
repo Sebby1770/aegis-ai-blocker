@@ -44,7 +44,7 @@ const platforms = [
   {
     title: 'Mac & Windows',
     Icon: Laptop,
-    body: 'Choose a preset in the desktop app and approve the permission prompt. Aegis blocks listed hostnames even after the app closes.',
+    body: 'Choose a policy and approve the system prompt. Diagnostics shows you which rules are installed and flags unexpected changes.',
     detail:
       'Turn protection off before uninstalling. A VPN or custom DNS can bypass these rules.',
     link: 'See desktop previews',
@@ -53,7 +53,7 @@ const platforms = [
   {
     title: 'Chrome, Edge & Brave',
     Icon: Globe,
-    body: 'Block sites and their subdomains inside your browser. Use the extension to add exceptions or pause a preset for a few minutes.',
+    body: 'Block sites and their subdomains inside your browser. Start a focus session for 25, 50 or 90 minutes. Your usual schedule resumes when it ends.',
     detail:
       'The extension has its own settings. Custom blocks stay on during a pause.',
     link: 'See browser setup',

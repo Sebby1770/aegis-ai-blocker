@@ -3,11 +3,13 @@ import { buildDnrRules, inspectPolicy } from './enforce.js'
 import { sanitizePack } from './pack-validate.js'
 import { fetchRelease, sha256, verifyRelease } from './release.js'
 import { readSchedule, scheduledState, scheduleWindow } from './schedule.js'
+import { readSession, updateSession } from './session.js'
 import { DEFAULT_STATE, importPolicy, normalizeState } from './state.js'
 
 export const REFRESH_ALARM = 'aegis-refresh-pack'
 export const RESUME_ALARM = 'aegis-resume-protection'
 export const SCHEDULE_ALARM = 'aegis-schedule'
+export const SESSION_ALARM = 'aegis-focus-session'
 export const SETTINGS_KEYS = Object.keys(DEFAULT_STATE)
 
 export async function loadActivePack(api, loadBundled = async () => {
@@ -51,7 +53,7 @@ function conflictMessage(conflict) {
 }
 
 const savedFields = { ...DEFAULT_STATE, receipt: null, appliedState: null, previousState: null,
-  releaseCounter: 0, releaseDigest: '', focusSchedule: null, enforcementStatus: '', enforcementError: '' }
+  releaseCounter: 0, releaseDigest: '', focusSchedule: null, focusSession: null, enforcementStatus: '', enforcementError: '' }
 
 export function createController(api, { loadBundled, fetchPack = fetchRelease, now = Date.now } = {}) {
   let queue = Promise.resolve()
@@ -65,7 +67,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
   const replace = (current, next) => dnr.updateDynamicRules({
     removeRuleIds: current.map(rule => rule.id), addRules: next,
   })
-  const updateAlarms = async (state, window) => {
+  const updateAlarms = async (state, window, session) => {
     // A repeating backstop catches timezone changes and retries a missed or
     // failed boundary. It is removed when the user turns scheduling off.
     if (window.next) await api.alarms.create(SCHEDULE_ALARM, {
@@ -74,6 +76,12 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
     else await api.alarms.clear(SCHEDULE_ALARM)
     if (state?.paused && state.resumeAt !== null) await api.alarms.create(RESUME_ALARM, { when: state.resumeAt })
     else await api.alarms.clear(RESUME_ALARM)
+    // A repeating alarm retries a failed expiry even when the popup is closed.
+    // Only retry in a minute if rollback restored an already expired session.
+    if (session) await api.alarms.create(SESSION_ALARM, {
+      when: session.endsAt > now() ? session.endsAt : now() + 60_000, periodInMinutes: 1,
+    })
+    else await api.alarms.clear(SESSION_ALARM)
   }
 
   async function apply({ kind = 'change', raw, candidate, clock = false } = {}) {
@@ -89,9 +97,29 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       // schedule after sleep. Keep that draft and its error for the popup.
       const confirmed = stored.appliedState?.normal ?? stored.appliedState
       let base = normalizeState(stored, at)
-      const pending = clock && stored.enforcementStatus === 'error' && confirmed &&
+      const ending = kind === 'session' && raw?.action === 'end'
+      const pending = (clock || ending) && stored.enforcementStatus === 'error' && confirmed &&
         JSON.stringify(normalizeState(confirmed, at)) !== JSON.stringify(base)
       if (pending) base = normalizeState(confirmed, at)
+      let session
+      try {
+        // End is also the recovery path for a damaged timer or a preset
+        // removed by a newer bundled pack. Never trust a popup's deadline.
+        if (ending && stored.focusSession && raw.endsAt === stored.focusSession.endsAt) {
+          session = null
+        } else {
+          session = readSession(stored.focusSession, pack, at)
+          if (kind === 'session') session = updateSession(raw, session, pack, at)
+        }
+      } catch (error) {
+        if (kind !== 'change') return { ok: false, error: error.message }
+        message = error.message
+        throw error
+      }
+      const sessionChanged = kind === 'session' || (!!stored.focusSession && !session)
+      if (session && ['schedule', 'import', 'undo'].includes(kind)) {
+        return { ok: false, error: 'End your focus session first.' }
+      }
       let plan
       try {
         plan = readSchedule(kind === 'schedule' ? raw : stored.focusSchedule, pack)
@@ -118,6 +146,11 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         if (candidate) return { ok: false, error: 'This update removed the selected policy.' }
         base.activePolicyId = pack.policies.find(policy => policy.id === 'strict-no-ai')?.id ?? ''
       }
+      if (session && base.paused) {
+        message = 'Resume protection to start a focus session. End a running session before pausing.'
+        if (kind !== 'change') return { ok: false, error: message }
+        throw new Error(message)
+      }
       const window = scheduleWindow(plan, at)
       const scheduledPolicy = plan && scheduledState(base, plan)
       const state = window.active && !base.paused ? scheduledPolicy : base
@@ -125,11 +158,20 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       const normal = inspectPolicy(pack, { ...base, paused: false })
       const during = plan && inspectPolicy(pack, scheduledPolicy)
       const paused = base.paused ? inspectPolicy(pack, base) : null
-      const { resolved } = paused || (window.active ? during : normal)
-      const conflict = paused?.conflicts[0] || normal.conflicts[0] || during?.conflicts[0]
+      // Normal and scheduled policies must pass on their own after expiry.
+      // Additional session blocks can only create mustWork conflicts, so
+      // checking the union with the current policy covers every time window.
+      const focused = session && inspectPolicy(pack, state, session)
+      const { resolved } = focused || paused || (window.active ? during : normal)
+      if (focused && session.domains.some(host => !focused.trace(host).blocked)) {
+        message = 'An allow exception covers a session site. Remove that site or review your exceptions.'
+        if (kind !== 'change') return { ok: false, error: message }
+        throw new Error(message)
+      }
+      const conflict = paused?.conflicts[0] || normal.conflicts[0] || during?.conflicts[0] || focused?.conflicts[0]
       if (conflict) {
         const context = paused?.conflicts[0] ? 'While paused' : normal.conflicts[0]
-          ? (plan ? 'Normal policy' : base.paused ? 'When the pause ends' : '') : 'Scheduled policy'
+          ? (plan ? 'Normal policy' : base.paused ? 'When the pause ends' : '') : during?.conflicts[0] ? 'Scheduled policy' : 'Focus session'
         message = (context ? context + ' · ' : '') + conflictMessage(conflict)
         if (kind !== 'change') return { ok: false, error: message }
         throw new Error(message)
@@ -143,7 +185,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       await local.set({ enforcementStatus: 'applying', enforcementError: '' })
       before = await dnr.getDynamicRules()
       scheduled = true
-      await updateAlarms(base, window)
+      await updateAlarms(base, window, session)
       if (canonicalRules(before) !== expected) {
         await replace(before, rules)
         replaced = true
@@ -156,18 +198,21 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         plan?.start !== saved?.start || plan?.end !== saved?.end ||
         JSON.stringify(plan?.days) !== JSON.stringify(saved?.days))
       const changed = stored.receipt?.digest !== digest || stored.receipt?.packDigest !== packDigest ||
-        baseChanged || planChanged ||
+        baseChanged || planChanged || sessionChanged ||
         SETTINGS_KEYS.some(key => JSON.stringify(stored.appliedState?.[key]) !== JSON.stringify(state[key]))
       const checkedAt = new Date(now()).toISOString()
       const receipt = {
         revision: (stored.receipt?.revision ?? 0) + Number(changed),
-        kind: changed ? (plan && !baseChanged && kind === 'change' ? 'schedule' : kind) : stored.receipt.kind, digest, packDigest, packVersion: pack.version, checkedAt,
+        kind: !changed ? stored.receipt.kind : sessionChanged ? 'session'
+          : plan && !baseChanged && kind === 'change' ? 'schedule' : kind,
+        digest, packDigest, packVersion: pack.version, checkedAt,
       }
       // Clock changes are not user edits. Never offer a scheduled preset as
       // the normal policy to restore or fabricate a digest for an idle base.
       const previousState = stored.appliedState?.packDigest !== packDigest ? null
         : baseChanged ? (stored.appliedState?.normal ? null : stored.appliedState) : stored.previousState
       const extras = kind === 'schedule' ? { focusSchedule: plan } : {}
+      if (sessionChanged) extras.focusSession = session
       if (candidate) Object.assign(extras, {
         signedRelease: candidate.envelope, releaseCounter: candidate.meta.counter, releaseDigest: candidate.meta.digest,
         packFetchedAt: checkedAt, packCheckedAt: checkedAt, refreshStatus: 'updated',
@@ -179,7 +224,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
           message = 'Settings changed while reviewing. Try again with the latest selection.'
           throw new Error(message)
         }
-        Object.assign(extras, base)
+        if (!pending) Object.assign(extras, base)
       } else if (!pending) {
         for (const key of ['paused', 'resumeAt', 'activePolicyId']) {
           if (stored[key] !== base[key] && (await local.get(DEFAULT_STATE))[key] === stored[key]) extras[key] = base[key]
@@ -190,7 +235,8 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         enforcementError: pending ? stored.enforcementError : '', receipt, previousState,
         blockedCount: resolved.blocked.length, packVersion: pack.version,
         appliedState: { ...state, digest, packDigest, appliedAt: checkedAt,
-          ...(plan && { normal: { ...base, packDigest }, nextChange: window.next }) },
+          ...((plan || session) && { normal: { ...base, packDigest }, nextChange: window.next }),
+          ...(session && { sessionEndsAt: session.endsAt }) },
       })
       await api.action.setBadgeText({ text: pending ? '!' : state.paused ? 'Ⅱ' : String(resolved.blocked.length) }).catch(() => {})
       await api.action.setBadgeBackgroundColor({ color: state.paused ? '#986619' : '#0d8f83' }).catch(() => {})
@@ -203,7 +249,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         confirmed = !!stored?.receipt && await sha256(observed) === stored.receipt.digest
       } catch { /* Keep the state explicitly unconfirmed. */ }
       if (scheduled) {
-        try { await updateAlarms(stored.appliedState, scheduleWindow(stored.focusSchedule, now())) }
+        try { await updateAlarms(stored.appliedState, scheduleWindow(stored.focusSchedule, now()), stored.focusSession) }
         catch { message += ' Schedule timing unconfirmed. Reopen the popup to retry.' }
       }
       const error = message + (confirmed ? ' Previous rules confirmed.' : ' Browser rule status unconfirmed.')
@@ -248,6 +294,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
   return {
     apply: () => enqueue(() => apply()),
     reconcile: () => enqueue(() => apply({ clock: true })),
+    setSession: raw => enqueue(() => apply({ kind: 'session', raw })),
     setSchedule: raw => enqueue(() => apply({ kind: 'schedule', raw })),
     undo: () => enqueue(() => apply({ kind: 'undo' })),
     discard: () => enqueue(() => apply({ kind: 'discard' })),

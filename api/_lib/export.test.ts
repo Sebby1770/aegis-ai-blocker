@@ -272,3 +272,39 @@ it('refuses a stored local-only requirement even with a wildcard validator', asy
     tables.policy_history.pop()
   }
 })
+
+const pinned = (tag: string, query = savedQuery, account = owner, otherTag?: string) =>
+  request(
+    {
+      headers: {
+        authorization: 'Bearer ' + account,
+        'if-match': tag,
+        ...(otherTag && { 'if-none-match': otherTag }),
+      },
+    },
+    query,
+  )
+it('only sends the exact reviewed export when If-Match is supplied', async () => {
+  const file = await checkBytes(await download(savedQuery))
+  const tag = '"' + file.sha256 + '"'
+  for (const valid of [tag, '*', '"a,b", ' + tag]) {
+    expect((await checkBytes(await pinned(valid))).sha256).toBe(file.sha256)
+  }
+  for (const invalid of ['W/' + tag, tag + ', invalid', tag + ',', '"different"', file.sha256]) {
+    const response = await pinned(invalid)
+    expect(response.status).toBe(412)
+    expect(response.headers.has('etag')).toBe(false)
+    expect(response.headers.has('content-disposition')).toBe(false)
+    expect(await response.json()).toMatchObject({ error: 'export_changed' })
+  }
+  expect((await pinned(tag, savedQuery + '&format=plain')).status).toBe(412)
+  expect((await pinned(tag, savedQuery + '&metadata=1')).status).toBe(412)
+  expect((await pinned(tag, savedQuery, owner, tag)).status).toBe(304)
+  expect((await pinned('"different"', savedQuery, owner, '*')).status).toBe(412)
+})
+it('guards unreadable copies before testing preconditions', async () => {
+  expect((await request({ headers: { 'if-match': '"test"' } }, savedQuery)).status).toBe(401)
+  expect((await pinned('"test"', savedQuery, revoked)).status).toBe(403)
+  expect((await pinned('"test"', savedQuery, other)).status).toBe(404)
+  expect(writeAuditLog).not.toHaveBeenCalled()
+})

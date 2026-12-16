@@ -11,13 +11,14 @@ import {
   LockKeyhole,
   Monitor,
   ShieldCheck,
+  Smartphone,
 } from 'lucide-react'
 import { AppInstall } from '../components/AppInstall'
 import { MarketingHeader } from '../components/MarketingHeader'
 import { Link } from '../components/Link'
 import './install.css'
 
-type Platform = 'mac' | 'windows' | 'browser'
+type Platform = 'mac' | 'windows' | 'browser' | 'mobile'
 
 // Deployment configuration is public, but it must never become a javascript:
 // or local-file navigation in an installation CTA.
@@ -65,6 +66,12 @@ const platforms = [
     Icon: Globe,
     detail: 'A boundary just for your browser.',
   },
+  {
+    id: 'mobile' as const,
+    label: 'Phone & tablet',
+    Icon: Smartphone,
+    detail: 'Plan on the go.',
+  },
 ]
 const browsers = {
   Chrome: 'chrome://extensions',
@@ -74,12 +81,18 @@ const browsers = {
 
 function requestedPlatform(): Platform {
   const value = new URLSearchParams(window.location.search).get('platform')
-  const preferred = /Windows/i.test(navigator.userAgent)
+  const requested = platforms.find(({ id }) => id === value)
+  if (requested) return requested.id
+  if (
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  )
+    return 'mobile'
+  return /Windows/i.test(navigator.userAgent)
     ? 'windows'
     : /Macintosh/i.test(navigator.userAgent)
       ? 'mac'
       : 'browser'
-  return platforms.find(({ id }) => id === value)?.id ?? preferred
 }
 
 export function Install() {
@@ -95,7 +108,8 @@ export function Install() {
     return () => window.removeEventListener('popstate', syncPlatform)
   }, [])
   const selected = platforms.find((entry) => entry.id === platform)!
-  const configuredUrl = links[platform]
+  const isMobile = platform === 'mobile'
+  const configuredUrl = isMobile ? null : links[platform]
   const recovery =
     platform === 'windows' ? links.windowsRecovery : links.macRecovery
   const isBrowser = platform === 'browser'
@@ -164,6 +178,17 @@ export function Install() {
               },
             ]
 
+  const mobileSteps = [
+    {
+      title: 'iPhone or iPad',
+      text: 'Open this page in Safari. Tap Share, choose Add to Home Screen and tap Add.',
+    },
+    {
+      title: 'Android',
+      text: 'Open this page in Chrome. Tap the three-dot menu, choose Add to Home screen, then Install or Create shortcut.',
+    },
+  ]
+
   async function copyAddress() {
     try {
       await navigator.clipboard.writeText(browsers[browser])
@@ -187,9 +212,15 @@ export function Install() {
             <span>your own thinking.</span>
           </h1>
           <p>
-            Install Aegis, choose a policy, and turn protection on.
-            <br className="install-desktop-break" /> Your everyday controls
-            belong in an app. No terminal required.
+            {isMobile ? (
+              'Add Aegis to your home screen. Blocking requires the browser extension or desktop app on a computer.'
+            ) : (
+              <>
+                Install Aegis, choose a policy, and turn protection on.
+                <br className="install-desktop-break" /> Your everyday controls
+                belong in an app. No terminal required.
+              </>
+            )}
           </p>
         </header>
 
@@ -220,6 +251,7 @@ export function Install() {
 
         <section
           className="install-product"
+          data-mobile={isMobile}
           aria-label={`${selected.label} installation`}
         >
           <div className="install-product-copy">
@@ -236,77 +268,110 @@ export function Install() {
             </div>
             <h2>{selected.detail}</h2>
             <p>
-              {isBrowser
-                ? 'Policies, personal exceptions, and timed pauses—right in your toolbar. Changes apply to new requests in this browser.'
-                : 'A dedicated control panel for your policies and exceptions. Turn known-domain blocking on and off with a button and your system’s permission prompt.'}
+              {isMobile
+                ? 'Compare policies and preview site rules locally. The web app cannot block sites on your phone or tablet.'
+                : isBrowser
+                  ? 'Set exceptions, pause protection or start a timed focus session for 25, 50 or 90 minutes. Changes apply to new requests in this browser.'
+                  : 'A dedicated control panel for your policies and exceptions. Turn known-domain blocking on and off with a button and your system’s permission prompt.'}
             </p>
-            <span className="install-release-badge">
-              {hasStore ? 'Browser store installation' : 'Preview edition'}
-            </span>
-            <div className="install-download-actions">
-              <a
-                className="install-primary-button"
-                href={
-                  configuredUrl ??
-                  (isBrowser ? (links.extensionZip ?? sourceZip) : releases)
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
-                {configuredUrl || isBrowser ? (
-                  <Download size={17} />
-                ) : (
-                  <ExternalLink size={17} />
-                )}
-                {hasStore
-                  ? 'Open browser store'
-                  : isBrowser
-                    ? 'Download browser preview'
-                    : configuredUrl
-                      ? `Download for ${selected.label}`
-                      : 'Check preview releases'}
-              </a>
-              {platform === 'mac' && links.macIntel && (
-                <a
-                  className="install-secondary-button"
-                  href={links.macIntel}
-                  rel="noreferrer"
-                >
-                  <Download size={16} /> Download for Intel Mac
-                </a>
-              )}
-              {!isBrowser && !configuredUrl && (
-                <p className="install-availability">
-                  A public installer has not been linked yet. Check the releases
-                  page for published preview downloads.
+            {isMobile ? (
+              <>
+                <Link className="install-primary-button" to="/app/planner">
+                  Open local planner <ArrowRight size={17} />
+                </Link>
+                <p className="install-preview-note">
+                  The separate native iOS app is available only as a developer
+                  preview.
                 </p>
-              )}
-              {!isBrowser && (
-                <p className="install-availability">
-                  Use a signed release from a trusted publisher. If your system
-                  cannot verify the publisher, stop and check the release notes.
-                </p>
-              )}
-              {isBrowser && !hasStore && (
-                <p className="install-availability">
-                  A store version has not been published yet. The preview uses
-                  your browser’s built-in “Load unpacked” option.
-                </p>
-              )}
-            </div>
+              </>
+            ) : (
+              <>
+                <span className="install-release-badge">
+                  {hasStore ? 'Browser store installation' : 'Preview edition'}
+                </span>
+                <div className="install-download-actions">
+                  <a
+                    className="install-primary-button"
+                    href={
+                      configuredUrl ??
+                      (isBrowser ? (links.extensionZip ?? sourceZip) : releases)
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {configuredUrl || isBrowser ? (
+                      <Download size={17} />
+                    ) : (
+                      <ExternalLink size={17} />
+                    )}
+                    {hasStore
+                      ? 'Open browser store'
+                      : isBrowser
+                        ? 'Download browser preview'
+                        : configuredUrl
+                          ? `Download for ${selected.label}`
+                          : 'Check preview releases'}
+                  </a>
+                  {platform === 'mac' && links.macIntel && (
+                    <a
+                      className="install-secondary-button"
+                      href={links.macIntel}
+                      rel="noreferrer"
+                    >
+                      <Download size={16} /> Download for Intel Mac
+                    </a>
+                  )}
+                  {!isBrowser && !configuredUrl && (
+                    <p className="install-availability">
+                      A public installer has not been linked yet. Check the
+                      releases page for published preview downloads.
+                    </p>
+                  )}
+                  {!isBrowser && (
+                    <p className="install-availability">
+                      Use a signed release from a trusted publisher. If your
+                      system cannot verify the publisher, stop and check the
+                      release notes.
+                    </p>
+                  )}
+                  {isBrowser && !hasStore && (
+                    <p className="install-availability">
+                      A store version has not been published yet. The preview
+                      uses your browser’s built-in “Load unpacked” option.
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
           </div>
           <div className="install-walkthrough">
-            <p className="install-eyebrow">THREE STEPS TO YOUR BOUNDARY</p>
+            <p className="install-eyebrow">
+              {isMobile
+                ? 'ADD THE WEB APP TO YOUR HOME SCREEN'
+                : 'THREE STEPS TO YOUR BOUNDARY'}
+            </p>
             <ol>
-              {steps.map(({ title, text }, index) => (
-                <li key={title}>
-                  <span className="install-step-number">0{index + 1}</span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
-                  </div>
-                </li>
-              ))}
+              {(isMobile ? mobileSteps : steps).map(
+                ({ title, text }, index) => (
+                  <li key={title}>
+                    <span className="install-step-number">
+                      {isMobile ? (
+                        index === 0 ? (
+                          <Apple size={16} />
+                        ) : (
+                          <Smartphone size={16} />
+                        )
+                      ) : (
+                        '0' + (index + 1)
+                      )}
+                    </span>
+                    <div>
+                      <h3>{title}</h3>
+                      <p>{text}</p>
+                    </div>
+                  </li>
+                ),
+              )}
             </ol>
             {isBrowser && !hasStore && (
               <div className="install-browser-address">
@@ -379,7 +444,7 @@ export function Install() {
           </article>
         </section>
 
-        {!isBrowser && (
+        {!isBrowser && !isMobile && (
           <section
             className="install-advanced"
             aria-label="Remove desktop protection"

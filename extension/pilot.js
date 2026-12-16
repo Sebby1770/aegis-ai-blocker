@@ -151,7 +151,8 @@ on('check', async () => {
   el('conflicts').textContent = ''
   render()
   const pack = await loadActivePack(chrome)
-  const local = await chrome.storage.local.get(['mustWork', 'mustBlock', 'focusSchedule'])
+  const local = await chrome.storage.local.get(['mustWork', 'mustBlock', 'focusSchedule', 'focusSession'])
+  if (local.focusSession) return 'End your focus session in the Aegis popup, then check again.'
   if (local.focusSchedule) return 'Turn off the weekly schedule in the Aegis popup, then check again.'
   const state = importPolicy(JSON.stringify(data.backup), pack, local)
   const { resolved, conflicts } = inspectPolicy(pack, state)

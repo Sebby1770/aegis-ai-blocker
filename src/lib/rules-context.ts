@@ -1,3 +1,4 @@
+import type { DraftStatus } from './draft-storage'
 import { createContext, useContext } from 'react'
 import type { ExportFormat } from './blocklists'
 import type { RulesSettings } from './rules-storage'
@@ -10,6 +11,7 @@ export type RulesContextValue = RulesSettings & {
   activeDomains: string[]
   activeAllowed: string[]
   activeServiceCount: number
+  draftStatus: DraftStatus
   canUndo: boolean
   canRedo: boolean
   undoEdit: () => void

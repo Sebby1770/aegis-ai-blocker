@@ -81,7 +81,7 @@ export function handlePreflight(req: ApiRequest, res: ApiResponse, method: Guard
     res.setHeader('Access-Control-Allow-Origin', origin.normalized)
     res.setHeader('Vary', 'Origin')
     res.setHeader('Access-Control-Allow-Methods', [...methodList(method), 'OPTIONS'].join(', '))
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, If-Match, If-None-Match')
     res.setHeader('Access-Control-Max-Age', '86400')
   }
 

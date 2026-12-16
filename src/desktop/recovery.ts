@@ -6,10 +6,25 @@ export const recoveryKey = 'aegis.desktop.recovery.v1'
 export type Recovery = {
   revision: string
   previous: string[]
+  // Older snapshots record only a count and a revision of the entire hosts file.
+  installed?: string[]
   count: number
   checkedAt: string
   pack: string
   demo: boolean
+}
+
+function validEntries(entries: unknown): entries is string[] {
+  return (
+    Array.isArray(entries) &&
+    entries.length <= 2000 &&
+    entries.every(
+      (host, index) =>
+        typeof host === 'string' &&
+        canonicalHost(host) === host &&
+        (index === 0 || entries[index - 1] < host),
+    )
+  )
 }
 
 export function readReceipt(read: () => string | null): Recovery | null {
@@ -19,12 +34,10 @@ export function readReceipt(read: () => string | null): Recovery | null {
       !entry ||
       typeof entry.revision !== 'string' ||
       !/^[a-f0-9]{64}$/.test(entry.revision) ||
-      !Array.isArray(entry.previous) ||
-      entry.previous.length > 2000 ||
-      !entry.previous.every(
-        (host: unknown) =>
-          typeof host === 'string' && canonicalHost(host) === host,
-      ) ||
+      !validEntries(entry.previous) ||
+      (entry.installed !== undefined &&
+        (!validEntries(entry.installed) ||
+          entry.installed.length !== entry.count)) ||
       !Number.isInteger(entry.count) ||
       entry.count < 0 ||
       entry.count > 2000 ||
@@ -48,10 +61,15 @@ export function confirmedReceipt(
   after: DesktopStatus,
 ): Recovery | null {
   if (
+    !validEntries(before.domains) ||
+    !validEntries(after.domains) ||
+    !before.revision ||
+    !/^[a-f0-9]{64}$/.test(before.revision) ||
     before.unavailable ||
     after.unavailable ||
     after.error ||
     !after.revision ||
+    !/^[a-f0-9]{64}$/.test(after.revision) ||
     before.revision === after.revision ||
     before.demo !== after.demo ||
     after.enabled !== Boolean(expected.length) ||
@@ -61,6 +79,7 @@ export function confirmedReceipt(
   return {
     revision: after.revision,
     previous: before.domains,
+    installed: after.domains,
     count: after.domains.length,
     checkedAt: new Date().toISOString(),
     pack: rulePack.version,
@@ -77,6 +96,9 @@ export function canRestore(
     status &&
     !status.unavailable &&
     entry.revision === status.revision &&
+    entry.count === status.domains.length &&
+    (!entry.installed ||
+      entry.installed.every((host, index) => host === status.domains[index])) &&
     entry.demo === Boolean(status.demo),
   )
 }

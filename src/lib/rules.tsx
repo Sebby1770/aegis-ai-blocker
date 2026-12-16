@@ -1,3 +1,4 @@
+import { openDraft, type DraftStatus } from './draft-storage'
 import { guest, resetKey } from './workspace'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getActiveServices, resolveRules, toValidDomain } from './blocklists'
@@ -6,16 +7,25 @@ import { createRulesHistory, editRules, redoRules, undoRules } from './rules-his
 import { RulesContext, type RulesContextValue } from './rules-context'
 import {
   defaultSettings,
-  loadSettings,
   parseSettings,
   serializeSettings,
   STORAGE_KEY,
   type RulesSettings,
 } from './rules-storage'
 
-export function RulesProvider({ children }: { children: ReactNode }) {
+export function RulesProvider({
+  children,
+  temporary = false,
+}: {
+  children: ReactNode
+  temporary?: boolean
+}) {
+  const [storage] = useState(() =>
+    guest || temporary ? null : openDraft(() => window.localStorage),
+  )
+  const [draftStatus, setDraftStatus] = useState<DraftStatus>('saved')
   const [history, setHistory] = useState(() => {
-    const parsed = loadSettings(() => (guest ? null : window.localStorage.getItem(STORAGE_KEY)))
+    const parsed = storage?.settings ?? defaultSettings()
     // Reconcile the stored policy label with the stored switches in case the
     // pack's policies changed since the settings were saved.
     return createRulesHistory({ ...parsed, activePolicyId: matchPolicyId(parsed) })
@@ -25,25 +35,34 @@ export function RulesProvider({ children }: { children: ReactNode }) {
   const canRedo = history.future.length > 0
 
   useEffect(() => {
-    if (guest) return
-    function onReset(event: StorageEvent) {
-      if (event.key === resetKey) location.replace('/app')
+    if (!storage) return
+    let active = true
+    function persist() {
+      const save = () => {
+        if (active && storage) setDraftStatus(storage.save(settings))
+      }
+      // Serialize simultaneous writers in browsers with the Web Locks API.
+      if (navigator.locks)
+        void navigator.locks.request(STORAGE_KEY, save).catch(() => {
+          if (active) setDraftStatus('unavailable')
+        })
+      else save()
     }
-    window.addEventListener('storage', onReset)
-    return () => window.removeEventListener('storage', onReset)
-  }, [])
-
-  // Persisting to localStorage keeps the user's chosen policy across visits —
-  // the dashboard remembers what they configured.
-  useEffect(() => {
-    if (guest) return
-    try {
-      window.localStorage.setItem(STORAGE_KEY, serializeSettings(settings))
-    } catch {
-      // Storage can be full or blocked (private browsing); settings simply
-      // become session-only.
+    function onStorage(event: StorageEvent) {
+      if (event.key === resetKey) {
+        active = false
+        location.replace('/app')
+      } else if (event.key === STORAGE_KEY || event.key === null) persist()
     }
-  }, [settings])
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('focus', persist)
+    persist()
+    return () => {
+      active = false
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('focus', persist)
+    }
+  }, [storage, settings])
 
   const value = useMemo<RulesContextValue>(() => {
     const setSettings = (update: RulesSettings | ((current: RulesSettings) => RulesSettings)) =>
@@ -64,6 +83,7 @@ export function RulesProvider({ children }: { children: ReactNode }) {
 
     return {
       ...settings,
+      draftStatus,
       activeDomains,
       activeAllowed,
       activeServiceCount,
@@ -137,7 +157,7 @@ export function RulesProvider({ children }: { children: ReactNode }) {
               },
         ),
     }
-  }, [settings, canUndo, canRedo])
+  }, [settings, canUndo, canRedo, draftStatus])
 
   return <RulesContext.Provider value={value}>{children}</RulesContext.Provider>
 }

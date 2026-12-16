@@ -5,7 +5,7 @@ const el = id => document.getElementById('weekly-' + id)
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const when = time => new Date(time).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 const firstPlan = { policyId: 'focus', days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00' }
-let pack, base, signature, busy = false, blocked = false
+let pack, base, signature, locked, busy = false, blocked = false
 
 const buttons = [1, 2, 3, 4, 5, 6, 0].map(day => {
   const button = document.createElement('button')
@@ -45,7 +45,7 @@ function edit() {
 }
 
 function preview() {
-  el('off').disabled = busy
+  el('off').disabled = busy || locked
   el('diff').hidden = true
   el('next').textContent = ''
   el('return').textContent = ''
@@ -82,7 +82,7 @@ function preview() {
 }
 
 async function save(raw) {
-  if (busy) return
+  if (busy || locked) return
   busy = true
   el('save').disabled = el('off').disabled = true
   el('feedback').textContent = 'Checking browser rules…'
@@ -118,7 +118,9 @@ export function renderSchedule(activePack, selection, stored, pending, failed) {
   const invalid = !!saved && !plan
   const stale = !!plan && stored.appliedState?.nextChange !== window.next
   const live = window.active && !base.paused
-  blocked = pending && !failed
+  locked = !!stored.focusSession
+  el('locked').hidden = !locked
+  blocked = locked || (pending && !failed)
   el('badge').textContent = invalid || (plan && failed) ? 'Check' : !plan ? 'Off' : base.paused ? 'Paused'
     : pending || stale ? 'Checking' : live ? 'Active' : 'On'
   el('summary').textContent = invalid ? 'Unavailable preset or invalid times. Review settings.'
@@ -133,7 +135,7 @@ export function renderSchedule(activePack, selection, stored, pending, failed) {
   document.getElementById('weekly').dataset.live = String(live && !failed && !pending && !stale)
   document.getElementById('policy-hint').textContent = saved ? 'Outside scheduled hours · ' + normal : 'Applies to this browser'
   document.getElementById('schedule-import').hidden = !saved
-  document.getElementById('policy-file').disabled = !!saved
+  document.getElementById('policy-file').disabled = !!saved || locked
   const next = JSON.stringify([pack.version, saved])
   if (signature !== next) {
     signature = next
