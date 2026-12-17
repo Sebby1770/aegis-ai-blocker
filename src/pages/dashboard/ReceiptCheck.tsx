@@ -17,7 +17,7 @@ const results = {
   'different-pack':
     'Different catalog. Update both apps to the same rule pack and repeat the comparison.',
   'different-rules':
-    'Different rules. Check the imported policy, exceptions, schedule, focus session and any active pause. Reapply if needed, then save a new receipt.',
+    'Different rules. Check the imported policy, exceptions, schedule, focus session, temporary pass and any active pause. Reapply if needed, then save a new receipt.',
   stale:
     'The rules matched when checked. This receipt is at least ten minutes old. Save a new receipt to compare again.',
   future:
@@ -62,6 +62,7 @@ export function ReceiptCheck({
     try {
       if (file.size > MAX_RECEIPT_BYTES) throw new Error('Choose a receipt up to 4 KB.')
       const loaded = readReceipt(await file.text())
+      if (Date.parse(loaded.checkedAt) > Date.now()) throw new Error(results.future)
       const desired = await expectedReceipt(settings, target)
       if (current !== sequence.current) return
       setNow(Date.now())
@@ -138,7 +139,7 @@ export function ReceiptCheck({
       )}
       <small>
         Files stay in this tab. Receipts are unsigned snapshots. They cannot prove current
-        protection, device identity or connectivity. Focus sessions, schedules and pauses can change
+        protection, device identity or connectivity. Focus sessions, passes, schedules and pauses can change
         the result.
       </small>
     </section>

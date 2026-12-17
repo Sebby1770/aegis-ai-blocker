@@ -172,13 +172,22 @@ retries must never be rate-limited into failed fulfillments).
 
 ## Blocking model
 
-The app generates blocklists for tools that actually enforce network rules: AdGuard/uBlock DNS
-filters, hosts files, dnsmasq, Safari content blocker JSON, and managed DNS services. A web page
-cannot block traffic system-wide by itself, and the marketing copy never claims otherwise.
+The dashboard and standalone planner simulate policies locally. Device center
+compares unsigned browser and desktop receipts with the draft in memory.
+A receipt describes a past readback. It cannot identify a device or establish
+live connectivity. [Guided setup](guided-setup.md) covers transfer and checks.
 
-For true device-wide iOS blocking, a production iOS build needs Apple Network Extension
-capabilities or a managed DNS provider. Without those entitlements, the iOS app manages and
-shares rule exports.
+- Chromium uses dynamic rules for policies and a session rule for one temporary
+  exact-host pass. The extension reads both sets back.
+- Desktop uses an approved hosts-file change. Each entry covers one hostname.
+- In a signed [iOS preview](../ios/README.md), the app and Safari content
+  blocker share approved hostnames through an App Group. Safari compiles
+  the list. Reload status and site access must be checked on the device.
+  Only Safari HTTP and HTTPS requests are in scope.
+
+Licensed [ZIP exports](policy-history.md#licensed-exports) use the same
+archive builder locally and on the server. A rule file still needs a compatible
+tool to enforce it.
 
 ## Rule updates
 

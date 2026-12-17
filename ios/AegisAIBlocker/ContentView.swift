@@ -1,11 +1,13 @@
 import SwiftUI
 
-private enum Tab { case policy, checks, transfer }
+private enum Tab { case policy, checks, safari, transfer }
 
 struct ContentView: View {
     let workspace: PolicyWorkspace
+    let safari: SafariController
     @State private var tab: Tab = .policy
     @State private var showReset = false
+    @State private var showRecovery = false
 
     var body: some View {
         Group {
@@ -15,14 +17,30 @@ struct ContentView: View {
                 } description: {
                     Text("Your saved draft was left untouched. Unlock this device and reopen Aegis. If the problem persists, you can erase the draft.")
                 } actions: {
+                    Button("Manage Safari rules") { showRecovery = true }
                     Button("Erase draft", role: .destructive) { showReset = true }
+                }
+                .sheet(isPresented: $showRecovery) {
+                    NavigationStack {
+                        SafariView(controller: safari, workspace: nil)
+                            .navigationTitle("Safari")
+                            .toolbar { Button("Done") { showRecovery = false } }
+                    }
+                    .tint(.aegis)
                 }
             } else {
                 TabView(selection: $tab) {
-                    page("Aegis") { PolicyView(workspace: workspace) { tab = .checks } }
+                    page("Aegis") {
+                        PolicyView(workspace: workspace, safari: safari,
+                                   showChecks: { tab = .checks }, showSafari: { tab = .safari })
+                    }
                         .tabItem { Label("Policy", systemImage: "shield") }.tag(Tab.policy)
                     page("Site checks") { SiteChecks(workspace: workspace) }
                         .tabItem { Label("Checks", systemImage: "checklist") }.tag(Tab.checks)
+                    page("Safari") {
+                        SafariView(controller: safari, workspace: workspace) { tab = .checks }
+                    }
+                    .tabItem { Label("Safari", systemImage: "safari") }.tag(Tab.safari)
                     page("Transfer") { TransferView(workspace: workspace) { tab = .policy } }
                         .tabItem { Label("Transfer", systemImage: "arrow.left.arrow.right") }.tag(Tab.transfer)
                 }
@@ -38,7 +56,7 @@ struct ContentView: View {
         .confirmationDialog("Erase this draft and its edit history?", isPresented: $showReset, titleVisibility: .visible) {
             Button("Erase draft", role: .destructive) { workspace.clear() }
         } message: {
-            Text("Files you exported and rules installed in other apps will stay in place.")
+            Text("Safari rules and exported files stay in place. To remove the shared list, select Clear Safari rules on the Safari tab.")
         }
     }
 
@@ -68,7 +86,9 @@ struct ContentView: View {
 
 private struct PolicyView: View {
     let workspace: PolicyWorkspace
+    let safari: SafariController
     let showChecks: () -> Void
+    let showSafari: () -> Void
     private var policy: Policy { workspace.policy }
     private var impact: PolicyImpact { workspace.impact }
 
@@ -76,6 +96,23 @@ private struct PolicyView: View {
         ScrollView {
             VStack(spacing: 18) {
                 hero
+                Button(action: showSafari) {
+                    HStack(spacing: 14) {
+                        Image(systemName: "safari").font(.title2).foregroundStyle(Color.aegis)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Safari protection").font(.headline)
+                            Text(safari.status).font(.subheadline).foregroundStyle(.secondary)
+                            if let saved = safari.snapshot, !saved.pending, saved.rules != SafariRules(impact: impact) {
+                                Text("Your draft differs from the shared list.").font(.footnote)
+                            }
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary).font(.caption.bold())
+                    }
+                    .multilineTextAlignment(.leading)
+                    .panel()
+                }
+                .buttonStyle(.plain)
                 Button(action: showChecks) {
                     HStack(spacing: 14) {
                         let conflicts = impact.checks.filter { $0.browserConflict || $0.desktopConflict }.count
@@ -135,7 +172,7 @@ private struct PolicyView: View {
                 .contentShape(Rectangle())
             }
             .accessibilityHint("Choose a preset and keep your exceptions and site checks")
-            Text("Edit rules here, then apply them in another app. This companion can’t filter traffic on iOS.")
+            Text("Edit your draft here. Review and apply changes in Safari or transfer them to another device.")
                 .font(.subheadline)
             Divider().overlay(.white.opacity(0.3))
             ViewThatFits(in: .horizontal) {

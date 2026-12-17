@@ -2,11 +2,12 @@
 
 ## Open the offline planner
 
-Download **aegis-check-evidence** from a successful GitHub Actions CI run,
-extract it and open **Aegis-Planner.html** in a desktop browser. Everything
-runs in that file. Use **Open policy** to review an existing JSON file or
-start with an example. The draft stays in this tab's memory. Download your
-policy before closing the tab. Reset clears the temporary draft and history.
+On the install page of a 2.7 preview build, select **Download offline planner**.
+You can also extract **Aegis-Planner.html** from a successful GitHub Actions
+**aegis-check-evidence** artifact. Open that file in a desktop browser.
+**Planner** and **Device center** run locally without sign-in. Use **Open
+policy** to review a JSON file or start with an example. Download your policy
+before closing the tab. The draft and edit history stay in memory.
 
 ## Compare both apps
 
@@ -52,32 +53,66 @@ on `api.openai.com` from `openai.com`. Review the proposed API exception
 while keeping `chatgpt.com` blocked. Desktop uses exact entries, so the
 same example can pass without an exception.
 
+## Compare a policy before importing
+
+Open **Devices → Compare policies** in the dashboard or **Device center →
+Compare policies** in the standalone planner. Try a sample or choose an Aegis
+policy JSON file up to 256 KB.
+
+1. Review category, strict mode, format, exception and site check changes.
+   Search by hostname or service and filter for **High risk**, **Newly
+   blocked** or **Newly allowed**. Compare the browser and desktop columns.
+   Browser rules can affect additional subdomains beyond those shown.
+2. Existing checks carry over. Resolve conflicts and transfer limits for
+   both apps before selecting **Approve replacement**. If the draft changed
+   while you reviewed it, select **Refresh comparison** and check again.
+3. Approval changes only the draft. Use **Undo** to restore it or open
+   **Set up & verify** to review transfer steps for each app.
+
 ## Apply and compare
 
-- **Browser** — [Install the extension](../extension/README.md). End active focus sessions and turn off
-  the weekly schedule before importing. Open **Import a policy or view proof**,
-  select the JSON file, review the change and apply it. Select **Save local
-  receipt**. Existing local checks also apply.
-- **Desktop** — [Install Aegis](../desktop/README.md). Select **Import policy
-  JSON**, review the draft and resolve any conflicts. Apply changes and approve
-  the operating system prompt. Open **Recovery → Save receipt**.
+Under **Devices → Set up & verify**, expand **Transfer steps** or **Review
+issues** for your app. Send the private policy file only to a trusted device.
 
-- **iPhone and iPad** — The [native companion preview](../ios/README.md)
-  can review and share the same policy file. It does not install blocking
-  rules or produce installation receipts.
+- **Browser** — [Install the extension](../extension/README.md). End any
+  temporary pass or focus session and turn off the weekly schedule. Open
+  **Import a policy or view proof**, select the JSON, review and apply.
+  Select **Save local receipt**.
+- **Mac and Windows** — [Open the desktop app](../desktop/README.md).
+  Select **Import policy JSON** or start in **Guided setup** to check up
+  to 100 sites and preview fixes. Saving a draft leaves installation for a
+  separate review. Apply changes, approve the system prompt and select
+  **Recovery → Save receipt**.
+- **iPhone and iPad** — In the [signed developer preview](../ios/README.md),
+  import via **Transfer** and resolve browser conflicts in **Checks**.
+  Enable Aegis in **Settings → Safari → Extensions** (look under **Apps**
+  if needed). In Aegis choose **Safari → Refresh status → Review changes →
+  Apply to Safari**. Check reload status and test pages on the device.
+  This covers HTTP and HTTPS requests in Safari only. Safari has no receipt.
+  **Clear Safari rules** requests a separate reload. If it is unconfirmed,
+  disable Aegis in Safari settings.
 
-In the last setup step choose or drop the receipt. For a later check, open
-**Overview → Check installed rules** and pick the app. Aegis compares the
-fingerprint with the current draft locally. Only the extension receipt
-contains a separate catalog fingerprint. Both receipts contain a pack version.
-A receipt is an unsigned snapshot, and its fingerprint may identify a policy.
-Keep it private. A matching receipt cannot establish current connectivity,
-device identity or protection in another app.
+### Check receipts
 
-If the check differs, review the selected app, catalog version, exceptions,
-active schedule, focus session and pause state. Reopen the extension or request a new desktop
-receipt after applying changes. Aegis flags future timestamps and receipts
-that are at least ten minutes old. Test important sites separately.
+Choose or drop up to 12 browser and desktop JSON receipts (4 KB each) in
+**Set up & verify**. Aegis compares them locally with the current draft,
+ignores duplicates and flags future timestamps and checks at least ten
+minutes old. If rules differ, review catalog versions, exceptions, pauses,
+passes, schedules and focus sessions. Apply changes and save fresh receipts.
+
+Keep receipts private. Fingerprints may identify a policy. A receipt is an
+unsigned snapshot, so matches cannot prove current access or count unique
+devices. Test important sites separately. **Save summary** leaves out site
+names, filenames, timestamps and fingerprints. Clear the receipts or close
+the tab to remove them from memory.
+
+### Allow one site temporarily
+
+In Chromium, open **Allow one site temporarily**, check the blocked URL
+and review a 5, 15 or 30 minute pass. It covers that exact hostname across
+tabs. Reload after starting or ending the pass. Check the timer after sleep
+because browser alarms can run late. See [pass limits](../extension/README.md#one-site-passes)
+for protected sites, active sessions and schedules.
 
 ## Work offline and undo edits
 
@@ -91,6 +126,19 @@ opening an available update.
 Resetting or reloading clears that history. The setup flow has its own
 **Undo draft save** control. To undo an installation, use the extension
 controls or desktop **Recovery**.
+
+## Download several formats
+
+With an export license, open **Exports → Download multiple formats**.
+Choose compatible formats and select **Download ZIP**. Aegis excludes
+formats with conflicting or unverifiable checks. For a reviewed account
+copy in **Library**, **Verify and download ZIP** compares the server's bytes
+with the expected archive before saving. Review the copy again if it changed.
+
+Extract `aegis-rules.zip` to find the rule files, `manifest.json` and
+`SHA256SUMS.txt`. Rules can reveal exceptions. Site checks stay out of the
+ZIP. Use the matching file in a compatible tool. To transfer settings between
+Aegis apps, use the private policy JSON.
 
 ## Verify an exported file
 

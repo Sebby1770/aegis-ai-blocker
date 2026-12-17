@@ -1,3 +1,4 @@
+import { unzipSync, strFromU8 } from 'fflate'
 import { createHash, randomUUID } from 'node:crypto'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPolicyBackup } from '../../src/lib/policy-backup.js'
@@ -307,4 +308,72 @@ it('guards unreadable copies before testing preconditions', async () => {
   expect((await pinned('"test"', savedQuery, revoked)).status).toBe(403)
   expect((await pinned('"test"', savedQuery, other)).status).toBe(404)
   expect(writeAuditLog).not.toHaveBeenCalled()
+})
+
+it('serves reproducible verified export kits with only the selected files and checksums', async () => {
+  const query = savedQuery + '&kit=safari,adguard'
+  const res = await download(query)
+  expect(res.status).toBe(200)
+  expect(res.headers.get('content-type')).toBe('application/zip')
+  const bytes = Buffer.from(await res.arrayBuffer())
+  expect(res.headers.get('etag')).toBe('"' + createHash('sha256').update(bytes).digest('hex') + '"')
+  const files = unzipSync(bytes)
+  expect(Object.keys(files)).toEqual([
+    'adguard.txt',
+    'safari.json',
+    'manifest.json',
+    'SHA256SUMS.txt',
+  ])
+  const manifest = JSON.parse(strFromU8(files['manifest.json']!))
+  expect(manifest.packVersion).toBe(rulePack.version)
+  expect(manifest.files).toHaveLength(2)
+  for (const file of manifest.files) {
+    const data = files[file.name]!
+    expect(file.bytes).toBe(data.length)
+    expect(file.sha256).toBe(createHash('sha256').update(data).digest('hex'))
+    expect(strFromU8(files['SHA256SUMS.txt']!)).toContain(file.sha256 + '  ' + file.name)
+    expect(strFromU8(data)).toBe(
+      await (await download(savedQuery + '&format=' + file.format)).text(),
+    )
+  }
+  expect(JSON.stringify(manifest)).not.toMatch(/example.com|chatgpt/)
+  expect(await (await download(savedQuery + '&kit=adguard,safari')).arrayBuffer()).toEqual(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
+  )
+  expect(
+    (
+      await request(
+        { headers: { authorization: 'Bearer ' + owner, 'if-match': '"changed"' } },
+        query,
+      )
+    ).status,
+  ).toBe(412)
+  expect(
+    (
+      await request(
+        {
+          headers: { authorization: 'Bearer ' + owner, 'if-none-match': res.headers.get('etag')! },
+        },
+        query,
+      )
+    ).status,
+  ).toBe(304)
+  expect((await download(query, other)).status).toBe(404)
+  expect((await download(query, revoked)).status).toBe(403)
+  expect(JSON.stringify(writeAuditLog.mock.calls)).not.toContain('example.com')
+})
+it('rejects ambiguous kit selections and unknown filenames', async () => {
+  for (const value of [
+    '',
+    'plain,plain',
+    'hosts&format=hosts',
+    'safari&metadata=1',
+    'adguard&kit=dnsmasq',
+    '../plain',
+    'constructor',
+    'hosts,',
+    'bad,safari',
+  ]) {
+    expect((await download(savedQuery + '&kit=' + value)).status).toBe(400)
+  }
 })

@@ -1,3 +1,4 @@
+import { ExportKit } from './ExportKit'
 import { guest } from '../../lib/workspace'
 import { sharingCopy, compileImpact } from '../../lib/impact'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -444,6 +445,7 @@ function PolicyList({ token }: { token: string | null }) {
                       Download {exportLabels[selected.policy.settings.exportFormat]}
                     </button>
                   )}
+                  {token && licensed && <ExportKit settings={selected.policy.settings} account={{token,id:entry.id}}/>}
                 </fieldset>
               )}
               {selected && 'deleting' in selected && (

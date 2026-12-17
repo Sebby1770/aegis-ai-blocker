@@ -18,6 +18,28 @@ store review. Do not instruct users to disable platform security protections.
 The website's installer/store buttons accept published HTTPS URLs through
 `.env.example`; unset URLs display preview availability honestly.
 
+## Guided setup
+
+1. Choose **Set up step by step** or open **Guided setup** at any time.
+   Select a policy to see its categories, strict mode and exact entry count.
+   Setup keeps your existing exceptions and site checks.
+2. Select **Choose sites**. Search for a service to add its listed hostnames,
+   or paste one address per line under **Keep working** or **Keep blocked**.
+   These optional checks describe what you expect. Aegis never visits the sites.
+   The guide accepts up to 100 checks including saved ones. Leaving setup
+   clears unsaved entries. To revisit this step directly, use **Policy checks →
+   Add sites in bulk**.
+3. Select **Review draft**. Expand a site to see its predicted rule. Compare
+   exact changes against your draft and the installed list. **Preview fixes**
+   shows proposed exceptions when they can resolve all conflicts together.
+   Check affected subdomains and shared services before accepting them.
+   If the draft or installed file changes, go back and review again.
+
+**Save draft** saves the policy and checks locally. **Save and review
+installation** also opens the separate confirmation screen when changes are
+available. You still need to approve the installation and the system prompt.
+Cancelling that screen leaves your saved draft intact.
+
 ## Everyday use
 
 1. Choose a preset such as Focus or Strict no-AI.
@@ -56,8 +78,9 @@ Use **Customize** to change categories or strict mode. In **Library**, give
 the draft a name and select **Save copy**. Each computer can keep ten named
 copies. Review the exact entries, exceptions and checks before loading one.
 A load updates the draft and preserves your existing local checks. Review any
-conflicts before selecting **Apply changes**. **Undo draft edit** restores the
-previous draft. Restoring installed entries is a separate action in Recovery.
+conflicts before selecting **Apply changes**. **Undo** and **Redo** move through
+up to 20 draft edits in memory. Closing the app clears this history. Restoring
+installed entries is a separate action in Recovery.
 
 Treat exported JSON as private because it includes your exceptions and checks.
 To compare installed entries with the dashboard, choose **Recovery → Save

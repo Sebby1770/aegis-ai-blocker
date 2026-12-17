@@ -41,7 +41,7 @@ struct SiteChecks: View {
                     .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
                     if !host.isEmpty {
                         let result = workspace.impact.preview(host)
-                        verdict("Browser", blocked: result.browserBlocked, detail: browserReason(result))
+                        verdict("Browser & Safari", blocked: result.browserBlocked, detail: browserReason(result))
                         verdict("Desktop", blocked: result.desktopBlocked, detail: desktopReason(result))
                         if result.differs {
                             Label("Browser blocks extend to subdomains. Desktop uses exact entries and www aliases.", systemImage: "arrow.triangle.branch")

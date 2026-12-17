@@ -1,9 +1,48 @@
 # Aegis for iPhone and iPad
 
-This companion lets you edit a policy and check how the browser extension and
-desktop app would treat sites. It requires iOS or iPadOS 17 or later. It
-cannot filter device traffic, verify that another app is active or install a
-DNS profile. The project builds a developer preview for testing.
+Aegis 0.3 is a developer preview for iOS and iPadOS 17 or later. The app
+includes an optional [Safari content blocker](https://developer.apple.com/documentation/safariservices/creating-a-content-blocker).
+A provisioned build can send your approved rules to Safari. The blocker
+covers HTTP and HTTPS requests in Safari only. It cannot filter other apps,
+install DNS profiles or inspect your browsing history. Policy editing, site
+checks and file transfers work without granting Safari access.
+
+An unsigned build checks the app and its embedded extension. To use the
+blocker you need an installed build with a shared App Group. Aegis reports
+when this group is unavailable and lets you keep editing the draft.
+
+## Apply a policy in Safari
+
+1. Choose a preset on **Policy** or import a policy on **Transfer**. Add sites
+   in **Checks** and resolve any browser conflicts. The Safari preview uses
+   the browser's hostname and subdomain rules.
+2. In the device's **Settings**, find **Safari → Extensions** and enable
+   **Aegis** under content blockers. On devices that group app settings,
+   open **Apps → Safari**. [Apple's Safari extension guide](https://support.apple.com/guide/iphone/get-extensions-iphab0432bf6/ios)
+   explains these controls.
+3. In Aegis, select **Safari → Refresh status → Review changes**. Inspect the
+   additions, removals, exceptions and complete list. Tap **Apply to Safari**.
+   Edits, undo, imports and draft reset never update the extension by themselves.
+4. Check the extension switch and **Reload accepted** date. This confirms
+   Safari accepted the reload at that time. Verify important pages separately
+   and check that content blockers are enabled for those sites. An exception
+   can lift an Aegis block but cannot override a different blocker.
+5. **Clear Safari rules** removes the shared hostnames and asks Safari to
+   load a passive list. To disable the extension directly, switch off Aegis
+   in Safari settings. Disabling the switch leaves the last shared list
+   available if you re-enable it later.
+
+If Safari cannot confirm an update, the approved list stays marked **Reload
+unconfirmed**. Safari may still use a previous list or load the new one when
+re-enabled. Retry after unlocking the device or disable Aegis in Settings.
+Clearing a draft leaves the independent Safari list in place. If a draft
+becomes unreadable, **Manage Safari rules** still allows clearing the list.
+
+The App Group stores only effective block and allow hostnames and the reload
+confirmation time. Site checks and unrelated exceptions stay out of this
+file. The extension builds its own declarative rules from validated hostnames.
+It sends Safari a passive list before the first approval. Learn about the
+[WebKit rule format](https://webkit.org/blog/3476/content-blockers-first-look/).
 
 ## Try a policy
 
@@ -59,6 +98,21 @@ an XcodeGen specification. The name and category list for each preset come from
 the bundled [catalog](../src/data/ai-services.json). Generated service entries
 come from the same file via `npm run generate:rules`.
 
+### Configure a device build
+
+Choose the same Apple development team for **AegisAIBlocker** and
+**SafariBlocker**. Register both bundle IDs and enable the
+[App Groups capability](https://developer.apple.com/documentation/xcode/configuring-app-groups)
+for both targets with the same group. Both targets use `Aegis.entitlements`.
+The project uses `com.sebby1770.AegisAIBlocker`, the extension adds `.Safari`
+and the group is `group.com.sebby1770.AegisAIBlocker`. For another team, set
+`AEGIS_APP_ID` to your registered base ID in the project and in
+`project.yml`. The linked `AEGIS_GROUP` and extension ID follow it. Verify
+the group is included in both provisioning profiles. Build and install the
+app, then complete the Safari steps above.
+
+### Check the preview
+
 Run these checks from the repository root on a Mac with Xcode and Swift 6.
 
 ```sh
@@ -67,9 +121,19 @@ swiftc ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.genera
 output/check-ios
 swiftc -swift-version 6 ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.generated.swift ios/AegisAIBlocker/PolicyWorkspace.swift ios/Tests/WorkspaceChecks.swift -o output/check-workspace
 output/check-workspace
-xcodebuild -project ios/AegisAIBlocker.xcodeproj -scheme AegisAIBlocker -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+bash ios/Tests/verify-safari.sh "$PWD/output/ios-preview"
 ```
 
 The fixtures cover both adapters for every pinned preset and hostname, plus
 import review, validation, exception precedence, AdGuard parity, persistence,
-recovery and undo. A signed distribution build requires Apple provisioning.
+recovery and undo. The Safari check uses a temporary WebKit rule store to
+compile lists, compares the dashboard export and Swift rules, checks 882
+preset outcomes, simulates reload and permission failures, and verifies the
+embedded extension in the unsigned build. It leaves Safari settings alone.
+
+Before distributing a build, test on signed devices. Start with the extension
+disabled. Verify the initial passive state, apply an approved list, confirm
+an allowed subdomain and a blocked sibling, change the draft without applying,
+then clear rules and retest. Repeat after restarting Safari and after changing
+the per-site content blocker setting. These checks exercise Safari itself,
+which the automated compilation fixtures cannot establish.

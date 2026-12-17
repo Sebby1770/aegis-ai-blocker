@@ -20,6 +20,14 @@
       <span id="profile"></span>
       <strong id="count" class="count">—</strong>
       <p id="status-detail" class="status-detail">Waiting for the browser to confirm your rules.</p>
+      <section id="pass-active" aria-label="Temporary access" hidden>
+        <div><span>One-site pass</span><strong id="pass-timer" role="timer"></strong></div>
+        <b id="pass-host"></b>
+        <progress id="pass-progress" aria-label="Pass time elapsed" max="1" value="0"></progress>
+        <p>Exact hostname only. End this pass to edit your rules.</p>
+        <button id="pass-end" type="button">End pass</button>
+      </section>
+      <button id="pass-jump" type="button" hidden>Allow one site temporarily →</button>
       <div class="pause-controls">
         <label class="sr-only" for="pause-duration">Pause duration</label>
         <select id="pause-duration"><option value="5">For 5 minutes</option><option value="15" selected>For 15 minutes</option><option value="60">For 1 hour</option><option value="0">Until I resume</option></select>
@@ -29,6 +37,7 @@
     <div id="error" class="error" role="alert" hidden><p id="error-message"></p><button id="retry" type="button">Retry applying rules</button></div>
     <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
 
+    <p id="pass-feedback" class="notice" role="status"></p>
     <div class="receipt-bar">
       <span id="verification">Checking installed rules…</span>
       <button id="undo" type="button" hidden>Undo last change</button>
@@ -113,6 +122,23 @@
         <button id="example" type="button">Try example</button>
       </div>
       <p id="trace" aria-live="polite">Preview the selected rules locally. Other apps and network filters may still block a site.</p>
+      <form id="pass-editor" hidden>
+        <strong>Temporary access</strong>
+        <p id="pass-scope"></p>
+        <div id="pass-choices">
+          <fieldset>
+            <legend class="sr-only">Pass length</legend>
+            <div class="session-lengths">
+              <label><input type="radio" name="minutes" value="5" checked>5 min</label>
+              <label><input type="radio" name="minutes" value="15">15 min</label>
+              <label><input type="radio" name="minutes" value="30">30 min</label>
+            </div>
+          </fieldset>
+          <button id="pass-start" type="submit" disabled>Allow for 5 min</button>
+          <p>Ends on browser exit. Sleep can delay expiry. Reload after changes.</p>
+        </div>
+        <p id="pass-warning" role="status"></p>
+      </form>
       <div class="actions" id="checks" hidden>
         <button type="button" id="require-work">Must keep working</button>
         <button type="button" id="require-block">Must stay blocked</button>
@@ -129,11 +155,12 @@
       <summary>Import a policy or view proof</summary>
       <p class="exception-hint">Choose an Aegis policy JSON. Review the replacement before applying it. Existing requirements stay on this device.</p>
       <p id="schedule-import" class="exception-hint" hidden>Turn off the weekly schedule before importing a policy or approving a pilot assignment.</p>
+      <p id="pass-import" class="exception-hint" hidden>End your pass to import or approve a policy.</p>
       <p id="session-import" class="exception-hint" hidden>End your focus session before importing a policy or approving a pilot assignment.</p>
       <input id="policy-file" type="file" accept=".json,application/json" aria-label="Choose an Aegis policy">
       <pre id="preview" hidden></pre>
       <button id="apply-import" type="button" hidden>Apply reviewed policy</button>
-      <p class="exception-hint">Last successful Chromium rule readback. This checks the installed rules only. No websites were contacted.</p>
+      <p class="exception-hint">Last successful Chromium rule readback, including any active pass. This checks the installed rules only. No websites were contacted.</p>
       <pre id="receipt"></pre>
       <button id="save-proof" type="button">Save local receipt</button>
       <p class="exception-hint">The file contains the fields above, including fingerprints of your rules. Keep it private.</p>

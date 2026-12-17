@@ -46,6 +46,7 @@ npm run verify
 npm run test:workspace
 npm run test:guided
 npm run test:planner
+npm run test:devices
 npm run test:portable
 npm run test:library
 npm run test:offline
@@ -69,6 +70,11 @@ real administrator prompts, upgrade, removal and recovery for clean test
 machines using [the desktop checklist](../desktop/README.md). See
 [backend verification](backend-pilot.md#local-verification) for the local
 PostgreSQL and Chromium enrollment exercise.
+
+On a Mac with Xcode, run `bash ios/Tests/verify-safari.sh "$(mktemp -d)"`
+to compile the lists with WebKit and check the embedded extension in an
+unsigned build. Follow the [iOS checklist](../ios/README.md) separately
+on a signed test device.
 
 ## Decide whether to expand
 

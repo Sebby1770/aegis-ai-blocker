@@ -118,7 +118,10 @@ export function renderSchedule(activePack, selection, stored, pending, failed) {
   const invalid = !!saved && !plan
   const stale = !!plan && stored.appliedState?.nextChange !== window.next
   const live = window.active && !base.paused
-  locked = !!stored.focusSession
+  const hasPass = !!stored.accessPass || !!stored.passEndsAt
+  locked = !!stored.focusSession || hasPass
+  el('locked').textContent = hasPass ? 'End the access pass before editing the schedule.'
+    : 'End the focus session before editing the schedule.'
   el('locked').hidden = !locked
   blocked = locked || (pending && !failed)
   el('badge').textContent = invalid || (plan && failed) ? 'Check' : !plan ? 'Off' : base.paused ? 'Paused'

@@ -1,5 +1,8 @@
 export function downloadText(name: string, text: string) {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+  downloadBlob(name, new Blob([text], { type: 'text/plain;charset=utf-8' }))
+}
+
+export function downloadBlob(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url

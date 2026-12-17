@@ -1,5 +1,6 @@
 import { ImportPolicy } from './ImportPolicy'
 import { useState } from 'react'
+import { maxDesktopChecks } from './setup'
 import { AlertTriangle, CircleCheck, Plus, X } from 'lucide-react'
 import { canonicalHost } from '../lib/blocklists'
 import type { compileImpact, Requirement } from '../lib/impact'
@@ -11,9 +12,10 @@ type Props = {
   update: (value: RulesSettings) => void
   disabled: boolean
   onEdit: () => void
+  onSetup: () => void
 }
 
-export function Checks({ impact, settings, update, disabled, onEdit }: Props) {
+export function Checks({ impact, settings, update, disabled, onEdit, onSetup }: Props) {
   const [input, setInput] = useState('')
   const [kind, setKind] = useState<Requirement>('mustWork')
   const [error, setError] = useState('')
@@ -22,7 +24,12 @@ export function Checks({ impact, settings, update, disabled, onEdit }: Props) {
   const conflicts = checks.filter((item) => item.verdict !== 'pass')
   return (
     <section className="panel desktop-checks">
-      <h2>What should keep working?</h2>
+      <div className="setup-check-heading">
+        <h2>What should keep working?</h2>
+        <button className="review-button" disabled={disabled} onClick={onSetup}>
+          <Plus size={15} /> Add sites in bulk
+        </button>
+      </div>
       <p>
         Test this policy before applying it. These checks stay on your computer and never create
         exceptions.
@@ -33,7 +40,8 @@ export function Checks({ impact, settings, update, disabled, onEdit }: Props) {
           event.preventDefault()
           const host = canonicalHost(input)
           if (!host) return setError('Enter a hostname or web address.')
-          if (checks.length >= 100) return setError('Remove a check before adding more than 100.')
+          if (checks.length >= maxDesktopChecks)
+            return setError('Remove a check before adding more than 100.')
           if (checks.some((item) => item.host === host))
             return setError('This hostname already has a check. Remove it to change its goal.')
           update({ ...settings, [kind]: [...(settings[kind] ?? []), host] })

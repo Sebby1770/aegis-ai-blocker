@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct AegisAIBlockerApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var safari = SafariController()
     @State private var workspace: PolicyWorkspace? = {
         guard let url = Bundle.main.url(forResource: "ai-services", withExtension: "json"),
               let catalog = try? Catalog.read(url) else { return nil }
@@ -10,13 +12,21 @@ struct AegisAIBlockerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let workspace {
-                ContentView(workspace: workspace)
-            } else {
-                ContentUnavailableView(
-                    "Catalog unavailable", systemImage: "exclamationmark.triangle",
-                    description: Text("The bundled rules could not be verified. Update the companion and try again.")
-                )
+            Group {
+                if let workspace {
+                    ContentView(workspace: workspace, safari: safari)
+                } else {
+                    NavigationStack {
+                        Text("The catalog is unavailable. Update Aegis before editing your policy.")
+                            .padding()
+                        SafariView(controller: safari, workspace: nil)
+                            .navigationTitle("Safari")
+                    }
+                    .tint(.aegis)
+                }
+            }
+            .task(id: scenePhase) {
+                if scenePhase == .active { await safari.refresh() }
             }
         }
     }

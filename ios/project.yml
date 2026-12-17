@@ -6,24 +6,32 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "3"
+    AEGIS_APP_ID: com.sebby1770.AegisAIBlocker
+    AEGIS_GROUP: "group.$(AEGIS_APP_ID)"
+    CODE_SIGN_ENTITLEMENTS: Aegis.entitlements
 targets:
   AegisAIBlocker:
     type: application
     platform: iOS
     sources:
       - AegisAIBlocker
+      - Shared
       - path: ../src/data/ai-services.json
         buildPhase: resources
+    dependencies:
+      - target: SafariBlocker
+        embed: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.sebby1770.AegisAIBlocker
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AEGIS_APP_ID)"
         INFOPLIST_FILE: AegisAIBlocker/Info.plist
         CODE_SIGN_STYLE: Automatic
     info:
       path: AegisAIBlocker/Info.plist
       properties:
+        AegisAppGroup: "$(AEGIS_GROUP)"
         CFBundleDisplayName: Aegis AI Blocker
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
@@ -37,3 +45,26 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+
+  SafariBlocker:
+    type: app-extension
+    platform: iOS
+    sources:
+      - SafariBlocker
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AEGIS_APP_ID).Safari"
+        INFOPLIST_FILE: SafariBlocker/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: SafariBlocker/Info.plist
+      properties:
+        AegisAppGroup: "$(AEGIS_GROUP)"
+        CFBundleDisplayName: Aegis
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.content-blocker
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ContentBlockerRequestHandler"

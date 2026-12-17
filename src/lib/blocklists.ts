@@ -1,3 +1,4 @@
+import { safariRules } from './safari-rules.mjs'
 import { canonicalHost } from '../../extension/hostname.js'
 export { canonicalHost }
 import rulesData from '../data/ai-services.json'
@@ -60,8 +61,6 @@ const header = (name: string) =>
     `# ${rulePack.disclaimer}`,
     '',
   ].join('\n')
-
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function getActiveServices(enabledCategories: Record<string, boolean>, strictMode: boolean) {
   return rulePack.categories.flatMap((category) => {
@@ -171,22 +170,7 @@ export function buildExport(format: ExportFormat, domains: string[], allowed: st
     case 'plain':
       return `${header('Plain domains')}${allowNote}${domains.join('\n')}\n`
     case 'safari':
-      return JSON.stringify(
-        [
-          ...domains.map((domain) => ({
-            trigger: { 'url-filter': `^https?://([^/]+\\.)?${escapeRegex(domain)}(:[0-9]+)?(/|$)` },
-            action: { type: 'block' },
-          })),
-          // ignore-previous-rules must come last: Safari applies the final
-          // matching rule, so this lifts the block for an allowed domain.
-          ...allowed.map((domain) => ({
-            trigger: { 'url-filter': `^https?://([^/]+\\.)?${escapeRegex(domain)}(:[0-9]+)?(/|$)` },
-            action: { type: 'ignore-previous-rules' },
-          })),
-        ],
-        null,
-        2,
-      )
+      return safariRules(domains, allowed)
   }
 }
 

@@ -716,12 +716,12 @@ button:disabled {
 }
 
 @media (max-width: 850px) {
-   .aegis-dashboard .nav-list { grid-template-columns: repeat(4, minmax(0,1fr)) }
-  .aegis-dashboard .nav-list[data-pilot='true'] { grid-template-columns: repeat(3, minmax(0,1fr)) }
+  .aegis-dashboard .nav-list { grid-template-columns: repeat(3, minmax(0,1fr)) }
+  .aegis-dashboard .nav-list[data-pilot='true'] { grid-template-columns: repeat(5, minmax(0,1fr)) }
   .aegis-dashboard .nav-item {padding-inline: 3px; gap: 5px}
 }
 @media (max-width: 560px) {
-  .aegis-dashboard .nav-list {grid-template-columns: repeat(4,minmax(0,1fr))}
+  .aegis-dashboard .nav-list[data-pilot='true'] {grid-template-columns: repeat(2,minmax(0,1fr))}
   .aegis-dashboard .nav-item {min-height: 40px; padding: 6px 1px; line-height: 1.25}
 }
 

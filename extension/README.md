@@ -10,6 +10,18 @@ The first policy is Strict no-AI. Pick a preset, or import a v1 Aegis JSON backu
 
 Choose **Must keep working** or **Must stay blocked** to check the candidate policy and future updates. These are tests only. A failed check keeps the previous browser rules and lets you review exceptions or discard pending edits. A pause keeps explicit custom blocks in place. Timed pauses recover on browser startup. An assertion that would fail during a pause or after resuming prevents that change.
 
+## One-site passes
+
+1. Choose **Allow one site temporarily**. Paste a blocked URL under **Check a site**. Aegis shows the exact hostname and any parent block without visiting the site.
+2. Choose **5**, **15** or **30 min** and review the scope. For example, a pass for `www.example.com` allows HTTP and HTTPS requests to that hostname on any port, from any tab. It leaves `example.com`, `api.example.com` and `news.www.example.com` unchanged. A site can still need other blocked hosts to work.
+3. Select **Allow for … min** and reload the page. The toolbar shows **1×**. Open Aegis to check the countdown or **End pass** early. Reload affected tabs after the pass ends. Already loaded content can remain visible.
+
+A pass needs a verified, running policy. Aegis refuses passes for **Must stay blocked** names and their descendants, during a focus session, while pairing or connected to a pilot, or across a weekly schedule change. End the current pass before starting another, editing your rules, importing, using undo or starting a session.
+
+The original blocking rules stay installed. Aegis adds one [Chromium session rule](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest) and keeps the hostname in browser-session storage. Closing the popup leaves the timer running. Quitting the browser ends the pass. Only the deadline and an updated rule receipt are written to local settings. No URL paths or queries are saved. The receipt fingerprint includes the temporary rule, so compare again after the pass ends.
+
+Chromium can [delay alarms](https://developer.chrome.com/docs/extensions/reference/api/alarms), particularly during sleep. Open the popup after waking to recheck access. Aegis attempts to remove an overdue, unverified or conflicting pass and checks the browser rules again. If removal is unconfirmed, use **Retry applying rules** or quit and reopen the browser.
+
 ## Focus sessions
 
 1. Open **Focus session**. Choose 25, 50 or 90 minutes. Select a preset to add to the current policy, or choose **Only my extra sites**.
@@ -33,7 +45,7 @@ The schedule follows the computer's local clock. Skipped local minutes do not oc
 
 ## Check and recover
 
-After a change Aegis reads Chromium's dynamic rules back and compares every semantic field against the candidate. The popup provides an exportable local receipt containing the revision, check time, kind, pack version, pack fingerprint and installed rule fingerprint. Protect these fingerprints as potentially identifying information. Readback establishes the installed dynamic rules for this extension profile. Use a separate controlled request to confirm an actual connection. Existing tabs may need reloading.
+After a change Aegis reads Chromium's dynamic and session rules back and compares every semantic field against the candidate. The popup provides an exportable local receipt containing the revision, check time, kind, pack version, pack fingerprint and installed rule fingerprint. Protect these fingerprints as potentially identifying information. Readback establishes the installed rules for this extension profile. Use a separate controlled request to confirm an actual connection. Existing tabs may need reloading.
 
 **Undo last change** recompiles the previous snapshot for the same pack, checks the expected fingerprint and records a new revision after readback. Expired pauses cannot be restored. On failed readback or a status write error, Aegis attempts to restore and recheck the earlier browser rules. If it cannot verify them the popup reports uncertainty. **Retry** reconciles the selected policy with the browser.
 

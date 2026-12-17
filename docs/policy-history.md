@@ -56,3 +56,12 @@ file with the saved preferences and current rule pack. A valid export license
 is required. An optional `format` overrides the saved file format. The saved
 strict-mode choice applies automatically, so combining `policyId` with
 `strict` returns 400. Missing or inaccessible copies return 404.
+
+For a ZIP, use `GET /api/export?policyId=<uuid>&kit=hosts,safari`. Choose
+one or more distinct values from `adguard`, `hosts`, `dnsmasq`, `plain`
+and `safari`, separated by commas without spaces. Combining `kit` with
+`format` or `metadata` returns 400. The archive uses a fixed file order and
+includes `manifest.json` and `SHA256SUMS.txt`. Its ETag identifies the
+entire ZIP. A strong `If-Match` for different bytes returns 412.
+The dashboard checks each format against local site requirements before
+requesting a kit. Direct API callers must check suitability independently.

@@ -20,10 +20,116 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true })
   await page.getByText('Preview mode · no system changes').waitFor()
   assert.equal(
-    await page.evaluate(async () => (await window.aegisDesktop.getStatus()).demo),
+    await page.evaluate(
+      async () => (await window.aegisDesktop.getStatus()).demo,
+    ),
     true,
   )
+  const preferences = () =>
+    page.evaluate(() =>
+      JSON.parse(localStorage.getItem('aegis.desktop.preferences.v1')),
+    )
+  const shot = async (name) => {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.screenshot({
+      path: 'output/playwright/desktop-' + name + '.png',
+      fullPage: true,
+      scale: 'css',
+      animations: 'disabled',
+      style: '.toast {visibility:hidden}',
+    })
+  }
+  const fit = async () => {
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    )
+    assert.ok(
+      overflow <= 0,
+      'Desktop content exceeds the window by ' + overflow + 'px',
+    )
+  }
+  await mkdir('output/playwright', { recursive: true })
+  const initial = await preferences()
+  await button('Set up step by step').click()
+  const choose = (name) =>
+    page.locator('.setup-goals button').filter({ hasText: name }).click()
+  await choose('Focus')
+  await shot('setup')
+  await button('Choose sites').click()
+  const work = page.getByRole('textbox', { name: 'Keep working' })
+  const block = page.getByRole('textbox', { name: 'Keep blocked' })
+  await page.getByText('Find sites by service name').click()
+  await page.getByLabel('Find a service').fill('anthropic.com')
+  await button('Keep blocked for Anthropic Claude').click()
+  await shot('sites')
+  assert.deepEqual((await block.inputValue()).split('\n'), [
+    'claude.ai',
+    'console.anthropic.com',
+    'anthropic.com',
+  ])
+  await page.getByText('Find sites by service name').click()
+  await button('Clear entries').click()
+  await work.fill('chatgpt.com\ninvalid')
+  await button('Review draft').click()
+  await page.getByText(/Keep working line 2/).waitFor()
+  await work.fill('chatgpt.com')
+  await block.fill('chatgpt.com')
+  await button('Review draft').click()
+  await page.getByText(/has opposing checks/).waitFor()
+  await block.fill('www.chatgpt.com')
+  await button('Review draft').click()
+  await page.getByText(/No safe automatic fix/).waitFor()
+  assert.equal(await button('Preview fixes').count(), 0)
+  assert.ok(await button('Save draft').isDisabled())
+  await button('Edit sites').click()
+  await work.fill('https://chatgpt.com/private?token=dropped\napi.openai.com')
+  await block.fill('extra.example\nclaude.ai')
+  await button('Review draft').click()
+  assert.ok(await button('Save draft').isDisabled())
+  await button('Show conflicts only').click()
+  assert.equal(await page.locator('.setup-checks details').count(), 2)
+  await button('Preview fixes').click()
+  await page.getByText('All desktop checks match with these fixes').waitFor()
+  assert.equal(await page.locator('.setup-checks details').count(), 4)
+  await shot('review')
+  await page.getByText(/Compared with your draft/).click()
+  await page
+    .getByLabel('Compared with your draft')
+    .getByText('+ Block www.extra.example', { exact: true })
+    .waitFor()
+  await page
+    .getByText('− Remove block for chatgpt.com', { exact: true })
+    .waitFor()
+  await button('Remove fixes').click()
+  assert.ok(await button('Save draft').isDisabled())
+  await button('Preview fixes').click()
+  assert.deepEqual(await preferences(), initial)
+  await button('Save and review installation').click()
+  await page.getByRole('dialog').getByText('Review hostnames').waitFor()
+  assert.equal(
+    (await page.evaluate(() => window.aegisDesktop.getStatus())).enabled,
+    false,
+  )
+  await button('Close review').click()
+  const prepared = await preferences()
+  assert.deepEqual(prepared.allowDomains, ['chatgpt.com'])
+  assert.deepEqual(prepared.blockDomains, ['extra.example'])
+  assert.deepEqual(prepared.mustWork, ['chatgpt.com', 'api.openai.com'])
+  assert.deepEqual(prepared.mustBlock, ['extra.example', 'claude.ai'])
+  assert.doesNotMatch(JSON.stringify(prepared), /private|dropped|token=/)
+  await button('Undo draft edit').click()
+  assert.deepEqual(await preferences(), initial)
+  await button('Redo draft edit').click()
+  assert.deepEqual(await preferences(), prepared)
+  await button('Policy checks').click()
+  await button('Add sites in bulk').click()
+  await page.getByText('Your existing checks (4)').waitFor()
+  await work.fill('private-marker.example')
+  await button('Cancel setup').click()
+  assert.deepEqual(await preferences(), prepared)
+  await button('Undo draft edit').click()
   await button('Focus').click()
+  assert.ok(await button('Redo draft edit').isDisabled())
   await button('Customize').click()
   const categories = page.getByRole('dialog')
   await categories.getByRole('checkbox', { name: 'AI APIs' }).check()
@@ -51,7 +157,9 @@ try {
   await button('Library').click()
   await button('Review Work').waitFor()
   await button('Policy checks').click()
-  await page.getByText('6 catalog differences with the browser extension').waitFor()
+  await page
+    .getByText('6 catalog differences with the browser extension')
+    .waitFor()
   await page.getByLabel('Hostname to test').fill('https://chatgpt.com/private')
   await button('Add check').click()
   assert.ok(await button('Turn protection on').isDisabled())
@@ -63,7 +171,9 @@ try {
       buffer,
     })
   await upload(Buffer.alloc(256 * 1024 + 1))
-  await page.getByText('Choose a policy backup no larger than 256 KB.').waitFor()
+  await page
+    .getByText('Choose a policy backup no larger than 256 KB.')
+    .waitFor()
   const settings = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('aegis.desktop.preferences.v1')),
   )
@@ -94,7 +204,9 @@ try {
   )
   await upload(data)
   await button('Replace draft').click()
-  await page.getByText('Draft imported. Installed rules are unchanged.').waitFor()
+  await page
+    .getByText('Draft imported. Installed rules are unchanged.')
+    .waitFor()
   const draft = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('aegis.desktop.preferences.v1')),
   )
@@ -128,7 +240,10 @@ try {
   assert.ok(stale.error && stale.revision === active.revision)
   await button('Library').click()
   await save('Study')
-  assert.equal(await page.getByText('Matches draft', { exact: true }).count(), 1)
+  assert.equal(
+    await page.getByText('Matches draft', { exact: true }).count(),
+    1,
+  )
   await mkdir('output/playwright', { recursive: true })
   await page.screenshot({
     path: 'output/playwright/desktop-library.png',
@@ -324,15 +439,47 @@ try {
     ),
     file.settings,
   )
+  // A later status read invalidates the proposed installation diff even if
+  // the local draft stayed untouched. A review never adjusts installed rules.
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setSize(760, 620),
+  )
+  await page.waitForFunction(() => window.innerWidth <= 760)
+  await button('Guided setup').click()
+  await fit()
+  await button('Choose sites').click()
+  await fit()
+  await block.fill('a'.repeat(60) + '.' + 'b'.repeat(47) + '.example')
+  await button('Review draft').click()
+  await button('Preview fixes').click()
+  await fit()
+  await changeOutsideApp([...active.domains, 'changed-again.example'])
+  await page.getByText(/installed rules changed. Go back/).waitFor()
+  assert.ok(await button('Save draft').isDisabled())
+  assert.equal(await button('Save and review installation').count(), 0)
+  await button('Edit sites').click()
+  await button('Review draft').click()
+  await button('Preview fixes').click()
+  await button('Save draft').click()
+  assert.equal(
+    (
+      await page.evaluate(() => window.aegisDesktop.getStatus())
+    ).domains.includes('changed-again.example'),
+    true,
+  )
+  await button('Undo draft edit').click()
+  assert.deepEqual(await preferences(), file.settings)
   await button('Recovery').click()
   await button('Forget snapshot').click()
   assert.equal(
-    await page.evaluate(() => localStorage.getItem('aegis.desktop.recovery.v1')),
+    await page.evaluate(() =>
+      localStorage.getItem('aegis.desktop.recovery.v1'),
+    ),
     null,
   )
   assert.deepEqual(errors, [])
   console.log(
-    'Desktop demo passed local library, JSON import/export, conflict, stale edit, readback, draft undo, recovery, automatic refresh, drift detection, summary privacy and manual repair.',
+    'Desktop demo passed guided setup, service search, reviewed fixes, draft redo, stale setup, local library, JSON import/export, conflict, stale edit, readback, draft undo, recovery, automatic refresh, drift detection, summary privacy and manual repair.',
   )
 } finally {
   await app?.close()

@@ -10,6 +10,8 @@ const [run, bench, catalog, desktop, mobile, pilot, guide, confirmed, mobileGuid
   image('setup-review'), image('setup-receipt'), image('setup-mobile'),
 ])
 const planner = await image('planner')
+const devices = await image('devices')
+const pass = 'data:image/png;base64,' + (await readFile('output/playwright/extension-pass.png', 'base64'))
 const session = 'data:image/png;base64,' + (await readFile('output/playwright/extension-session.png', 'base64'))
 const escape = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
@@ -81,6 +83,14 @@ to explore a stricter policy. The comparison runs entirely on your device.</p>
 <figcaption>Extension · Temporary blocks can expire or be ended early</figcaption></figure></div>
 <aside>In a separate Chromium test a temporary rule blocked a test hostname during the session.
 The hostname was reachable again after both manual completion and simulated expiry.</aside></section>
+<section><small>Device center &nbsp; / &nbsp; Local review</small>
+<h2>See what changed on each device</h2>
+<p>Drop receipts from the browser extension and desktop app into Device center. Compare their rule fingerprints to the current draft. These example receipts are synthetic. Real receipts record a point in time and cannot prove ongoing protection.</p>
+<div class="screens"><figure><img src="${devices}" alt="Device center with matching and outdated example receipts">
+<figcaption>Device center · Review up to twelve receipts locally</figcaption></figure>
+<figure><img src="${pass}" alt="Active temporary pass for one hostname in a test browser">
+<figcaption>Extension · Access for one exact site can be revoked early</figcaption></figure></div>
+<aside>Chromium can defer expiry alarms while the computer sleeps. Closing the browser ends a pass.</aside></section>
 <section><small>01 &nbsp; / &nbsp; Dashboard prediction</small>
 <h2>Find the rule behind the conflict</h2>
 <p>Start at the inherited block. Focus covers openai.com and its subdomains in the browser.

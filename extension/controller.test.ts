@@ -10,24 +10,34 @@ import { sanitizePack } from './pack-validate.js'
 import { readSchedule, scheduleWindow } from './schedule.js'
 import pack from './rules/pack.json'
 
-type Rule = { id: number; condition?: { urlFilter: string }; action?: { type: string } }
+type Rule = { id: number; condition?: { urlFilter?: string; regexFilter?: string }; action?: { type: string } }
 
 function browser(initial: Record<string, unknown> = {}) {
   const data = { ...initial }
   let rules: Rule[] = []
+  let temporary: Rule[] = []
+  const memory: Record<string, unknown> = {}
   const api = {
-    storage: { local: {
+    storage: { session: {
+      get: vi.fn(async (defaults: object) => ({ ...defaults, ...memory })),
+      set: vi.fn(async (values: object) => { Object.assign(memory, values) }),
+      remove: vi.fn(async (key: string) => { delete memory[key] }),
+    }, local: {
       get: vi.fn(async (defaults: Record<string, unknown>) => Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => [key, key in data ? data[key] : fallback]))),
       set: vi.fn(async (values: Record<string, unknown>) => { Object.assign(data, values) }),
     } },
     declarativeNetRequest: {
+      getSessionRules: vi.fn(async () => temporary),
+      updateSessionRules: vi.fn(async ({ addRules, removeRuleIds }: { addRules: Rule[]; removeRuleIds: number[] }) => {
+        temporary = [...temporary.filter(rule => !removeRuleIds.includes(rule.id)), ...addRules]
+      }),
       getDynamicRules: vi.fn(async () => rules),
       updateDynamicRules: vi.fn(async ({ addRules }: { addRules: Rule[]; removeRuleIds: number[] }) => { rules = addRules }),
     },
     alarms: { create: vi.fn(async () => {}), clear: vi.fn(async () => true) },
     action: { setBadgeText: vi.fn(async () => {}), setBadgeBackgroundColor: vi.fn(async () => {}) },
   }
-  return { api, data, rules: () => rules }
+  return { api, data, rules: () => rules, passes: () => temporary, memory }
 }
 
 const bundled = async () => pack
@@ -652,5 +662,183 @@ describe('timed focus sessions', () => {
     expect((await controller.setSession({ action: 'end', endsAt: 30 })).ok).toBe(true)
     expect(data.focusSession).toBeNull()
     expect(data.enforcementStatus).toEqual('applied')
+  })
+})
+
+describe('one-site access passes', () => {
+  const start = { action: 'start', host: 'www.access.test', minutes: 15, revision: 1 }
+  const initial = { blockDomains: ['access.test'] }
+  const duration = 15 * 60_000
+  const alarm = 'aegis-access-pass'
+
+  async function setup(overrides: Record<string, unknown> = {}, at = 1000) {
+    const env = browser({ ...initial, ...overrides })
+    const paired = vi.fn(async () => false)
+    let current = at
+    const options = { now: () => current, loadBundled: bundled, paired }
+    const create = () => createController(env.api, options)
+    const controller = create()
+    const result = await controller.start()
+    expect(result.ok).toBe(true)
+    return { ...env, controller, create, paired, before: result.receipt, setTime: (n: number) => { current = n } }
+  }
+
+  it.each([5, 15, 30])('allows only the exact HTTP(S) hostname for %i minutes, ignoring popup deadlines', async minutes => {
+    const { controller, data, api, memory, rules, passes, before } = await setup()
+    const baseline = structuredClone(rules())
+    const result = await controller.setPass({ ...start, minutes, endsAt: 1e14 })
+    const endsAt = 1000 + minutes * 60_000
+    expect(result.ok).toBe(true)
+    expect(memory.accessPass).toEqual({ host: start.host, startedAt: 1000, endsAt, revision: 2, minutes })
+    expect(api.alarms.create).toHaveBeenCalledWith(alarm, { when: endsAt, periodInMinutes: 1 })
+    expect(result.receipt).toMatchObject({ kind: 'pass', revision: 2 })
+    expect(result.receipt.digest).not.toBe(before.digest)
+    expect(JSON.stringify(data)).not.toContain(start.host)
+    expect(rules()).toEqual(baseline)
+    expect(passes()).toHaveLength(1)
+    const rule = passes()[0]!
+    expect(rule.action).toEqual({ type: 'allow' })
+    const matches = new RegExp(rule.condition!.regexFilter!)
+    for (const url of ['http://www.access.test/', 'https://www.access.test:83/x?q=a']) expect(url).toMatch(matches)
+    for (const url of ['http://access.test/', 'http://z.www.access.test/', 'http://www.access.test.foo/',
+      'http://www.access.test@other.site/', 'http://wwwXaccess.test/', 'ftp://www.access.test/', 'https://fake.test/www.access.test/'])
+      expect(url).not.toMatch(matches)
+    const ended = await controller.setPass({ action: 'end', revision: 2 })
+    expect(ended.receipt).toMatchObject({ kind: 'pass', revision: 3, digest: before.digest })
+    expect(data.passEndsAt).toBe(null)
+    expect(memory.accessPass).toBeUndefined()
+    expect(api.alarms.clear).toHaveBeenCalledWith(alarm)
+    expect(passes()).toEqual([])
+    expect(data.previousState).toBeNull()
+  })
+
+  it.each([
+    { host: 'https://www.access.test/private' }, { host: '*.access.test' }, { host: 'notblocked.test' },
+    { host: null }, { minutes: 0 }, { minutes: 60 }, { revision: 99 }, { action: 'extend' },
+  ])('rejects stale or invalid approval %j', async overrides => {
+    const { controller, data, passes, before } = await setup()
+    expect((await controller.setPass({ ...start, ...overrides })).ok).toBe(false)
+    expect(data.receipt).toEqual(before)
+    expect(passes()).toEqual([])
+  })
+
+  it('rejects must-block names and descendants, paused settings, active focus and paired profiles', async () => {
+    for (const overrides of [
+      { mustBlock: [start.host] }, { mustBlock: ['access.test'] }, { paused: true },
+      { focusSession: { policyId: null, domains: ['extra.test'], startedAt: 1000, endsAt: 100000 } },
+    ]) {
+      const { controller, passes } = await setup(overrides)
+      expect((await controller.setPass(start)).ok).toBe(false)
+      expect(passes()).toEqual([])
+    }
+    const { controller, paired, passes } = await setup()
+    paired.mockResolvedValue(true)
+    expect((await controller.setPass(start)).error).toContain('pilot')
+    expect(passes()).toEqual([])
+  })
+
+  it('retains a verified session after worker suspension without reissuing, ends on the deadline and rejects old popups', async () => {
+    const { controller, create, api, passes, before, setTime } = await setup()
+    const [opened, duplicate] = await Promise.all([controller.setPass(start), controller.setPass(start)])
+    expect(opened.ok).toBe(true)
+    expect(duplicate.ok).toBe(false)
+    expect((await controller.setPass({ action: 'end', revision: 1 })).ok).toBe(false)
+    expect((await controller.setSession({ action: 'start', policyId: null, domains: ['extra.test'], minutes: 25 })).ok).toBe(false)
+    expect((await controller.setSchedule(null)).ok).toBe(false)
+    expect((await controller.importPolicy('{}')).error).toContain('access pass')
+    expect((await controller.undo()).error).toContain('access pass')
+    setTime(1000 + duration - 1)
+    const checked = await create().reconcile()
+    expect(checked.receipt.digest).toBe(opened.receipt.digest)
+    expect(checked.receipt.revision).toBe(opened.receipt.revision)
+    expect(passes()).toHaveLength(1)
+    expect(api.declarativeNetRequest.updateSessionRules).toHaveBeenCalledTimes(1)
+    setTime(1000 + duration)
+    expect((await create().reconcile()).receipt.digest).toBe(before.digest)
+    expect(passes()).toEqual([])
+    expect((await create().reconcile()).receipt.revision).toBe(3)
+  })
+
+  it('never reinstalls a missing, expired, time-shifted, tampered or unclaimed session rule', async () => {
+    for (const reason of ['clock', 'expired', 'missing', 'altered', 'orphan', 'exit', 'tampered', 'pilot', 'check', 'focus']) {
+      const { controller, data, paired, memory, create, passes, before, setTime } = await setup()
+      await controller.setPass(start)
+      if (reason === 'clock') setTime(999)
+      if (reason === 'expired') setTime(1000 + duration + 5000)
+      if (reason === 'missing' || reason === 'exit') passes().length = 0
+      if (reason === 'altered') passes()[0]!.condition!.regexFilter = '.*'
+      if (reason === 'orphan' || reason === 'exit') delete memory.accessPass
+      if (reason === 'tampered') memory.accessPass = { ...start, startedAt: 2000, endsAt: duration + 2000 }
+      if (reason === 'pilot') paired.mockResolvedValue(true)
+      if (reason === 'check') data.mustBlock = [start.host]
+      if (reason === 'focus') data.focusSession = { domains: ['extra.test'], policyId: null, startedAt: 1000, endsAt: 3000 }
+      const restored = await create().start()
+      expect(passes(), reason).toEqual([])
+      expect(memory.accessPass, reason).toBeUndefined()
+      expect(restored.ok, reason).toBe(true)
+      if (reason !== 'focus') expect(restored.receipt.digest, reason).toBe(before.digest)
+    }
+  })
+
+  it('refuses a deadline across the next schedule change and returns to the correct preset on wake', async () => {
+    const monday = new Date(2026, 11, 14, 8, 49).getTime()
+    const focusSchedule = { days: [1], start: '09:00', end: '17:00', policyId: 'focus' }
+    const { controller, data, passes, setTime } = await setup({ focusSchedule }, monday)
+    expect((await controller.setPass(start)).error).toContain('schedule change')
+    expect((await controller.setPass({ ...start, minutes: 5 })).ok).toBe(true)
+    setTime(monday + duration)
+    expect((await controller.reconcile()).ok).toBe(true)
+    expect(passes()).toEqual([])
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'focus' })
+  })
+
+  it('retains undo of the last permanent policy change across a temporary pass', async () => {
+    const { controller, data, before } = await setup()
+    data.activePolicyId = 'focus'
+    const updated = await controller.apply()
+    const pass = await controller.setPass({ ...start, revision: updated.receipt.revision })
+    await controller.setPass({ action: 'end', revision: pass.receipt.revision })
+    expect((await controller.undo(updated.receipt.revision)).error).toContain('Browser rules changed')
+    expect((await controller.importPolicy('{}', updated.receipt.revision)).error).toContain('Browser rules changed')
+    expect((await controller.undo()).receipt.digest).toBe(before.digest)
+  })
+
+  it('cancels grants on alarm, session write, update, readback, durable save or concurrent edit failures', async () => {
+    for (const reason of ['alarm', 'temporary', 'update', 'readback', 'save', 'edit', 'pilot']) {
+      const { controller, api, memory, paired, passes, data, before } = await setup()
+      const dnr = api.declarativeNetRequest
+      const error = new Error('Failure')
+      if (reason === 'alarm') api.alarms.create.mockRejectedValueOnce(error)
+      if (reason === 'temporary') api.storage.session.set.mockRejectedValueOnce(error)
+      if (reason === 'update') dnr.updateSessionRules.mockRejectedValueOnce(error)
+      if (reason === 'readback') dnr.getSessionRules.mockResolvedValueOnce([]).mockResolvedValueOnce([])
+      if (reason === 'save') api.storage.local.set.mockRejectedValueOnce(error)
+      if (reason === 'pilot') paired.mockResolvedValueOnce(false).mockResolvedValue(true)
+      if (reason === 'edit') {
+        const update = dnr.updateSessionRules.getMockImplementation()!
+        dnr.updateSessionRules.mockImplementationOnce(async options => {
+          await update(options)
+          data.mustBlock = [start.host]
+        })
+      }
+      expect((await controller.setPass(start)).ok, reason).toBe(false)
+      expect(passes(), reason).toEqual([])
+      expect(data.receipt, reason).toEqual(before)
+      expect(data.enforcementStatus, reason).toBe('error')
+      expect(memory.accessPass, reason).toBeUndefined()
+      expect((await controller.apply()).ok, reason).toBe(true)
+    }
+  })
+
+  it('warns and retries when the browser refuses to remove a pass at expiry', async () => {
+    const { controller, api, data, passes, setTime, before } = await setup()
+    await controller.setPass(start)
+    setTime(1000 + duration)
+    api.declarativeNetRequest.updateSessionRules.mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error())
+    expect((await controller.reconcile()).error).toContain('removal unconfirmed')
+    expect(data.enforcementStatus).toBe('error')
+    expect(api.alarms.create).toHaveBeenLastCalledWith(alarm, { when: 1000 + duration + 60000, periodInMinutes: 1 })
+    expect((await controller.reconcile()).receipt.digest).toBe(before.digest)
+    expect(passes()).toEqual([])
   })
 })

@@ -44,7 +44,7 @@ const platforms = [
   {
     title: 'Mac & Windows',
     Icon: Laptop,
-    body: 'Choose a policy and approve the system prompt. Diagnostics shows you which rules are installed and flags unexpected changes.',
+    body: 'Choose a policy, list the sites you need and preview fixes. Review the changes before approving the system prompt.',
     detail:
       'Turn protection off before uninstalling. A VPN or custom DNS can bypass these rules.',
     link: 'See desktop previews',
@@ -53,7 +53,7 @@ const platforms = [
   {
     title: 'Chrome, Edge & Brave',
     Icon: Globe,
-    body: 'Block sites and their subdomains inside your browser. Start a focus session for 25, 50 or 90 minutes. Your usual schedule resumes when it ends.',
+    body: 'Start a focus session for 25, 50 or 90 minutes. Outside a session, allow one site for 5, 15 or 30 minutes.',
     detail:
       'The extension has its own settings. Custom blocks stay on during a pause.',
     link: 'See browser setup',
@@ -62,7 +62,7 @@ const platforms = [
   {
     title: 'Safari & home networks',
     Icon: Router,
-    body: 'Download rules for a compatible Safari blocker, DNS filter or router. Review individual domains before importing them.',
+    body: 'Select one or more compatible formats for your Safari blocker, DNS filter or router. Aegis verifies the ZIP before saving it.',
     detail:
       'Downloads require a lifetime license. Your network rules apply to devices using that DNS resolver.',
     link: 'Explore rule downloads',
@@ -312,6 +312,9 @@ export function Landing() {
           <div>
             <p className="home-label">Installation</p>
             <h2 id="home-platforms-title">Where do you want to block AI?</h2>
+            <Link className="home-inline" to="/app/devices">
+              Check installed rules in Device center <ArrowRight size={16} aria-hidden />
+            </Link>
           </div>
           <div className="home-choices">
             {platforms.map(({ title, body, detail, link, to, Icon }, index) => (

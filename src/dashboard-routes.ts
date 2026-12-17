@@ -2,6 +2,7 @@
 // sidebar link can start loading its page before a click.
 export const dashboardRoutes = {
   '/app': () => import('./pages/dashboard/Setup').then((m) => ({ default: m.Setup })),
+  '/app/devices': () => import('./pages/dashboard/Devices').then((m) => ({ default: m.Devices })),
   '/app/planner': () => import('./pages/dashboard/PlannerPage').then((m) => ({ default: m.PlannerPage })),
   '/app/setup': () => import('./pages/dashboard/GuidedSetup').then((m) => ({ default: m.GuidedSetup })),
   '/app/impact': () => import('./pages/dashboard/Impact').then((m) => ({ default: m.Impact })),

@@ -1,0 +1,64 @@
+.export-kit {
+  padding: 15px 0;
+  border-top: 1px solid #dce5dc;
+  margin-top: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #183f30;
+}
+.export-kit summary {
+  cursor: pointer;
+  font-weight: 620;
+}
+.export-kit summary svg {
+  vertical-align: middle;
+  margin: 0 6px;
+}
+.export-kit p,
+.export-kit small {
+  display: block;
+  max-width: 72ch;
+  color: #52695e;
+  font-size: 13px;
+}
+.export-kit fieldset {
+  padding: 0;
+  border: 0;
+  margin: 14px 0 0;
+  min-width: 0;
+}
+.export-kit legend {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 0 6px;
+}
+.export-kit label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+  padding: 9px 0;
+  border-top: 1px solid #e6ebe6;
+}
+.export-kit input {
+  margin: 0;
+  accent-color: #205439;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  align-self: flex-start;
+  margin-top: 3px;
+}
+.export-kit input:disabled + span small {
+  color: #97500c;
+}
+.export-kit label:has(input:disabled) {
+  cursor: default;
+}
+.export-kit button {
+  margin-top: 10px;
+}
+.export-kit button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

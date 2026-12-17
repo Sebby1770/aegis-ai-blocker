@@ -67,14 +67,14 @@ jobs:
       - name: Run desktop demo without elevation
         if: runner.os == 'macOS' && matrix.arch == 'arm64'
         run: node scripts/test-desktop-demo.mjs
-      - name: Check Swift rule fixtures and build the companion
+      - name: Check Swift and WebKit rules and verify the embedded Safari blocker
         if: runner.os == 'macOS' && matrix.arch == 'arm64'
         run: |
           swiftc ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.generated.swift ios/Tests/main.swift -o "$RUNNER_TEMP/check-ios"
           "$RUNNER_TEMP/check-ios"
           swiftc -swift-version 6 ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.generated.swift ios/AegisAIBlocker/PolicyWorkspace.swift ios/Tests/WorkspaceChecks.swift -o "$RUNNER_TEMP/check-workspace"
           "$RUNNER_TEMP/check-workspace"
-          xcodebuild -project ios/AegisAIBlocker.xcodeproj -scheme AegisAIBlocker -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+          bash ios/Tests/verify-safari.sh "$RUNNER_TEMP/aegis-safari"
       - run: node scripts/build-desktop-recovery.mjs
       - run: npm run package:extension
       - run: npx electron-builder --config electron-builder.yml --publish never ${{ matrix.args }}

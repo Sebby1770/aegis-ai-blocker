@@ -1,3 +1,4 @@
+import { openPilotStore } from './pilot-store.js'
 import { loadActivePack } from './controller.js'
 import { inspectPolicy } from './enforce.js'
 import { importPolicy } from './state.js'
@@ -8,13 +9,7 @@ const encode = (bytes) =>
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '')
-const db = await new Promise((resolve, reject) => {
-  const request = indexedDB.open('aegis-pilot', 1)
-  request.onupgradeneeded = () => request.result.createObjectStore('profile')
-  request.onerror = () => reject(request.error)
-  request.onsuccess = () => resolve(request.result)
-})
-
+const db = await openPilotStore()
 // IndexedDB stores a structured clone of the non-exportable key. Never
 // serialize the signing key into a backup or synchronized browser storage.
 async function profileStore(operation) {
@@ -45,6 +40,11 @@ async function save(next) {
   proposal = null
   el('approval').value = ''
   render()
+  // The user could have approved a pass while the pairing request was in flight.
+  if (next && (await chrome.storage.session.get('accessPass')).accessPass) {
+    const result = await chrome.runtime.sendMessage({ type: 'aegis:reconcile' })
+    if (!result?.ok) throw new Error('Review temporary access in the Aegis popup before continuing.')
+  }
 }
 
 async function send(command, identity = profile) {
@@ -94,6 +94,8 @@ function on(id, operation) {
 }
 
 on('begin', async () => {
+  if ((await chrome.storage.session.get('accessPass')).accessPass)
+    return 'End the access pass in the Aegis popup before pairing.'
   const url = new URL(el('origin').value.trim())
   if (
     (url.protocol !== 'https:' &&
@@ -151,7 +153,9 @@ on('check', async () => {
   el('conflicts').textContent = ''
   render()
   const pack = await loadActivePack(chrome)
-  const local = await chrome.storage.local.get(['mustWork', 'mustBlock', 'focusSchedule', 'focusSession'])
+  const local = await chrome.storage.local.get(['mustWork', 'mustBlock', 'focusSchedule', 'focusSession', 'receipt'])
+  if ((await chrome.storage.session.get('accessPass')).accessPass)
+    return 'End the access pass in the Aegis popup, then check again.'
   if (local.focusSession) return 'End your focus session in the Aegis popup, then check again.'
   if (local.focusSchedule) return 'Turn off the weekly schedule in the Aegis popup, then check again.'
   const state = importPolicy(JSON.stringify(data.backup), pack, local)
@@ -167,13 +171,14 @@ on('check', async () => {
   el('conflicts').textContent = conflicts
     .map((c) => c.host + (c.key === 'mustWork' ? ' must stay available.' : ' must stay blocked.'))
     .join(' ')
+  proposal.localRevision = local.receipt?.revision
   proposal.ready = conflicts.length === 0
   return proposal.ready ? 'Ready for review. No changes yet.' : 'Resolve local conflicts before applying.'
 })
 
 async function decide(approve) {
   if (!proposal || (approve && !proposal.ready)) return 'Review a proposal first.'
-  const { revision, backup } = proposal
+  const { revision, backup, localRevision } = proposal
   proposal = null
   render()
   // Confirm the assignment is still current at approval time.
@@ -182,7 +187,7 @@ async function decide(approve) {
     return 'The assignment changed. Review it again.'
   }
   const report = approve
-    ? await chrome.runtime.sendMessage({ type: 'aegis:import', raw: JSON.stringify(backup) })
+    ? await chrome.runtime.sendMessage({ type: 'aegis:import', raw: JSON.stringify(backup), revision: localRevision })
     : null
   const receipt = report?.ok ? report.receipt : null
   const result = receipt ? 'applied' : approve ? 'failed' : 'declined'

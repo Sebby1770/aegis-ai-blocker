@@ -27,7 +27,7 @@ const receiptSchema = z.union([
   z.strictObject({
     ...shared,
     revision: z.int().positive(),
-    kind: z.enum(['change', 'session', 'undo', 'schedule', 'discard', 'release', 'import']),
+    kind: z.enum(['change', 'pass', 'session', 'undo', 'schedule', 'discard', 'release', 'import']),
     packDigest: hash,
   }),
   z.strictObject({ ...shared, target: z.literal('desktop'), kind: z.literal('readback') }),
