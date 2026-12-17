@@ -56,7 +56,11 @@ try {
     mimeType: 'application/json',
     buffer: Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)),
   })
-  const saved = () => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
+  const stored = () => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)
+  const saved = async () => {
+    await page.locator('[data-draft-status="saved"]').waitFor()
+    return stored()
+  }
   const shot = async (name) => {
     await page.evaluate(() => window.scrollTo(0, 0))
     await page.screenshot({
@@ -153,8 +157,27 @@ try {
   await page.getByLabel('Filter changes').selectOption('block')
   assert.equal(await page.getByRole('rowheader').count(), 2)
   assert.equal(await saved(), before)
+  // The draft can update in memory before the browser grants the writer lock.
+  // Exercise both states explicitly, independent of runner speed.
+  await page.evaluate(
+    (key) =>
+      new Promise((held) => {
+        void navigator.locks.request(
+          key,
+          () =>
+            new Promise((release) => {
+              window.finishDeviceSave = release
+              held()
+            }),
+        )
+      }),
+    STORAGE_KEY,
+  )
   await approve.click()
   await label('Draft replaced. Installed rules are unchanged.').waitFor()
+  await page.locator('[data-draft-status="saving"]').waitFor()
+  assert.equal(await stored(), before)
+  await page.evaluate(() => window.finishDeviceSave())
   assert.match(await saved(), /private-marker/)
   await button('Set up & verify').click()
   await label('Rules differ').nth(3).waitFor()
@@ -163,6 +186,7 @@ try {
   await approve.waitFor()
   await button('Undo edit').click()
   await button('Refresh comparison').click()
+  assert.equal(await saved(), before)
   await label('This file would leave your settings unchanged.').waitFor()
   assert.ok(await approve.isDisabled())
   await button('Set up & verify').click()

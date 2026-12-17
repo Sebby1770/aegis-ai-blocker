@@ -58,10 +58,17 @@ final class SafariController {
     }
 
     #if os(iOS)
+    // Older SDKs do not mark SFContentBlockerState as Sendable. Read it
+    // outside the main actor and pass only the Boolean back to the UI.
+    private nonisolated static func blockerEnabled(_ identifier: String) async throws -> Bool {
+        let state = try await SFContentBlockerManager.stateOfContentBlocker(withIdentifier: identifier)
+        return state.isEnabled
+    }
+
     convenience init() {
         let identifier = (Bundle.main.bundleIdentifier ?? "") + ".Safari"
         self.init(store: .shared()) {
-            try await SFContentBlockerManager.stateOfContentBlocker(withIdentifier: identifier).isEnabled
+            try await SafariController.blockerEnabled(identifier)
         } reload: {
             try await SFContentBlockerManager.reloadContentBlocker(withIdentifier: identifier)
         }
