@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { unzipSync, strFromU8 } from 'fflate'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
@@ -37,12 +39,48 @@ const copy = {
   createdAt: new Date().toISOString(),
 }
 const release = Promise.withResolvers()
+const releaseKit = Promise.withResolvers()
+const kitRequests = []
+const fileNames = { adguard: 'adguard.txt', safari: 'safari.json' }
+const selected = Object.keys(fileNames)
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const uploads = []
 const errors = []
 const downloads = []
 let exportsRequested = 0
 try {
-  const page = await browser.newPage()
+  const { resolveRules, buildExport, exportLabels } =
+    await server.ssrLoadModule('/src/lib/blocklists.ts')
+  const { buildKit } = await server.ssrLoadModule('/src/lib/export-kit.ts')
+  const page = await browser.newPage({ timezoneId: 'America/Los_Angeles' })
+  let expectedKit
+  const inspectKit = async (file) => {
+    assert.equal(file.suggestedFilename(), 'aegis-rules.zip')
+    const bytes = await readFile(await file.path())
+    assert.deepEqual(bytes, expectedKit)
+    const members = unzipSync(bytes)
+    assert.deepEqual(Object.keys(members), [
+      ...Object.values(fileNames),
+      'manifest.json',
+      'SHA256SUMS.txt',
+    ])
+    const { blocked, allowed } = resolveRules(copy.backup.settings)
+    const files = selected.map((format) => {
+      const name = fileNames[format]
+      const expected = Buffer.from(buildExport(format, blocked, allowed))
+      assert.deepEqual(Buffer.from(members[name]), expected)
+      return { format, name, bytes: expected.length, sha256: digest(expected) }
+    })
+    assert.deepEqual(JSON.parse(strFromU8(members['manifest.json'])), {
+      schema: 1,
+      packVersion: pack.version,
+      files,
+    })
+    assert.equal(
+      strFromU8(members['SHA256SUMS.txt']),
+      files.map((file) => file.sha256 + '  ' + file.name + '\n').join(''),
+    )
+  }
   page.setDefaultTimeout(8000)
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('download', (file) => downloads.push(file.suggestedFilename()))
@@ -60,6 +98,24 @@ try {
       })
     }
     if (url.pathname === '/api/export') {
+      if (url.searchParams.has('kit')) {
+        kitRequests.push(request)
+        const body = Buffer.from(expectedKit)
+        // Preserve the expected tag even when returning a same-size, altered response.
+        if (kitRequests.length === 1) body[body.length - 1] ^= 1
+        if (kitRequests.length === 3) {
+          await releaseKit.promise
+          return route.abort()
+        }
+        return route.fulfill({
+          headers: {
+            'Content-Type': 'application/zip',
+            'X-Rule-Pack-Version': pack.version,
+            ETag: '"' + digest(expectedKit) + '"',
+          },
+          body,
+        })
+      }
       exportsRequested++
       await release.promise
       return route.abort()
@@ -81,8 +137,10 @@ try {
     version: 1,
     createdAt: copy.createdAt,
     rulePackVersion: pack.version,
-    settings: await settings(),
+    // Distinguish the saved copy from the current draft.
+    settings: { ...(await settings()), blockDomains: ['archive-only.example'] },
   }
+  expectedKit = Buffer.from((await buildKit(resolveRules(copy.backup.settings), selected)).bytes)
   await click('Add check')
   await click('Review allow exception')
   await click('Approve change')
@@ -120,6 +178,43 @@ try {
   await click('Undo edit') // Remove the exception.
   await click('Undo edit') // Remove the private check.
   await click('Review')
+  const openKit = () => page.getByText('Download multiple formats', { exact: true }).click()
+  const formatBox = (format) =>
+    page.getByRole('checkbox', { name: exportLabels[format], exact: true })
+  await openKit()
+  for (const format of ['plain', 'dnsmasq', 'hosts']) await formatBox(format).uncheck()
+  const downloadKit = () => click('Verify and download ZIP (2)')
+  await downloadKit()
+  await see('The server copy differs from your review')
+  assert.deepEqual(downloads, [])
+  const [verified] = await Promise.all([page.waitForEvent('download'), downloadKit()])
+  await see('Verified and downloaded 2 rule files')
+  await inspectKit(verified)
+  // A private check can change eligibility without changing the archive fingerprint.
+  await Promise.all([page.waitForRequest('**/api/export?*'), downloadKit()])
+  await click('Redo edit')
+  await see('The draft or account changed')
+  releaseKit.resolve()
+  assert.ok(await button('Verify and download ZIP (0)').isDisabled())
+  for (const format of Object.keys(exportLabels)) {
+    assert.ok(await formatBox(format).isDisabled())
+    assert.ok(!(await formatBox(format).isChecked()))
+  }
+  assert.equal(kitRequests.length, 3)
+  for (const request of kitRequests) {
+    assert.equal(request.method(), 'GET')
+    assert.deepEqual(
+      [...new URL(request.url()).searchParams],
+      [
+        ['policyId', copy.id],
+        ['kit', selected.join(',')],
+      ],
+    )
+    assert.equal(request.headers().authorization, 'Bearer fixture')
+    assert.equal(request.headers()['if-match'], '"' + digest(expectedKit) + '"')
+    assert.equal(request.postData(), null)
+  }
+  await click('Undo edit')
   const download = () => page.locator('.library-export').click()
   await Promise.all([page.waitForRequest('**/api/export?*'), download()])
   await click('Redo edit') // Restore the conflicting check while the export is pending.
@@ -130,12 +225,40 @@ try {
   assert.equal(exportsRequested, 1)
   await click('Restore this policy')
   assert.deepEqual((await settings()).mustWork, ['api.openai.com'])
-  assert.deepEqual(downloads, [])
+  assert.deepEqual(downloads, ['aegis-rules.zip'])
+
+  // A child of a blocked site is covered by subdomain-aware formats. Exact
+  // hosts cannot block this child, and plain/DNS exports cannot confirm it.
+  await page.evaluate(() => {
+    const key = 'aegis.rules.v2'
+    const rules = JSON.parse(localStorage.getItem(key))
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        ...rules,
+        mustWork: ['private.example'],
+        mustBlock: ['private.chatgpt.com'],
+      }),
+    )
+  })
+  await page.goto(root + 'app/blocklists')
+  await openKit()
+  for (const format of ['hosts', 'plain', 'dnsmasq']) {
+    assert.ok(await formatBox(format).isDisabled())
+    assert.ok(!(await formatBox(format).isChecked()))
+  }
+  for (const format of selected) assert.ok(await formatBox(format).isChecked())
+  const [local] = await Promise.all([page.waitForEvent('download'), click('Download ZIP (2)')])
+  await inspectKit(local)
+  assert.equal(kitRequests.length, 3, 'Local ZIP generation must stay in the browser')
+  assert.equal(exportsRequested, 1)
+  assert.deepEqual(downloads, ['aegis-rules.zip', 'aegis-rules.zip'])
   assert.deepEqual(errors, [])
   console.log(
-    'Passed account approval, idempotent retry, download cancellation and private check preservation.',
+    'Passed account approval, idempotent retry, verified account and local ZIPs, format eligibility, download cancellation and private check preservation.',
   )
 } finally {
+  releaseKit.resolve()
   release.resolve()
   await browser.close()
   await server.close()

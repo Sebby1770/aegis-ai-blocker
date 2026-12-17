@@ -1,4 +1,4 @@
-import { buildExport, resolveRules, rulePack } from './blocklists'
+import { buildExport, resolveRules, rulePack, type ExportFormat } from './blocklists'
 import { fingerprint } from './file-digest'
 import type { RulesSettings } from './rules-storage'
 
@@ -14,8 +14,34 @@ export async function verifiedExport(
 ) {
   const { blocked, allowed } = resolveRules(settings)
   const expected = buildExport(settings.exportFormat, blocked, allowed)
+  const bytes = await verifiedBytes(id, new TextEncoder().encode(expected).buffer, token, signal)
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+}
+
+export async function verifiedKit(
+  id: string,
+  settings: RulesSettings,
+  token: string,
+  signal: AbortSignal,
+  formats: ExportFormat[],
+) {
+  const { buildKit } = await import('./export-kit')
+  const { bytes } = await buildKit(resolveRules(settings), formats)
+  return verifiedBytes(id, bytes.buffer, token, signal, formats)
+}
+
+async function verifiedBytes(
+  id: string,
+  expected: ArrayBuffer,
+  token: string,
+  signal: AbortSignal,
+  formats?: ExportFormat[],
+) {
   const tag = '"' + (await fingerprint(expected)) + '"'
-  const response = await fetch('/api/export?policyId=' + encodeURIComponent(id), {
+  const query = new URLSearchParams({ policyId: id })
+  if (formats) query.set('kit', formats.join(','))
+  signal.throwIfAborted()
+  const response = await fetch('/api/export?' + query, {
     headers: { Authorization: 'Bearer ' + token, 'If-Match': tag },
     cache: 'no-store',
     signal,
@@ -28,10 +54,7 @@ export async function verifiedExport(
   )
     throw new ExportChanged()
   const bytes = await response.arrayBuffer()
-  if (
-    bytes.byteLength !== new TextEncoder().encode(expected).length ||
-    '"' + (await fingerprint(bytes)) + '"' !== tag
-  )
+  if (bytes.byteLength !== expected.byteLength || '"' + (await fingerprint(bytes)) + '"' !== tag)
     throw new ExportChanged()
-  return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  return bytes
 }

@@ -1,3 +1,4 @@
+import { safariRules } from '../src/lib/safari-rules.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +15,7 @@ const domains = Array.from(
       category.services.flatMap((service) => (service.strictOnly ? [] : service.domains)),
     ),
   ),
-).sort((a, b) => a.localeCompare(b))
+).sort()
 
 const header = (name) =>
   [
@@ -45,6 +46,8 @@ await writeFile(
 )
 
 await writeFile(path.join(outputDir, 'domains.txt'), `${header('Plain domains')}${domains.join('\n')}\n`)
+
+await writeFile(path.join(outputDir, 'safari.json'), safariRules(domains))
 
 // The iOS app consumes the same rule pack via a generated Swift file so the
 // two platforms can never drift apart.

@@ -1,3 +1,5 @@
+import { previewPass, renderPass } from './pass-ui.js'
+import { pilotConnected } from './pilot-store.js'
 import { canonicalHost } from './hostname.js'
 import { RELEASE_KEYS } from './config.js'
 import { readSchedule, scheduledState, scheduleWindow } from './schedule.js'
@@ -152,11 +154,14 @@ function wireExceptionForm(kind) {
 async function render() {
   const revision = ++renderRevision
   try {
-    const [pack, stored] = await Promise.all([
+    const [pack, stored, { accessPass }, pilot] = await Promise.all([
       loadActivePack(chrome),
-      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null, focusSession: null }),
+      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null, focusSession: null, passEndsAt: null }),
+      chrome.storage.session.get({ accessPass: null }),
+      pilotConnected().catch(() => true),
     ])
     if (revision !== renderRevision) return
+    stored.accessPass = accessPass
     const base = normalizeState(stored)
     let plan
     try { plan = readSchedule(stored.focusSchedule, pack) } catch { plan = null }
@@ -170,15 +175,19 @@ async function render() {
       void render()
     }, Math.max(250, slot.next - Date.now() + 50))
     renderModes(pack, base)
-    for (const button of modesEl.children) button.disabled = !!stored.focusSession
+    const hasPass = !!accessPass || !!stored.passEndsAt
+    for (const button of modesEl.children) button.disabled = !!stored.focusSession || hasPass
+    byId('session').hidden = hasPass
+    byId('pass-import').hidden = !hasPass
     byId('session-import').hidden = !stored.focusSession
-    pauseEl.closest('.pause-controls').hidden = !!stored.focusSession
+    pauseEl.closest('.pause-controls').hidden = !!stored.focusSession || hasPass
     renderChips(byId('allow-list'), state.allowDomains, 'allowDomains')
     renderChips(byId('block-list'), state.blockDomains, 'blockDomains')
     byId('exception-count').textContent = String(state.allowDomains.length + state.blockDomains.length)
     const applied = stored.appliedState
-    byId('profile').textContent = applied ? (pack.policies.find(policy => policy.id === applied.activePolicyId)?.name ?? 'Custom') + (applied.sessionEndsAt ? ' + session' : '') + ' · last confirmed policy' : ''
+    byId('profile').textContent = applied ? (pack.policies.find(policy => policy.id === applied.activePolicyId)?.name ?? 'Custom') + (applied.sessionEndsAt ? ' + session' : stored.passEndsAt ? ' + pass' : '') + ' · last confirmed policy' : ''
     const pending = stored.enforcementStatus === 'applying' || !applied ||
+      (accessPass?.endsAt ?? null) !== stored.passEndsAt || accessPass?.endsAt <= Date.now() ||
       session?.endsAt !== applied.sessionEndsAt ||
       (plan && applied.nextChange !== slot.next) ||
       Object.keys(DEFAULT_STATE).some((key) => JSON.stringify(state[key]) !== JSON.stringify(applied[key]) ||
@@ -189,6 +198,10 @@ async function render() {
     renderSession({ activePack: pack, selection: state, normal: base, schedule: plan, stored, session,
       checking: pending, error: failed })
     renderReview(pack, state, stored, session, pending, failed)
+    renderPass({ state, stored, pilot, checking: pending, failed, next: slot.next })
+    if (hasPass) byId('policy-hint').textContent = 'End your pass before switching'
+    byId('checks').inert = byId('requirements').inert = hasPass
+    byId('allow-form').closest('details').inert = hasPass
     const paused = Boolean(applied?.paused)
     byId('protection').dataset.state = failed ? 'error' : pending ? 'pending' : paused ? 'paused' : 'active'
     statusEl.textContent = failed ? 'Changes not applied' : pending ? 'Applying your settings…' : paused ? 'Policy paused' : 'Browser protection active'
@@ -229,10 +242,10 @@ pauseEl.addEventListener('click', () => {
   }).catch(() => {}).finally(() => { pauseEl.disabled = false })
 })
 
-async function request(type, button, raw) {
+async function request(type, button, raw, revision) {
   button.disabled = true
   try {
-    const result = await chrome.runtime.sendMessage({ type, raw })
+    const result = await chrome.runtime.sendMessage({ type, raw, revision })
     if (!result?.ok) notice(result?.error || 'The request did not complete. Please try again.')
     else notice(type === 'aegis:refresh' ? 'Update check complete.' : ['aegis:retry', 'aegis:reconcile'].includes(type) ? '' : 'Browser rules checked successfully.')
     return result?.ok
@@ -248,13 +261,15 @@ refreshEl.addEventListener('click', () => { void request('aegis:refresh', refres
 byId('retry').addEventListener('click', () => { void request('aegis:retry', byId('retry')) })
 wireExceptionForm('allow')
 wireExceptionForm('block')
-chrome.storage.onChanged.addListener((_changes, area) => { if (area === 'local') void render() })
+chrome.storage.onChanged.addListener((_changes, area) => {
+  if (area === 'local' || area === 'session') void render()
+})
 void render()
 // Reconcile a stale/expired pause on popup open as well as alarms and startup.
 void request('aegis:reconcile', pauseEl)
 
 const site = byId('site')
-let inspection, reviewSignature = '', previewRaw = '', lastReceipt
+let inspection, activePass, reviewSignature = '', previewRaw = '', lastReceipt
 function explain(result) {
   if (!result) return 'Enter a valid hostname or HTTP(S) URL.'
   const prefix = result.host + (result.blocked ? ' would be blocked' : ' has no Aegis browser block')
@@ -262,12 +277,17 @@ function explain(result) {
 }
 function traceInput() {
   const result = inspection?.trace(site.value)
-  byId('trace').textContent = site.value
+  const permitted = result && activePass?.host === result.host && activePass.endsAt > Date.now()
+  byId('trace').textContent = permitted
+    ? result.host + ' has a temporary HTTP and HTTPS pass. Its usual block returns when the pass ends.'
+    : site.value
     ? explain(result)
-    : 'Preview the selected rules locally. Other apps and network filters may still block a site.'
-  byId('trace').dataset.blocked = String(!!result?.blocked)
-  byId('checks').hidden = !result
-  byId('review-exception').hidden = !result?.blocked || !toValidDomain(result.host)
+    : activePass ? 'Check a hostname against your policy and active pass.'
+      : 'Enter a site to check the selected rules. Checks stay on this device.'
+  byId('trace').dataset.blocked = String(!permitted && !!result?.blocked)
+  previewPass(result)
+  byId('checks').hidden = !result || !!activePass
+  byId('review-exception').hidden = !!activePass || !result?.blocked || !toValidDomain(result.host)
 }
 function inspectHost(host) {
   site.value = host
@@ -302,9 +322,10 @@ function renderReview(pack, state, stored, session, pending, failed) {
   byId('verification').textContent = failed ? 'Proposed changes pending'
     : pending || !lastReceipt ? 'Checking browser rules…'
       : 'Revision ' + lastReceipt.revision + ' · ' + new Date(lastReceipt.checkedAt).toLocaleTimeString()
-  byId('undo').hidden = !stored.previousState || !!stored.focusSchedule || !!stored.focusSession || pending || failed
+  byId('undo').hidden = !stored.previousState || !!stored.focusSchedule || !!stored.focusSession || !!stored.accessPass || !!stored.passEndsAt || pending || failed
   byId('discard').hidden = !failed || !stored.appliedState
-  const signature = JSON.stringify([pack.version, state, stored.focusSchedule, session])
+  activePass = failed || pending ? null : stored.accessPass
+  const signature = JSON.stringify([pack.version, lastReceipt?.revision, state, stored.focusSchedule, session, activePass, stored.passEndsAt])
   if (signature === reviewSignature) return
   reviewSignature = signature
   if (previewRaw) clearPreview()
@@ -350,7 +371,7 @@ site.addEventListener('input', traceInput)
 byId('example').onclick = () => inspectHost('api.openai.com')
 byId('require-work').onclick = () => setRequirement('mustWork', canonicalHost(site.value))
 byId('require-block').onclick = () => setRequirement('mustBlock', canonicalHost(site.value))
-byId('undo').onclick = () => request('aegis:undo', byId('undo'))
+byId('undo').onclick = () => request('aegis:undo', byId('undo'), null, lastReceipt?.revision)
 byId('discard').onclick = () => request('aegis:discard', byId('discard'))
 byId('save-proof').onclick = () => {
   if (!lastReceipt) return
@@ -373,7 +394,9 @@ byId('policy-file').onchange = async event => {
   if (!file) return
   try {
     if (file.size > 262144) throw new Error('This policy exceeds 256 KiB.')
+    const reviewed = reviewSignature
     const [raw, pack, local] = await Promise.all([file.text(), loadActivePack(chrome), chrome.storage.local.get(DEFAULT_STATE)])
+    if (byId('policy-file').disabled || reviewed !== reviewSignature) return
     const state = importPolicy(raw, pack, local)
     const { resolved, conflicts } = inspectPolicy(pack, state)
     const prior = inspectPolicy(pack, normalizeState(local)).resolved
@@ -396,5 +419,5 @@ byId('policy-file').onchange = async event => {
   }
 }
 byId('apply-import').onclick = async () => {
-  if (previewRaw && await request('aegis:import', byId('apply-import'), previewRaw)) clearPreview()
+  if (previewRaw && await request('aegis:import', byId('apply-import'), previewRaw, lastReceipt?.revision)) clearPreview()
 }

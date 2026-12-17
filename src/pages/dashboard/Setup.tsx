@@ -143,8 +143,8 @@ export function Setup() {
             here.
           </p>
         </div>
-        <Link to="/install" className="primary-button">
-          Get the app <ArrowRight size={17} />
+        <Link to="/app/devices" className="primary-button">
+          Open device center <ArrowRight size={17} />
         </Link>
       </section>
 

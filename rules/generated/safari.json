@@ -1,0 +1,946 @@
+[
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?ai\\.google\\.dev\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?ai\\.meta\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?aistudio\\.google\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?andisearch\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?anthropic\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.anthropic\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.cerebras\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.cohere\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.deepseek\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.elevenlabs\\.io\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.fireworks\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.githubcopilot\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.groq\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.mistral\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.openai\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.replicate\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.tabnine\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.together\\.xyz\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api\\.x\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?api2\\.cursor\\.sh\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?app\\.heygen\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?app\\.leonardo\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?app\\.runwayml\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?augmentcode\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?bard\\.google\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?beta\\.character\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?bfl\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?bing\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?blackbox\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?bolt\\.new\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?cerebras\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?character\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?chat\\.deepseek\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?chat\\.mistral\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?chat\\.openai\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?chat\\.qwen\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?chatgpt\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?civitai\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?claude\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?codeium\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?cognition\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?cohere\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?console\\.anthropic\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?console\\.mistral\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?copilot-proxy\\.githubusercontent\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?copilot\\.microsoft\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?cursor\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?cursor\\.sh\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?deepseek\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?devin\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?edgeservices\\.bing\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?elevenlabs\\.io\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?firefly\\.adobe\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?fireworks\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?gemini\\.google\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?generativelanguage\\.googleapis\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?genspark\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?githubcopilot\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?grok\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?groq\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?hailuoai\\.video\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?heygen\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?iask\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?ideogram\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?inflection\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?janitorai\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?kimi\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?klingai\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?komo\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?krea\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?labs\\.google\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?leonardo\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?lovable\\.app\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?lovable\\.dev\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?lumalabs\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?manus\\.im\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?meta\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?midjourney\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?minimax\\.io\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?mistral\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?moonshot\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?notebooklm\\.google\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?oaistatic\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?oaiusercontent\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?openai\\.azure\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?openai\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?openrouter\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?perplexity\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?phind\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?pi\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?pika\\.art\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?platform\\.deepseek\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?platform\\.openai\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?platform\\.stability\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?poe\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?quillbot\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?qwen\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?recraft\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?replicate\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?replit\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?replit\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?runwayml\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?sora\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?stability\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?suno\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?suno\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?tabnine\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?together\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?udio\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?v0\\.app\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?v0\\.dev\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?windsurf\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?www\\.blackbox\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?www\\.midjourney\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?www\\.perplexity\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?x\\.ai\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?you\\.com\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  },
+  {
+    "trigger": {
+      "url-filter": "^https?://([^/?#@]*@)?([^/:@?#]+\\.)?youcdn\\.io\\.?(:[0-9]+)?/"
+    },
+    "action": {
+      "type": "block"
+    }
+  }
+]

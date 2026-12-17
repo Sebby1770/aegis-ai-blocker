@@ -346,7 +346,7 @@ export function GuidedSetup() {
                     <strong>Review and apply in the app</strong>
                     <p>
                       {target === 'browser'
-                        ? 'Open Import a policy or view proof in the extension. Choose the JSON file and apply the reviewed policy. End active focus sessions and turn off schedules first.'
+                        ? 'Open Import a policy or view proof in the extension. Choose the JSON file and apply the reviewed policy. End any temporary pass or focus session and turn off schedules first.'
                         : 'Choose Import policy JSON in the desktop app. Check the changes and approve the system prompt to apply.'}
                     </p>
                   </li>

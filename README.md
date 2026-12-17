@@ -8,27 +8,26 @@ rules affect them before changing a browser or computer.
 
 **[Start with guided setup](docs/guided-setup.md)** · [See the test results](docs/impact-review.md) · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
 
-**Try the 2.6 preview** · Open **Planner** in the dashboard, choose
-**Software development** and select **Compare policies**. See which preset
-passes your checks on both browser and desktop with the fewest new exceptions.
-Or open the [standalone planner](docs/guided-setup.md#open-the-offline-planner)
-offline without installing anything.
+**Try the 2.7 preview** · Open **Devices** in the dashboard or **Device center**
+in the [offline planner](docs/guided-setup.md#open-the-offline-planner).
+Compare a policy file with your draft, see what would change in each app,
+then compare up to 12 browser and desktop receipts locally. Each receipt
+describes one past check. Test important sites after applying a policy.
 
-Start a timed focus session in the browser, check for missing or unexpected
-desktop rules in Diagnostics, and review a private policy file with the
-[iPhone and iPad companion](ios/README.md). The companion is a developer
-preview for editing and transfer. It cannot filter traffic on iOS.
+- [Browser extension](extension/README.md#one-site-passes) · Allow one exact hostname for 5, 15 or 30 minutes.
+- [Mac and Windows](desktop/README.md#guided-setup) · Check up to 100 sites, preview fixes and review installation separately.
+- [iPhone and iPad](ios/README.md) · Apply reviewed rules to Safari in a signed developer build. Other apps are outside its scope.
+- [Licensed exports](docs/guided-setup.md#download-several-formats) · Choose compatible formats and save one ZIP with checksums.
 
 The Focus example shows why checking matters. A Chromium rule for `openai.com`
 also matches `api.openai.com`. A desktop hosts file needs a separate entry for
 that name. Aegis shows the source of the block, previews an exception's scope
 and lets you undo a change. Each service lists its breakage risk and review date.
 
-It ships as:
+## What's in the repository
 
-- a **Manifest V3 browser extension (`extension/`) that enforces the policy live** via Chrome's
-  `declarativeNetRequest` engine — not just file export, but real-time blocking that updates the
-  instant you switch modes, generated from the same rule pack ([extension/README.md](extension/README.md))
+- a Manifest V3 extension that applies and verifies Chromium browser rules
+- Mac and Windows apps that manage exact hosts entries with administrator approval
 - a React/Vite marketing site + web dashboard (home, philosophy, catalog, features, pricing, FAQ,
   legal pages, and a policy dashboard with a saved policy library)
 - an installable PWA: offline-capable dashboard via a web app manifest and service worker
@@ -38,12 +37,10 @@ It ships as:
 - generated DNS/blocklist exports (AdGuard/uBlock, hosts, dnsmasq, plain, Safari content blocker)
 - per-domain exceptions: *always allow* a domain through a blocking policy (e.g. keep Copilot for
   work) or *also block* your own — rendered as real allow rules where the format supports them
-- a SwiftUI iOS companion app whose rule data is generated from the same pack as the web app
+- a SwiftUI policy editor and optional Safari content blocker for iPhone and iPad
 
 Honesty is part of the product: no static app can block "all AI" forever. Aegis blocks the curated
 services in its rule pack and updates that pack as new AI services appear.
-
-
 
 ## Install and use the app
 
@@ -82,6 +79,9 @@ checks. A metadata ETag applies only to the metadata JSON. The dashboard
 also verifies the returned file, pack version and ETag before saving.
 A successful download includes a `Content-Digest` header. Checksums describe
 the bytes delivered and cannot establish who produced the policy.
+
+For a ZIP, use `GET /api/export?policyId=<uuid>&kit=hosts,safari`. See
+[licensed exports](docs/policy-history.md#licensed-exports) for valid combinations.
 
 ## Architecture
 
@@ -183,7 +183,7 @@ Vulnerability reporting and the full 50-risk checklist mapping:
 - Vercel function logs are structured JSON with request IDs (`x-request-id` is returned to clients)
 - `audit_logs` records every license activation, refund, and dispute revocation
 - Recommended: Vercel log drains + alerts, Supabase advisors, and Stripe Radar (see
-  [docs/architecture.md](docs/architecture.md#monitoring--alerts))
+  [docs/architecture.md](docs/architecture.md#13-monitoring--alerts))
 
 ## iOS app
 
@@ -194,8 +194,9 @@ xcodegen generate --spec ios/project.yml
 open ios/AegisAIBlocker.xcodeproj
 ```
 
-For true device-wide iOS blocking, a production build needs Apple Network Extension entitlements or
-a managed DNS provider; without them the app manages and shares rule exports.
+The [iOS developer preview](ios/README.md) targets iOS and iPadOS 17 or later.
+The optional Safari extension needs a signed build with a shared App Group.
+Users enable the blocker in Settings and apply a reviewed policy in Aegis.
 
 ## Repository layout
 

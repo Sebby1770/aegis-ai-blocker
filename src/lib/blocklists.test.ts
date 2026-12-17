@@ -1,3 +1,4 @@
+import safariCatalog from '../../rules/generated/safari.json'
 import { describe, expect, it } from 'vitest'
 import {
   buildExport,
@@ -125,4 +126,22 @@ describe('buildExport', () => {
     expect(extensionForFormat('safari')).toBe('json')
     expect(extensionForFormat('adguard')).toBe('txt')
   })
+})
+
+it('uses the Safari grammar, anchoring hostnames and honoring portable allow exceptions', () => {
+ const rules=JSON.parse(buildExport('safari',['example.com'],['api.example.com'])) as {trigger:{'url-filter':string},action:{type:string}}[]
+ function blocked(input:string) {
+  return rules.filter(({trigger})=>new RegExp(trigger['url-filter'],'i').test(new URL(input).href)).at(-1)?.action.type==='block'
+ }
+ for(const rule of rules)expect(rule.trigger['url-filter']).not.toMatch(/[|$]/)
+ for(const input of ['https://example.com','https://a.b.example.com.:8443','http://user:pass@example.com'])expect(blocked(input),input).toBe(true)
+ for(const input of ['https://api.example.com','https://sub.api.example.com/','https://notexample.com','https://evil.example/path/example.com/','https://other.example?x=.example.com/','https://example.com@other.example','https://example.com.evil.example/'])expect(blocked(input),input).toBe(false)
+})
+
+it('ships the same compiled Safari patterns in the web export and catalog',()=>{
+ expect(JSON.parse(buildExport('safari',getActiveDomains(allEnabled,false)))).toEqual(safariCatalog)
+})
+
+it('emits a passive WebKit list when no websites are selected',()=>{
+ expect(JSON.parse(buildExport('safari',[]))).toEqual([{trigger:{'url-filter':'.*'},action:{type:'ignore-previous-rules'}}])
 })

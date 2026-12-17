@@ -1,3 +1,4 @@
+import { ExportKit } from './ExportKit'
 import { compileImpact, destinations } from '../../lib/impact'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import {
@@ -208,6 +209,7 @@ export function Blocklists() {
           </button>
         </div>
 
+        {licensed && <ExportKit settings={rules}/>}
         <CheckExport key={file} text={file} label={exportLabels[exportFormat]} />
 
         {licensed && (

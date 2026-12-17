@@ -2,6 +2,22 @@
 
 All notable changes to the product and the rule pack.
 
+## 2.7.0 preview — 2026-12-17
+
+### Device center
+- Open Devices in the dashboard or download the standalone planner from the install page. Both can compare private policy files and check receipts locally.
+- Review changes by site, service and risk for browser and desktop. Keep existing site checks when replacing the draft. Installation still needs separate approval.
+- Compare up to 12 browser and desktop receipts with the current draft. Save a summary without site names, timestamps or fingerprints. Receipts are unsigned snapshots.
+
+### Browser, desktop and Safari
+- Allow one exact hostname in Chromium for 5, 15 or 30 minutes. End a pass early or check its status after waking the computer.
+- Use guided setup on Mac and Windows to check up to 100 sites, preview fixes and review installation. Undo and redo up to 20 draft edits.
+- Apply or clear Safari rules in the signed iPhone and iPad developer preview. Enable the extension in Settings and check reload status on the device. Other apps are unaffected.
+- Match Safari rules against complete hostnames and their subdomains. Check generated lists with WebKit.
+
+### Rule exports
+- Licensed users can bundle compatible formats in one ZIP with a manifest and SHA-256 checksums. The dashboard verifies account archives against the reviewed copy before saving.
+
 ## 2.6.0 preview — 2026-12-16
 
 ### One policy for two apps

@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   ScanSearch,
   Columns3,
+  MonitorSmartphone,
   Route,
   Library,
   FileDown,
@@ -31,6 +32,7 @@ const navItems = [
   { to: '/app', label: 'Overview', Icon: LayoutDashboard },
   { to: '/app/setup', label: 'Setup', Icon: Route },
   { to: '/app/planner', label: 'Planner', Icon: Columns3 },
+  { to: '/app/devices', label: 'Devices', Icon: MonitorSmartphone },
   { to: '/app/impact', label: 'Impact', Icon: ScanSearch },
   { to: '/app/protection', label: 'Protection', Icon: ShieldCheck },
   { to: '/app/blocklists', label: 'Exports', Icon: FileDown },
@@ -135,7 +137,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </Link>
 
-        <nav className="nav-list" data-pilot={navItems.length === 9} aria-label="Dashboard pages">
+        <nav className="nav-list" data-pilot={navItems.some((item) => item.to === '/app/pilot')} aria-label="Dashboard pages">
           {navItems.map(({ to, label, Icon }) => (
             <Link
               key={to}

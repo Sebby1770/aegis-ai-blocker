@@ -6,6 +6,8 @@ import {
   BookOpen,
   BookMarked,
   FileDown,
+  Redo2,
+  Route,
   Undo2,
   BriefcaseBusiness,
   Check,
@@ -34,9 +36,21 @@ import {
   X,
 } from 'lucide-react'
 import { rulePack, toValidDomain } from '../lib/blocklists'
-import { policies, matchPolicyId, settingsForPolicy } from '../lib/policies'
+import { matchPolicyId } from '../lib/policies'
 import {
-  defaultSettings,
+  createRulesHistory,
+  editRules,
+  undoRules,
+  redoRules,
+} from '../lib/rules-history'
+import { GuidedSetup } from './GuidedSetup'
+import {
+  chooseDesktopPreset,
+  desktopPolicies as options,
+  maxDesktopExceptions,
+} from './setup'
+
+import {
   loadSettings,
   serializeSettings,
   type RulesSettings,
@@ -67,6 +81,7 @@ import { RuleReview } from './RuleReview'
 const storageKey = 'aegis.desktop.preferences.v1'
 const views = [
   { id: 'protection', label: 'Protection', Icon: Shield },
+  { id: 'guided', label: 'Guided setup', Icon: Route },
   { id: 'checks', label: 'Policy checks', Icon: ClipboardCheck },
   { id: 'exceptions', label: 'Exceptions', Icon: ListFilter },
   { id: 'library', label: 'Library', Icon: BookMarked },
@@ -86,15 +101,6 @@ const icons: Record<string, typeof Shield> = {
   'creative-allowed': Palette,
   'research-no-chat': BookOpen,
 }
-const options = [
-  {
-    id: 'standard',
-    name: 'Standard',
-    tagline: 'Block all categories, excluding strict-only services',
-  },
-  ...policies,
-]
-
 function readPreferences() {
   const saved = loadSettings(() => localStorage.getItem(storageKey))
   return { ...saved, activePolicyId: matchPolicyId(saved) }
@@ -102,13 +108,15 @@ function readPreferences() {
 
 export function DesktopApp() {
   const [view, setView] = useState<View>('protection')
-  const [settings, replaceDraft] = useState(readPreferences)
+  const [history, setHistory] = useState(() =>
+    createRulesHistory(readPreferences()),
+  )
+  const settings = history.present
   const [customizing, setCustomizing] = useState(false)
-  const [previousDraft, setPreviousDraft] = useState<RulesSettings>()
-
+  const [startWithSites, setStartWithSites] = useState(false)
   function setSettings(next: SetStateAction<RulesSettings>) {
-    setPreviousDraft(settings)
-    replaceDraft(next)
+    setHistory((current) => editRules(current, next))
+    setError('')
     setMessage('')
   }
   const bridge = window.aegisDesktop
@@ -300,19 +308,7 @@ export function DesktopApp() {
   }
 
   function choosePolicy(id: string) {
-    const policy = policies.find((entry) => entry.id === id)
-    setSettings((current) => ({
-      ...(policy
-        ? settingsForPolicy(policy, current.exportFormat)
-        : defaultSettings()),
-      exportFormat: current.exportFormat,
-      allowDomains: current.allowDomains,
-      blockDomains: current.blockDomains,
-      mustWork: current.mustWork,
-      mustBlock: current.mustBlock,
-    }))
-    setMessage('')
-    setError('')
+    setSettings((current) => chooseDesktopPreset(current, id))
   }
 
   function addException(kind: 'allow' | 'block') {
@@ -329,7 +325,7 @@ export function DesktopApp() {
       setError('That exception is already in your list.')
       return
     }
-    if (exceptionCount >= 500) {
+    if (exceptionCount >= maxDesktopExceptions) {
       setError(
         'You can save up to 500 exceptions. Remove one before adding another.',
       )
@@ -362,8 +358,9 @@ export function DesktopApp() {
     setMessage('Exception added to your draft.')
   }
 
-  function navigate(next: View) {
+  function navigate(next: View, sites = false) {
     if (next !== 'diagnostics') setNames([])
+    setStartWithSites(sites)
     setView(next)
     setError('')
     setMessage('')
@@ -451,23 +448,49 @@ export function DesktopApp() {
               Preview mode · no system changes
             </span>
           )}
-          {previousDraft && (
-            <button
-              className="refresh undo-draft"
-              disabled={busy}
-              title="Restore your last edit. Installed rules will stay unchanged."
-              onClick={() => {
-                replaceDraft(previousDraft)
-                setPreviousDraft(undefined)
-                setError('')
-                setMessage(
-                  'Last draft edit undone. Installed rules are unchanged.',
-                )
-              }}
-            >
-              <Undo2 size={14} /> Undo draft edit
-            </button>
-          )}
+          {view !== 'guided' &&
+            (!!history.past.length || !!history.future.length) && (
+              <div
+                className="draft-steps"
+                role="group"
+                aria-label="Draft history"
+              >
+                {(['undo', 'redo'] as const).map((kind) => {
+                  const undo = kind === 'undo'
+                  const count = undo
+                    ? history.past.length
+                    : history.future.length
+                  const HistoryIcon = undo ? Undo2 : Redo2
+                  const label = (undo ? 'Undo' : 'Redo') + ' draft edit'
+                  return (
+                    <button
+                      key={kind}
+                      className="refresh undo-draft"
+                      disabled={busy || !count}
+                      title={
+                        label +
+                        ' · ' +
+                        count +
+                        ' available. Installed rules stay unchanged.'
+                      }
+                      aria-label={label}
+                      onClick={() => {
+                        setHistory(undo ? undoRules : redoRules)
+                        setError('')
+                        setMessage(
+                          undo
+                            ? 'Last draft edit undone. Installed rules are unchanged.'
+                            : 'Draft edit restored. Installed rules are unchanged.',
+                        )
+                      }}
+                    >
+                      <HistoryIcon size={14} />
+                      {undo ? 'Undo' : 'Redo'}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           <button
             className="refresh"
             disabled={!bridge || busy}
@@ -477,7 +500,7 @@ export function DesktopApp() {
             Check status
           </button>
         </header>
-        {selectedDomains.length > MAX_DESKTOP_ENTRIES && (
+        {selectedDomains.length > MAX_DESKTOP_ENTRIES && view !== 'guided' && (
           <p className="warning" role="alert">
             Reduce this policy to 2,000 desktop hostnames including www aliases
             before applying.
@@ -489,17 +512,20 @@ export function DesktopApp() {
             {warning}
           </p>
         )}
-        {conflicts > 0 && view !== 'checks' && view !== 'help' && (
-          <p className="warning" role="status">
-            <Info size={16} />
-            The selected policy conflicts with {conflicts}{' '}
-            {conflicts === 1 ? 'check' : 'checks'}.
-            <button onClick={() => navigate('checks')}>
-              Review conflicts <ArrowRight size={15} />
-            </button>
-          </p>
-        )}
-        {view !== 'help' && (
+        {conflicts > 0 &&
+          view !== 'checks' &&
+          view !== 'help' &&
+          view !== 'guided' && (
+            <p className="warning" role="status">
+              <Info size={16} />
+              The selected policy conflicts with {conflicts}{' '}
+              {conflicts === 1 ? 'check' : 'checks'}.
+              <button onClick={() => navigate('checks')}>
+                Review conflicts <ArrowRight size={15} />
+              </button>
+            </p>
+          )}
+        {view !== 'help' && view !== 'guided' && (
           <section
             aria-label="Protection status"
             className={`protection ${repair ? 'unexpected' : known?.enabled ? 'on' : ''}`}
@@ -539,6 +565,15 @@ export function DesktopApp() {
                     {applyLabel}
                   </button>
                 )}
+              {known && !known.enabled && (
+                <button
+                  className="subtle"
+                  disabled={busy}
+                  onClick={() => navigate('guided')}
+                >
+                  Set up step by step <ChevronRight size={13} />
+                </button>
+              )}
               {known?.enabled && (
                 <button
                   className={
@@ -576,6 +611,22 @@ export function DesktopApp() {
         )}
 
         <div className="view" key={view}>
+          {view === 'guided' && (
+            <GuidedSetup
+              settings={settings}
+              installed={known}
+              disabled={busy}
+              startWithSites={startWithSites}
+              cancel={() => navigate('protection')}
+              manageChecks={() => navigate('checks')}
+              save={(next, reviewInstallation) => {
+                setSettings(next)
+                navigate('protection')
+                if (reviewInstallation) setReview('apply')
+                else setMessage('Draft ready. Installed rules are unchanged.')
+              }}
+            />
+          )}
           {view === 'diagnostics' && (
             <Diagnostics
               installation={installation}
@@ -723,6 +774,7 @@ export function DesktopApp() {
               disabled={busy}
               update={setSettings}
               onEdit={() => navigate('exceptions')}
+              onSetup={() => navigate('guided', true)}
             />
           )}
           {view === 'library' && (
@@ -940,9 +992,9 @@ export function DesktopApp() {
               </p>
               <button
                 className="review-button"
-                onClick={() => navigate('protection')}
+                onClick={() => navigate('guided')}
               >
-                Choose your policy <ChevronRight size={16} />
+                Start guided setup <ChevronRight size={16} />
               </button>
               <h2>How do I switch between setups?</h2>
               <p>

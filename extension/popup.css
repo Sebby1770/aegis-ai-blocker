@@ -178,3 +178,28 @@ body { padding: 16px; }
 #session-feedback { margin-bottom: 0; font-weight: 600; }
 #session-feedback:empty { display: none; }
 .session button:disabled, .mode:disabled { cursor: not-allowed; }
+
+#pass-jump {
+  display: block; margin: -5px 0 11px; padding: 4px 0; color: #daefab; font-size: 12px;
+  font-weight: 600; border: none; background: transparent;
+}
+#pass-jump:hover { text-decoration: underline; text-underline-offset: 3px; }
+#pass-active { padding: 13px; background: #f3f7ec; color: #15382f; border-radius: 12px; }
+#pass-active > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 650; }
+#pass-timer { font-variant-numeric: tabular-nums; padding: 3px 9px; background: #1f5241; color: white; border-radius: 20px; }
+#pass-host { display: block; margin: 4px 0; font-size: 17px; letter-spacing: -.4px; overflow-wrap: anywhere; }
+#pass-progress { display: block; margin-top: 9px; height: 4px; width: 100%; appearance: none; }
+#pass-progress::-webkit-progress-bar { background: #cfdcc8; border-radius: 4px; }
+#pass-progress::-webkit-progress-value { background: #226047; border-radius: 4px; }
+#pass-editor { margin: 12px -2px; padding: 12px; background: #eff5e9; border: 1px solid #d1dfca; border-radius: 10px; font-size: 12px; }
+#pass-active p, #pass-editor p { margin: 7px 0; font-size: 11px; line-height: 1.45; color: #3c5448; }
+#pass-editor p:last-child { margin-bottom: 0; }
+#pass-editor fieldset { padding: 0; border: none; margin: 8px 0; }
+#pass-editor label { display: block; position: relative; background: white; border: 1px solid #bccfbc;
+  color: #203e33; padding: 8px 0; border-radius: 8px; cursor: pointer; text-align: center; }
+#pass-editor label:has(input:checked) { background: #d7ecbe; border-color: #78a16f; font-weight: 650; }
+#pass-start, #pass-end { background: var(--accent); color: white; border: none; border-radius: 8px;
+  width: 100%; padding: 9px; font-size: 12px; font-weight: 650; }
+#pass-start:disabled { cursor: not-allowed; }
+#pass-editor #pass-warning { font-weight: 600; color: #863214; }
+#pass-warning:empty, #pass-feedback:empty { display: none; }

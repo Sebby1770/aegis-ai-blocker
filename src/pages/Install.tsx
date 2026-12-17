@@ -280,8 +280,8 @@ export function Install() {
                   Open local planner <ArrowRight size={17} />
                 </Link>
                 <p className="install-preview-note">
-                  The separate native iOS app is available only as a developer
-                  preview.
+                  The native iOS preview includes a Safari content blocker. It requires a
+                  signed build with shared storage enabled. Other apps are unaffected.
                 </p>
               </>
             ) : (
@@ -413,6 +413,24 @@ export function Install() {
         </section>
 
         <AppInstall />
+        {import.meta.env.PROD && (
+          <section className="portable-download">
+            <div>
+              <h2>Take Aegis offline</h2>
+              <p>
+                Open a single file on your computer to plan a policy, review changes and check
+                receipts. No sign-in needed. Download your draft before closing it.
+              </p>
+            </div>
+            <a
+              href="/Aegis-Planner.html"
+              download="Aegis-Planner.html"
+              className="install-primary-button"
+            >
+              <Download size={17} /> Download offline planner
+            </a>
+          </section>
+        )}
         <section className="install-notes" aria-label="What to expect">
           <article>
             <LockKeyhole size={20} />

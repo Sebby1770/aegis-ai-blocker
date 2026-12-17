@@ -1,3 +1,4 @@
+import { managePass, PASS_ALARM } from './pass.js'
 import { REMOTE_PACK_URL } from './config.js'
 import { buildDnrRules, inspectPolicy } from './enforce.js'
 import { sanitizePack } from './pack-validate.js'
@@ -52,10 +53,10 @@ function conflictMessage(conflict) {
     : `${conflict.host} must stay blocked. Review your pause, policy or exceptions.`
 }
 
-const savedFields = { ...DEFAULT_STATE, receipt: null, appliedState: null, previousState: null,
+const savedFields = { ...DEFAULT_STATE, passEndsAt: null, receipt: null, appliedState: null, previousState: null,
   releaseCounter: 0, releaseDigest: '', focusSchedule: null, focusSession: null, enforcementStatus: '', enforcementError: '' }
 
-export function createController(api, { loadBundled, fetchPack = fetchRelease, now = Date.now } = {}) {
+export function createController(api, { loadBundled, fetchPack = fetchRelease, now = Date.now, paired } = {}) {
   let queue = Promise.resolve()
   const enqueue = (operation) => {
     const result = queue.then(operation)
@@ -84,12 +85,19 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
     else await api.alarms.clear(SESSION_ALARM)
   }
 
-  async function apply({ kind = 'change', raw, candidate, clock = false } = {}) {
+  const apply = managePass(api, {
+    now, canonicalRules, paired, loadPack: () => loadActivePack(api, loadBundled),
+  }, applyPolicy)
+
+  async function applyPolicy({ kind = 'change', raw, candidate, clock = false, revision } = {}) {
     let before, stored, replaced = false, scheduled = false
     let message = 'Review your selection and retry.'
     try {
       const [current, snapshot] = await Promise.all([loadActivePack(api, loadBundled), local.get(savedFields)])
       stored = snapshot
+      if (revision !== undefined && revision !== stored.receipt?.revision)
+        return { ok: false, error: 'Browser rules changed. Review the policy again before applying.' }
+      if (stored.passEndsAt) await api.alarms.clear(PASS_ALARM)
       const pack = candidate?.pack ?? current
       const packDigest = await sha256(JSON.stringify(pack))
       const at = now()
@@ -203,7 +211,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       const checkedAt = new Date(now()).toISOString()
       const receipt = {
         revision: (stored.receipt?.revision ?? 0) + Number(changed),
-        kind: !changed ? stored.receipt.kind : sessionChanged ? 'session'
+        kind: !changed ? stored.receipt.kind : stored.passEndsAt ? 'pass' : sessionChanged ? 'session'
           : plan && !baseChanged && kind === 'change' ? 'schedule' : kind,
         digest, packDigest, packVersion: pack.version, checkedAt,
       }
@@ -231,7 +239,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         }
       }
       await local.set({
-        ...extras, enforcementStatus: pending ? 'error' : 'applied',
+        ...extras, passEndsAt: null, enforcementStatus: pending ? 'error' : 'applied',
         enforcementError: pending ? stored.enforcementError : '', receipt, previousState,
         blockedCount: resolved.blocked.length, packVersion: pack.version,
         appliedState: { ...state, digest, packDigest, appliedAt: checkedAt,
@@ -294,11 +302,12 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
   return {
     apply: () => enqueue(() => apply()),
     reconcile: () => enqueue(() => apply({ clock: true })),
+    setPass: raw => enqueue(() => apply({ kind: 'pass', raw })),
     setSession: raw => enqueue(() => apply({ kind: 'session', raw })),
     setSchedule: raw => enqueue(() => apply({ kind: 'schedule', raw })),
-    undo: () => enqueue(() => apply({ kind: 'undo' })),
+    undo: revision => enqueue(() => apply({ kind: 'undo', revision })),
     discard: () => enqueue(() => apply({ kind: 'discard' })),
-    importPolicy: raw => enqueue(() => apply({ kind: 'import', raw })),
+    importPolicy: (raw, revision) => enqueue(() => apply({ kind: 'import', raw, revision })),
     refresh,
     start: async () => {
       await api.alarms.create(REFRESH_ALARM, { periodInMinutes: 360, delayInMinutes: 1 }).catch(() => {})

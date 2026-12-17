@@ -313,7 +313,7 @@ export function Planner({ Link }: Navigation) {
                 <h3>iPhone and iPad</h3>
                 <p>
                   In the companion app, import the file and review its site checks. The companion
-                  previews policies without filtering iOS traffic.
+                  can apply reviewed rules in Safari. Other apps stay unchanged.
                 </p>
               </article>
             </div>
@@ -332,8 +332,8 @@ export function Planner({ Link }: Navigation) {
                 Compare more sites
               </button>
               {Link && (
-                <Link to="/app" className="secondary-button">
-                  Open overview <ArrowRight size={15} />
+                <Link to="/app/devices" className="secondary-button">
+                  Check devices <ArrowRight size={15} />
                 </Link>
               )}
             </div>

@@ -73,13 +73,14 @@ it('promotes only a signed, conflict-free candidate and recovers via a higher si
   let installed: unknown[] = []
   const api = {
     runtime: { getManifest: () => ({ version: options.client }) },
-    storage: { local: {
+    storage: { session: { get: async () => ({}) }, local: {
       get: async (defaults: object) => ({ ...defaults, ...storage }),
       set: async (values: object) => { Object.assign(storage, values) },
     } },
     action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
     alarms: { clear: async () => true, create: async () => {} },
     declarativeNetRequest: {
+      getSessionRules: async () => [],
       getDynamicRules: async () => installed,
       updateDynamicRules: async ({ addRules }: { addRules: unknown[] }) => { installed = addRules },
     },

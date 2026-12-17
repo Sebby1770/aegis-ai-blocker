@@ -1,11 +1,11 @@
 {
   "name": "aegis-ai-blocker",
   "private": true,
-  "version": "2.6.0",
+  "version": "2.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && npm run package:planner && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
@@ -17,6 +17,7 @@
     "package:planner": "node scripts/package-planner.mjs",
     "test:portable": "npm run package:planner && node scripts/test-portable.mjs",
     "test:library": "node scripts/test-library.mjs",
+    "test:devices": "node scripts/test-devices.mjs",
     "test:planner": "node scripts/test-planner.mjs",
     "test:guided": "node scripts/test-guided.mjs",
     "test:offline": "node scripts/test-offline.mjs",
@@ -41,6 +42,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.1",
+    "fflate": "0.8.4",
     "lucide-react": "^1.17.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

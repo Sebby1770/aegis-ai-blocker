@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { buildKit, parseKit } from '../src/lib/export-kit.js'
 import { guardRequest, requestId, sendError } from './_lib/http.js'
 import { getPolicyBackup } from './_lib/policy-history.js'
 import { logEvent } from './_lib/log.js'
@@ -19,9 +20,13 @@ const querySchema = z
     strict: z.enum(['0', '1']).optional(),
     policyId: z.uuid().optional(),
     metadata: z.literal('1').optional(),
+    kit: z.string().max(64).transform(parseKit).optional(),
   })
   .strict()
   .refine((query) => !query.policyId || query.strict === undefined)
+  .refine(
+    ({ kit, metadata, format }) => kit === undefined || (kit !== null && !metadata && !format),
+  )
 
 const allCategoriesEnabled = Object.fromEntries(
   rulePack.categories.map((category) => [category.id, true]),
@@ -98,7 +103,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const { blocked, allowed } = saved
       ? resolveRules(saved.settings)
       : { blocked: getActiveDomains(allCategoriesEnabled, strict), allowed: [] }
-    const file = Buffer.from(buildExport(format, blocked, allowed), 'utf8')
+    const { kit } = parsed.data
+    const file = kit
+      ? Buffer.from((await buildKit({ blocked, allowed }, kit)).bytes)
+      : Buffer.from(buildExport(format, blocked, allowed), 'utf8')
     const fileDigest = createHash('sha256').update(file).digest()
     const metadata = parsed.data.metadata === '1'
     // Metadata describes the downloadable bytes. Its own JSON is a different
@@ -127,7 +135,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendError(res, 412, 'export_changed')
     }
     const unchanged = matchesValidator(req.headers['if-none-match'], etag)
-    const filename = `aegis-ai-blocker-${format}${strict ? '-strict' : ''}.${extensionForFormat(format)}`
+    const filename = kit
+      ? 'aegis-rules.zip'
+      : `aegis-ai-blocker-${format}${strict ? '-strict' : ''}.${extensionForFormat(format)}`
 
     await writeAuditLog({
       actor: 'api',
@@ -135,7 +145,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       subjectType: 'rule_pack',
       subjectId: rulePack.version,
       userId: user.id,
-      metadata: { format, strict, savedPolicy: Boolean(saved) },
+      metadata: {
+        ...(kit ? { formats: kit.join(',') } : { format }),
+        strict,
+        savedPolicy: Boolean(saved),
+      },
     })
 
     res.setHeader('Cache-Control', 'private, no-store, no-transform')
@@ -149,9 +163,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.setHeader('Content-Length', body.length)
     res.setHeader(
       'Content-Type',
-      metadata || format === 'safari'
-        ? 'application/json; charset=utf-8'
-        : 'text/plain; charset=utf-8',
+      kit
+        ? 'application/zip'
+        : metadata || format === 'safari'
+          ? 'application/json; charset=utf-8'
+          : 'text/plain; charset=utf-8',
     )
     if (!metadata) res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
     res.statusCode = 200

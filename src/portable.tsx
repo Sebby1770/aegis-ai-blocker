@@ -5,6 +5,7 @@ import { FileUp, LockKeyhole, Redo2, RotateCcw, ShieldCheck, Undo2 } from 'lucid
 import './index.css'
 import './App.css'
 import './components/dashboard.css'
+import { DeviceCenter } from './pages/dashboard/DeviceCenter'
 import { Planner } from './pages/dashboard/Planner'
 import { MAX_BACKUP_BYTES, parsePolicyBackup, type PolicyImport } from './lib/policy-backup'
 import { policies } from './lib/policies'
@@ -18,6 +19,8 @@ export function PortablePlanner() {
   const [pending, setPending] = useState<PolicyImport>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [start] = useState(() => window.location.hash)
+  const [devices, setDevices] = useState(start === '#devices' || start === '#compare')
   const [revision, setRevision] = useState(0)
   async function read(input: File) {
     setBusy(true)
@@ -84,6 +87,7 @@ export function PortablePlanner() {
                 if (!confirm('Clear this temporary draft, all entries and the edit history?'))
                   return
                 rules.resetSettings()
+                setDevices(false)
                 setError('')
                 setRevision((n) => n + 1)
               }}
@@ -94,6 +98,14 @@ export function PortablePlanner() {
         </div>
       </header>
       <main className="workspace">
+        <nav className="portable-nav" aria-label="Offline tools" hidden={!!pending}>
+          <button type="button" aria-pressed={!devices} onClick={() => setDevices(false)}>
+            Planner
+          </button>
+          <button type="button" aria-pressed={devices} onClick={() => setDevices(true)}>
+            Device center
+          </button>
+        </nav>
         <p className="portable-note">
           This draft stays in memory. Download your policy before closing this tab.
         </p>
@@ -142,7 +154,13 @@ export function PortablePlanner() {
             </div>
           </section>
         )}
-        <div hidden={!!pending}>
+        <div hidden={!!pending || !devices}>
+          <DeviceCenter
+            key={'devices' + revision}
+            compareFirst={revision === 0 && start === '#compare'}
+          />
+        </div>
+        <div hidden={!!pending || devices}>
           <Planner key={revision} />
         </div>
       </main>

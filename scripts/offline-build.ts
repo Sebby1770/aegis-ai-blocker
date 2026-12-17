@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFile, writeFile } from 'node:fs/promises'
+import { copyFile, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
@@ -13,9 +13,11 @@ export function offlineBuild(): Plugin {
     async writeBundle(options, bundle) {
       if (!options.dir) throw new Error('Missing web output directory.')
       const out = options.dir
+      await copyFile('output/proof/Aegis-Planner.html', resolve(out, 'Aegis-Planner.html'))
       const manifest = JSON.parse(await readFile(resolve(out, 'manifest.webmanifest'), 'utf8'))
       const files = new Set<string>([
         'index.html',
+        'Aegis-Planner.html',
         'manifest.webmanifest',
         'favicon.svg',
         ...manifest.icons.map(({ src }: { src: string }) => src.slice(1)),

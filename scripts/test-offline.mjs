@@ -86,12 +86,17 @@ try {
   }
   // None of these lazy routes has been loaded yet.
   await context.setOffline(true)
-  for (const route of ['app/impact', 'app/library', 'app/setup', 'app/planner', 'install']) {
+  for (const route of ['app/impact', 'app/library', 'app/setup', 'app/planner', 'app/devices', 'install']) {
     const response = await page.goto(root + route)
     assert(response.fromServiceWorker(), route)
     await page.locator('h1').first().waitFor()
     assert.notEqual(await page.locator('h1').first().innerText(), 'Page not found')
   }
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('link',{name:'Download offline planner'}).click()
+  ])
+  assert.deepEqual(await readFile(await download.path()),await readFile('dist/Aegis-Planner.html'))
   const card = page.getByRole('region', { name: 'Aegis web app' })
   await card.getByText('Ready offline').waitFor()
   await assert.rejects(get('/api/offline-check'), /Failed to fetch/)
