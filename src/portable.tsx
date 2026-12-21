@@ -6,6 +6,7 @@ import './index.css'
 import './App.css'
 import './components/dashboard.css'
 import { DeviceCenter } from './pages/dashboard/DeviceCenter'
+import { PolicyLab } from './pages/dashboard/PolicyLab'
 import { Planner } from './pages/dashboard/Planner'
 import { MAX_BACKUP_BYTES, parsePolicyBackup, type PolicyImport } from './lib/policy-backup'
 import { policies } from './lib/policies'
@@ -20,7 +21,9 @@ export function PortablePlanner() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [start] = useState(() => window.location.hash)
-  const [devices, setDevices] = useState(start === '#devices' || start === '#compare')
+  const [tool, setTool] = useState(
+    start === '#lab' ? 'lab' : start === '#devices' || start === '#compare' ? 'devices' : 'planner',
+  )
   const [revision, setRevision] = useState(0)
   async function read(input: File) {
     setBusy(true)
@@ -87,7 +90,7 @@ export function PortablePlanner() {
                 if (!confirm('Clear this temporary draft, all entries and the edit history?'))
                   return
                 rules.resetSettings()
-                setDevices(false)
+                setTool('planner')
                 setError('')
                 setRevision((n) => n + 1)
               }}
@@ -99,10 +102,21 @@ export function PortablePlanner() {
       </header>
       <main className="workspace">
         <nav className="portable-nav" aria-label="Offline tools" hidden={!!pending}>
-          <button type="button" aria-pressed={!devices} onClick={() => setDevices(false)}>
+          <button
+            type="button"
+            aria-pressed={tool === 'planner'}
+            onClick={() => setTool('planner')}
+          >
             Planner
           </button>
-          <button type="button" aria-pressed={devices} onClick={() => setDevices(true)}>
+          <button type="button" aria-pressed={tool === 'lab'} onClick={() => setTool('lab')}>
+            Policy lab
+          </button>
+          <button
+            type="button"
+            aria-pressed={tool === 'devices'}
+            onClick={() => setTool('devices')}
+          >
             Device center
           </button>
         </nav>
@@ -154,13 +168,16 @@ export function PortablePlanner() {
             </div>
           </section>
         )}
-        <div hidden={!!pending || !devices}>
+        <div hidden={!!pending || tool !== 'lab'}>
+          <PolicyLab key={'lab' + revision} />
+        </div>
+        <div hidden={!!pending || tool !== 'devices'}>
           <DeviceCenter
             key={'devices' + revision}
             compareFirst={revision === 0 && start === '#compare'}
           />
         </div>
-        <div hidden={!!pending || devices}>
+        <div hidden={!!pending || tool !== 'planner'}>
           <Planner key={revision} />
         </div>
       </main>

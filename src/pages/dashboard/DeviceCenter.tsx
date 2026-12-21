@@ -1,3 +1,4 @@
+import {RuleFiles} from './RuleFiles'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArchiveRestore,
@@ -318,6 +319,7 @@ export function DeviceCenter({
             </div>
           </section>
         )}
+        <RuleFiles settings={rules}/>
         <div className="dc-section">
           <h2>Choose an app</h2>
           <span>Catalog {rulePack.version}</span>

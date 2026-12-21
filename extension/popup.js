@@ -5,7 +5,7 @@ import { RELEASE_KEYS } from './config.js'
 import { readSchedule, scheduledState, scheduleWindow } from './schedule.js'
 import { readSession } from './session.js'
 import { renderSession } from './session-ui.js'
-import { renderSchedule } from './schedule-ui.js'
+import { renderSchedule, traceWeek, weekConflict } from './schedule-ui.js'
 import { inspectPolicy } from './enforce.js'
 import { loadActivePack } from './controller.js'
 import { toValidDomain } from './pack-validate.js'
@@ -156,7 +156,7 @@ async function render() {
   try {
     const [pack, stored, { accessPass }, pilot] = await Promise.all([
       loadActivePack(chrome),
-      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null, focusSession: null, passEndsAt: null }),
+      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null, weeklyTemplate: null, focusSession: null, passEndsAt: null }),
       chrome.storage.session.get({ accessPass: null }),
       pilotConnected().catch(() => true),
     ])
@@ -168,7 +168,7 @@ async function render() {
     let session, invalidSession = false
     try { session = readSession(stored.focusSession, pack) } catch { invalidSession = true }
     const slot = scheduleWindow(plan)
-    const state = slot.active && !base.paused ? scheduledState(base, plan) : base
+    const state = slot.active && !base.paused ? scheduledState(base, slot.current) : base
     clearTimeout(scheduleWakeup)
     if (slot.next) scheduleWakeup = setTimeout(() => {
       void chrome.runtime.sendMessage({ type: 'aegis:reconcile' }).catch(() => notice('Reopen to recheck your schedule.'))
@@ -285,6 +285,7 @@ function traceInput() {
     : activePass ? 'Check a hostname against your policy and active pass.'
       : 'Enter a site to check the selected rules. Checks stay on this device.'
   byId('trace').dataset.blocked = String(!permitted && !!result?.blocked)
+  traceWeek(result?.host)
   previewPass(result)
   byId('checks').hidden = !result || !!activePass
   byId('review-exception').hidden = !!activePass || !result?.blocked || !toValidDomain(result.host)
@@ -335,13 +336,15 @@ function renderReview(pack, state, stored, session, pending, failed) {
   required.replaceChildren()
   for (const key of ['mustWork', 'mustBlock']) {
     for (const host of state[key]) {
-      const conflict = inspection.conflicts.some(c => c.host === host && c.key === key)
+      const period = weekConflict(host, key)
+      const conflict = !!period || inspection.conflicts.some(c => c.host === host && c.key === key)
       const row = document.createElement('div')
       row.className = 'requirement'
       row.dataset.conflict = String(conflict)
       const label = document.createElement('span')
       label.textContent = (conflict ? 'Conflict · ' : 'Matches · ') +
-        (key === 'mustWork' ? 'Keep working' : 'Keep blocked') + ' · ' + explain(inspection.trace(host))
+        (key === 'mustWork' ? 'Keep working' : 'Keep blocked') + ' · ' +
+        (period ? host + ' fails in ' + period + '.' : explain(inspection.trace(host)))
       const remove = button('Remove', () => setRequirement(key, host, true))
       remove.setAttribute('aria-label', 'Remove requirement for ' + host)
       row.append(label, remove)

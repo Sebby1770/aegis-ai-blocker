@@ -9,6 +9,8 @@ const [run, bench, catalog, desktop, mobile, pilot, guide, confirmed, mobileGuid
   image('impact-desktop'), image('impact-mobile'), image('pilot-fixture'),
   image('setup-review'), image('setup-receipt'), image('setup-mobile'),
 ])
+const lab= await image('policy-lab')
+const week= 'data:image/png;base64,' + (await readFile('output/playwright/extension-week.png','base64'))
 const planner = await image('planner')
 const devices = await image('devices')
 const pass = 'data:image/png;base64,' + (await readFile('output/playwright/extension-pass.png', 'base64'))
@@ -83,6 +85,14 @@ to explore a stricter policy. The comparison runs entirely on your device.</p>
 <figcaption>Extension · Temporary blocks can expire or be ended early</figcaption></figure></div>
 <aside>In a separate Chromium test a temporary rule blocked a test hostname during the session.
 The hostname was reachable again after both manual completion and simulated expiry.</aside></section>
+<section><small>Policy lab &nbsp; / &nbsp; Weekly schedules</small>
+<h2>Check a workday before changing the rules</h2>
+<p>Open Policy lab in Aegis-Planner.html. Try the developer example and preview Focus. Expand the OpenAI API row to compare a browser parent block with the exact entries used on desktop. Compare fixes to see how an exception affects the other goals.</p>
+<div class="screens"><figure><img src="${lab}" alt="Policy lab with app predictions for the developer example">
+<figcaption>Predictions only · The sites were not visited</figcaption></figure>
+<figure><img src="${week}" alt="A multi-window week in the browser extension">
+<figcaption>Browser extension · Each time window can have its own preset</figcaption></figure></div>
+<aside>The browser checks all scheduled presets. Sleep can delay alarms. Reopen the extension to check which policy is active.</aside></section>
 <section><small>Device center &nbsp; / &nbsp; Local review</small>
 <h2>See what changed on each device</h2>
 <p>Drop receipts from the browser extension and desktop app into Device center. Compare their rule fingerprints to the current draft. These example receipts are synthetic. Real receipts record a point in time and cannot prove ongoing protection.</p>

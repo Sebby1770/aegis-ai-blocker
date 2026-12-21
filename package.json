@@ -1,7 +1,7 @@
 {
   "name": "aegis-ai-blocker",
   "private": true,
-  "version": "2.7.0",
+  "version": "2.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,6 +17,7 @@
     "package:planner": "node scripts/package-planner.mjs",
     "test:portable": "npm run package:planner && node scripts/test-portable.mjs",
     "test:library": "node scripts/test-library.mjs",
+    "test:lab": "node scripts/test-lab.mjs",
     "test:devices": "node scripts/test-devices.mjs",
     "test:planner": "node scripts/test-planner.mjs",
     "test:guided": "node scripts/test-guided.mjs",

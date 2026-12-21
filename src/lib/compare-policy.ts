@@ -4,14 +4,18 @@ import { addRequirements, compareDrafts } from './guided-setup'
 import { catalog } from './impact'
 import type { RulesSettings } from './rules-storage'
 
-export function comparePolicy(base: RulesSettings, incoming: RulesSettings) {
+export function comparePolicy(
+  base: RulesSettings,
+  incoming: RulesSettings,
+  extraHosts: string[] = [],
+) {
   const settings = addRequirements(incoming, {
     mustWork: base.mustWork?.join('\n') ?? '',
     mustBlock: base.mustBlock?.join('\n') ?? '',
   })
   const changes = new Map<string, { browser?: boolean; desktop?: boolean }>()
   for (const app of apps) {
-    const diff = compareDrafts(base, settings, app)
+    const diff = compareDrafts(base, settings, app, extraHosts)
     for (const group of ['added', 'removed'] as const) {
       for (const host of diff[group])
         changes.set(host, { ...changes.get(host), [app]: group === 'added' })

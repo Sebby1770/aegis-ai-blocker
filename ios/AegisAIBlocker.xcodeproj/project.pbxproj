@@ -7,9 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0AA2ED803CE88DC94E83429A /* PolicyLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2CB1A339D69CDE20D9B5FD3 /* PolicyLibrary.swift */; };
+		25B90ECB034B47830F144EFF /* ImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B8E51B3906961DBD11FD3E /* ImportSheet.swift */; };
 		31CF09834DAEEB880566535E /* SafariRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FCB36C4661EF09E3C16495B /* SafariRules.swift */; };
 		337B3722D5A01D7E0D95E4DF /* SafariBlocker.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AB154EE355CD4EC8152241A6 /* SafariBlocker.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4AF190774C5CE2DA59580337 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261669A18B857645F6F0F351 /* LibraryView.swift */; };
 		532C9AEB76CD18502E0DE1E7 /* AegisAIBlockerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E9D8ABA00F0FB9BC8581437 /* AegisAIBlockerApp.swift */; };
+		5B623123A3EA746DFC471B02 /* LibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70625EAFDEB54A43D994CC8A /* LibraryTests.swift */; };
 		6BE02CB7C185F5A938849E35 /* TransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1125D5873EF062A7C6A02B5 /* TransferView.swift */; };
 		70949409E42355508968B3EA /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CC0458111097AC073738BE /* SafariView.swift */; };
 		8878E9CC6A2A862B28A0606E /* ContentBlockerRequestHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E22FA9FBD84902F5BFE5BD /* ContentBlockerRequestHandler.swift */; };
@@ -31,6 +35,13 @@
 			remoteGlobalIDString = 5AB30F1C3F1687DABA539408;
 			remoteInfo = SafariBlocker;
 		};
+		77922DDF46DD8E7F4BD17CFA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7818809ADCF7F502A9B38092 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6728EE36619D8F74ED863B8E;
+			remoteInfo = AegisAIBlocker;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -50,9 +61,14 @@
 /* Begin PBXFileReference section */
 		01D9DF2A96C01EE29F5330BD /* SafariController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariController.swift; sourceTree = "<group>"; };
 		15E077BFC4D9B629CA4272C3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		261669A18B857645F6F0F351 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		44B8E51B3906961DBD11FD3E /* ImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSheet.swift; sourceTree = "<group>"; };
 		5FCB36C4661EF09E3C16495B /* SafariRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariRules.swift; sourceTree = "<group>"; };
 		649F6585444A1518958072A7 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		6945CCC555619ADCCE96038F /* LibraryTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LibraryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		70625EAFDEB54A43D994CC8A /* LibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryTests.swift; sourceTree = "<group>"; };
 		8E9D8ABA00F0FB9BC8581437 /* AegisAIBlockerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AegisAIBlockerApp.swift; sourceTree = "<group>"; };
+		A2CB1A339D69CDE20D9B5FD3 /* PolicyLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyLibrary.swift; sourceTree = "<group>"; };
 		AB154EE355CD4EC8152241A6 /* SafariBlocker.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SafariBlocker.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1125D5873EF062A7C6A02B5 /* TransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferView.swift; sourceTree = "<group>"; };
 		C590DC8CE14DE1F6091461CA /* PolicyWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyWorkspace.swift; sourceTree = "<group>"; };
@@ -80,9 +96,18 @@
 			isa = PBXGroup;
 			children = (
 				E0527D6F1904E7448236B714 /* AegisAIBlocker.app */,
+				6945CCC555619ADCCE96038F /* LibraryTests.xctest */,
 				AB154EE355CD4EC8152241A6 /* SafariBlocker.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		4844735191BFB4F2F9CACB79 /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				70625EAFDEB54A43D994CC8A /* LibraryTests.swift */,
+			);
+			path = UITests;
 			sourceTree = "<group>";
 		};
 		84978A1D23F6E289B9270976 /* data */ = {
@@ -101,6 +126,7 @@
 				84978A1D23F6E289B9270976 /* data */,
 				21EEFEAAE8D82EE0E67D1674 /* SafariBlocker */,
 				C1CA9127657396968ED49C63 /* Shared */,
+				4844735191BFB4F2F9CACB79 /* UITests */,
 				478C0CE6BCA2BCA484BE144A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -118,7 +144,10 @@
 			children = (
 				8E9D8ABA00F0FB9BC8581437 /* AegisAIBlockerApp.swift */,
 				649F6585444A1518958072A7 /* ContentView.swift */,
+				44B8E51B3906961DBD11FD3E /* ImportSheet.swift */,
 				15E077BFC4D9B629CA4272C3 /* Info.plist */,
+				261669A18B857645F6F0F351 /* LibraryView.swift */,
+				A2CB1A339D69CDE20D9B5FD3 /* PolicyLibrary.swift */,
 				C590DC8CE14DE1F6091461CA /* PolicyWorkspace.swift */,
 				D0BF94A3CB4E723B94CA85B6 /* RulePackData.generated.swift */,
 				D4F4CA037CACB3A9D7D7BE23 /* RuleStore.swift */,
@@ -133,6 +162,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		09C02CC15BBEC2797CDE74D7 /* LibraryTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E93400ABCCED27D0E3900EBA /* Build configuration list for PBXNativeTarget "LibraryTests" */;
+			buildPhases = (
+				50644465355C8AB7363BFB59 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				42331EC68D67FACE7C5E1ED7 /* PBXTargetDependency */,
+			);
+			name = LibraryTests;
+			packageProductDependencies = (
+			);
+			productName = LibraryTests;
+			productReference = 6945CCC555619ADCCE96038F /* LibraryTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		5AB30F1C3F1687DABA539408 /* SafariBlocker */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = DF144C4C4A3EE924F3925ECA /* Build configuration list for PBXNativeTarget "SafariBlocker" */;
@@ -179,6 +226,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					09C02CC15BBEC2797CDE74D7 = {
+						TestTargetID = 6728EE36619D8F74ED863B8E;
+					};
 					6728EE36619D8F74ED863B8E = {
 						ProvisioningStyle = Automatic;
 					};
@@ -199,6 +249,7 @@
 			projectRoot = "";
 			targets = (
 				6728EE36619D8F74ED863B8E /* AegisAIBlocker */,
+				09C02CC15BBEC2797CDE74D7 /* LibraryTests */,
 				5AB30F1C3F1687DABA539408 /* SafariBlocker */,
 			);
 		};
@@ -216,12 +267,23 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		50644465355C8AB7363BFB59 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B623123A3EA746DFC471B02 /* LibraryTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		88A8676917C6F06292C8293E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				532C9AEB76CD18502E0DE1E7 /* AegisAIBlockerApp.swift in Sources */,
 				B767245DA320E9AEEB675EE8 /* ContentView.swift in Sources */,
+				25B90ECB034B47830F144EFF /* ImportSheet.swift in Sources */,
+				4AF190774C5CE2DA59580337 /* LibraryView.swift in Sources */,
+				0AA2ED803CE88DC94E83429A /* PolicyLibrary.swift in Sources */,
 				A057EF8FE3229044EDDCF30A /* PolicyWorkspace.swift in Sources */,
 				F8723EFE649B784437E7B972 /* RulePackData.generated.swift in Sources */,
 				89A5D55DC1D29526B95AA386 /* RuleStore.swift in Sources */,
@@ -249,6 +311,11 @@
 			isa = PBXTargetDependency;
 			target = 5AB30F1C3F1687DABA539408 /* SafariBlocker */;
 			targetProxy = 391BDA18FCF0C07B0FCF6763 /* PBXContainerItemProxy */;
+		};
+		42331EC68D67FACE7C5E1ED7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6728EE36619D8F74ED863B8E /* AegisAIBlocker */;
+			targetProxy = 77922DDF46DD8E7F4BD17CFA /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -307,7 +374,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_ENTITLEMENTS = Aegis.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -320,7 +387,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -385,7 +452,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_ENTITLEMENTS = Aegis.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -404,7 +471,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.3.0;
+				MARKETING_VERSION = 0.4.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -433,6 +500,24 @@
 			};
 			name = Release;
 		};
+		8AFF49EB4FAFD36DF03B1F8F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AEGIS_APP_ID).LibraryTests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AegisAIBlocker;
+			};
+			name = Release;
+		};
 		987F024C406DF796D1CDEB6B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -447,6 +532,24 @@
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		BDB7ADA9D3C6E28A3147AE51 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(AEGIS_APP_ID).LibraryTests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = AegisAIBlocker;
 			};
 			name = Debug;
 		};
@@ -476,6 +579,15 @@
 			buildConfigurations = (
 				987F024C406DF796D1CDEB6B /* Debug */,
 				5D503418F6CC02FBF9C7D2F6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E93400ABCCED27D0E3900EBA /* Build configuration list for PBXNativeTarget "LibraryTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BDB7ADA9D3C6E28A3147AE51 /* Debug */,
+				8AFF49EB4FAFD36DF03B1F8F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

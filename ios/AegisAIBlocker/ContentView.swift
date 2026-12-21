@@ -1,10 +1,11 @@
 import SwiftUI
 
-private enum Tab { case policy, checks, safari, transfer }
+private enum Tab { case policy, checks, safari, library, transfer }
 
 struct ContentView: View {
     let workspace: PolicyWorkspace
     let safari: SafariController
+    let library: PolicyLibrary
     @State private var tab: Tab = .policy
     @State private var showReset = false
     @State private var showRecovery = false
@@ -41,6 +42,10 @@ struct ContentView: View {
                         SafariView(controller: safari, workspace: workspace) { tab = .checks }
                     }
                     .tabItem { Label("Safari", systemImage: "safari") }.tag(Tab.safari)
+                    page("Library") {
+                        LibraryView(workspace: workspace, library: library) { tab = .policy }
+                    }
+                    .tabItem { Label("Library", systemImage: "books.vertical") }.tag(Tab.library)
                     page("Transfer") { TransferView(workspace: workspace) { tab = .policy } }
                         .tabItem { Label("Transfer", systemImage: "arrow.left.arrow.right") }.tag(Tab.transfer)
                 }
@@ -56,7 +61,7 @@ struct ContentView: View {
         .confirmationDialog("Erase this draft and its edit history?", isPresented: $showReset, titleVisibility: .visible) {
             Button("Erase draft", role: .destructive) { workspace.clear() }
         } message: {
-            Text("Safari rules and exported files stay in place. To remove the shared list, select Clear Safari rules on the Safari tab.")
+            Text("Copies in Library, Safari rules and exported files stay in place. To remove the shared list, select Clear Safari rules on the Safari tab.")
         }
     }
 
@@ -74,6 +79,7 @@ struct ContentView: View {
                         Button("Redo edit", systemImage: "arrow.uturn.forward") { workspace.redo() }
                             .disabled(workspace.redoStack.isEmpty)
                         Menu {
+                            Button("Saved policies", systemImage: "books.vertical") { tab = .library }
                             Button("Erase draft", systemImage: "trash", role: .destructive) { showReset = true }
                         } label: {
                             Label("Draft options", systemImage: "ellipsis")

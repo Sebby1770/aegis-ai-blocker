@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Only the current document is written to disk. Previous drafts and the site tester stay in memory.
+/// Library snapshots are independent of the draft. Earlier edits and the site tester stay in memory.
 @MainActor @Observable
 final class PolicyWorkspace {
     let catalog: Catalog
@@ -39,6 +39,17 @@ final class PolicyWorkspace {
         redoStack.removeAll()
     }
 
+    @discardableResult
+    func replace(_ review: ImportReview) -> Bool {
+        guard !needsReset, review.original == policy else {
+            message = "The draft changed. Compare again to review the latest differences."
+            return false
+        }
+        guard review.proposed != policy else { return false }
+        edit { $0 = review.proposed }
+        return policy == review.proposed
+    }
+
     func undo() {
         let previous = policy
         guard let next = undoStack.last, save(next) else { return }
@@ -69,16 +80,20 @@ final class PolicyWorkspace {
         }
     }
 
+    static func writePrivate(_ data: Data, to file: URL) throws {
+        var parent = file.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try parent.setResourceValues(values)
+        try data.write(to: file, options: [.atomic, .completeFileProtection])
+    }
+
     private func save(_ next: Policy) -> Bool {
         guard !needsReset else { return false }
         do {
             let data = try PolicyFile(next).encoded()
-            var parent = file.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try parent.setResourceValues(values)
-            try data.write(to: file, options: [.atomic, .completeFileProtection])
+            try Self.writePrivate(data, to: file)
             policy = next
             impact = PolicyImpact(next)
             return true

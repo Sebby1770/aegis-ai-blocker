@@ -333,15 +333,43 @@ struct PolicyImpact {
     var desktopConflicts: Int { checks.filter(\.desktopConflict).count }
 }
 
+/// The same draft may yield different answers in Safari and a desktop hosts file.
+struct SiteChange: Identifiable {
+    enum Scope: String, CaseIterable, Identifiable {
+        case all = "All changes", blocked = "New blocks", lifted = "Blocks lifted", different = "Apps differ"
+        var id: Self { self }
+    }
+
+    let before: PolicyImpact.Verdict
+    let after: PolicyImpact.Verdict
+    let service: String?
+    var id: String { after.host }
+    var browserChanged: Bool { before.browserBlocked != after.browserBlocked }
+    var desktopChanged: Bool { before.desktopBlocked != after.desktopBlocked }
+
+    func matches(scope: Scope, query: String) -> Bool {
+        guard query.isEmpty || id.localizedCaseInsensitiveContains(query)
+                || service?.localizedCaseInsensitiveContains(query) == true else { return false }
+        switch scope {
+        case .all: return true
+        case .blocked: return (browserChanged && after.browserBlocked) || (desktopChanged && after.desktopBlocked)
+        case .lifted: return (browserChanged && !after.browserBlocked) || (desktopChanged && !after.desktopBlocked)
+        case .different: return after.differs
+        }
+    }
+}
+
 struct ImportReview: Identifiable {
     let id = UUID()
     let original: Policy
+    let source: Policy
     let proposed: Policy
     let impact: PolicyImpact
     let removed: [String]
     let added: [String]
     let desktopRemoved: [String]
     let desktopAdded: [String]
+    let sites: [SiteChange]
 
     init(replacing current: Policy, with imported: Policy) throws {
         var proposed = imported
@@ -356,14 +384,30 @@ struct ImportReview: Identifiable {
         _ = try PolicyFile(proposed).encoded()
         let before = PolicyImpact(current)
         let after = PolicyImpact(proposed)
-        let hosts = before.blocked.union(after.blocked).union(before.allowed).union(after.allowed)
-            .union(proposed.mustWork).union(proposed.mustBlock)
-        let different = hosts.filter { before.preview($0).browserBlocked != after.preview($0).browserBlocked }
+        // Include catalog names even if neither draft has a direct rule for them.
+        // A parent policy can change the verdict on a known child or a desktop alias.
+        var services: [String: String] = [:]
+        for service in RuleStore.categories.flatMap(\.services) {
+            for name in service.domains { services[name] = service.name }
+        }
+        let hosts = before.desktop.union(after.desktop).union(before.allowed).union(after.allowed)
+            .union(services.keys).union(proposed.mustWork).union(proposed.mustBlock)
+            .union(current.blockDomains).union(proposed.blockDomains)
+        let changes = hosts.sorted().compactMap { host -> SiteChange? in
+            let old = before.preview(host)
+            let new = after.preview(host)
+            guard old.browserBlocked != new.browserBlocked || old.desktopBlocked != new.desktopBlocked
+            else { return nil }
+            let parent = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+            return SiteChange(before: old, after: new, service: services[host] ?? services[parent])
+        }
         original = current
+        source = imported
         self.proposed = proposed
         impact = after
-        removed = different.filter { before.preview($0).browserBlocked }.sorted()
-        added = different.filter { after.preview($0).browserBlocked }.sorted()
+        sites = changes
+        removed = changes.filter { $0.browserChanged && $0.before.browserBlocked }.map(\.id)
+        added = changes.filter { $0.browserChanged && $0.after.browserBlocked }.map(\.id)
         desktopRemoved = before.desktop.subtracting(after.desktop).sorted()
         desktopAdded = after.desktop.subtracting(before.desktop).sorted()
     }

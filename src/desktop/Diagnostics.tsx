@@ -25,6 +25,7 @@ type Props = {
   names: string[]
   setNames: (names: string[]) => void
   onChecks: () => void
+  onInspect: () => void
   onRepair: () => void
   onDraft: () => void
   pending: boolean
@@ -66,6 +67,7 @@ export function Diagnostics({
   names,
   setNames,
   onChecks,
+  onInspect,
   onRepair,
   onDraft,
   pending,
@@ -156,6 +158,9 @@ export function Diagnostics({
           </div>
         </div>
         <div className="diagnostic-actions">
+          <button className="review-button" onClick={onInspect}>
+            Inspect other entries <ArrowRight size={14} />
+          </button>
           <button className="review-button" onClick={onChecks}>
             Manage site checks <ArrowRight size={14} />
           </button>

@@ -34,12 +34,15 @@ Session sites and the deadline stay in browser-local storage until the session e
 
 ## Weekly schedule
 
-1. Pick the normal policy you want outside your scheduled hours. Open **Weekly schedule** and choose the temporary preset, starting days and local times.
-2. Review the next change and expand the list of added and removed block rules. The temporary preset replaces your normal preset during the window. A narrower preset can remove blocks. Add a site check for each tool that must work or stay blocked.
-3. Choose **Turn on schedule**. For example, Friday from 22:00 to 02:00 ends on Saturday morning. Aegis switches back at the end, preserving your local exceptions and checks. **Turn off** returns to the normal selection immediately, subject to any manual pause.
-4. **Pause policy** takes priority. On resume, Aegis checks which preset applies now. Editing the normal preset during scheduled hours changes the next normal period. Turn off scheduling before importing, approving a pilot assignment or using policy undo.
+1. Choose your normal policy for hours outside the schedule. Open **Weekly schedule**. To explore a four-window example, choose **Try a sample** in an empty planner. Nothing changes until you save.
+2. Select a numbered window, choose a preset and edit its starting days and local times. Use **+ Add window** for another period, up to eight. New windows start in a free gap. The chart shows all seven days and stripes the selected hours.
+3. Check the next switch and **Upcoming changes**. Expand the selected window’s rule changes to compare it with normal hours. Scheduled presets replace the normal policy. A narrower preset can remove blocks.
+4. Choose **Turn on schedule** or **Save schedule**. Under **Check a site**, enter a hostname and expand the weekly comparison. It predicts the result and matching rule for normal hours and every saved window. A temporary pass, focus session or pause can affect the current result.
+5. **Turn off** restores the normal selection, subject to any pause. The planner keeps your last saved hours in this profile for reuse. Choose **Forget saved hours** to delete them. Closing the popup drops unsaved edits.
 
-The schedule stays in this browser profile. Both presets must pass your checks before a change or signed update can be installed. If a change fails, check the error and use **Retry** or **Discard edits**. A warning can mean that your last confirmed rules still apply.
+Friday from 22:00 to 02:00 ends on Saturday morning. A second window may start at 02:00. An earlier start on Saturday conflicts, even if both periods use the same preset. Aegis refuses overlapping windows and identifies the weekday and time. An existing 2.7 schedule carries over as one window after a successful rule check.
+
+Exceptions and site checks apply throughout the week. The normal policy and every scheduled preset must pass before Aegis accepts an edit or catalog update. **Pause policy** takes priority and resuming selects the preset due at that time. End a session or pass before editing the schedule. Turn scheduling off before importing, approving a pilot assignment or using policy undo. If an edit fails, check the warning and use **Retry** or **Discard edits**.
 
 The schedule follows the computer's local clock. Skipped local minutes do not occur and repeated ones can run twice. Chromium can defer alarms while asleep. Aegis recalculates on startup, popup open, boundary alarms and a half-hour timing check while scheduling is on. After travel or sleep, open the popup to confirm the active preset and rule readback. Existing pages can require reloading.
 

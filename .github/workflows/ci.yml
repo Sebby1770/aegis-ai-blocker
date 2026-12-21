@@ -53,6 +53,7 @@ jobs:
           npm run test:guided
           npm run test:planner
           npm run test:devices
+          npm run test:lab
           npm run test:portable
           npm run test:library
           npm run test:offline

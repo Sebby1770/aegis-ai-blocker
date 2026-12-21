@@ -85,7 +85,21 @@
         <span id="weekly-summary">Switch presets automatically</span>
       </summary>
       <form id="weekly-editor">
-        <label for="weekly-policy">During these hours</label>
+        <div class="weekly-chart" id="weekly-chart">
+          <div class="weekly-caption"><strong id="weekly-total"></strong><span id="weekly-edit-state"></span></div>
+          <div class="weekly-scale" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+          <div id="weekly-bars" role="img"></div>
+        </div>
+        <div class="weekly-caption weekly-toolbar">
+          <strong id="weekly-count"></strong>
+          <button type="button" id="weekly-example">Try a sample</button>
+          <button type="button" id="weekly-add">+ Add window</button>
+        </div>
+        <div id="weekly-windows" role="group" aria-label="Edit a window"></div>
+        <div class="weekly-caption weekly-selection">
+          <label for="weekly-policy" id="weekly-selected">During these hours</label>
+          <button id="weekly-remove" type="button">Remove</button>
+        </div>
         <select id="weekly-policy"></select>
         <fieldset>
           <legend>Starting days</legend>
@@ -99,16 +113,24 @@
         <div class="weekly-review">
           <strong id="weekly-next"></strong>
           <p id="weekly-return"></p>
+          <details id="weekly-agenda">
+            <summary>Upcoming changes</summary>
+            <ol id="weekly-switches"></ol>
+          </details>
           <details id="weekly-diff">
             <summary id="weekly-changes"></summary>
             <pre id="weekly-list" tabindex="0" aria-label="Domain rule changes"></pre>
           </details>
         </div>
-        <p class="weekly-copy">Manual pauses take priority. Exceptions and site checks apply all week. Browser sleep or clock changes can delay a switch.</p>
+        <p class="weekly-copy">Exceptions and site checks apply all week. Sleep or clock changes can delay a switch.</p>
         <p id="weekly-warning" role="alert" hidden></p>
         <div class="weekly-actions">
           <button id="weekly-save" type="submit">Turn on schedule</button>
           <button id="weekly-off" type="button" hidden>Turn off</button>
+        </div>
+        <div class="weekly-caption weekly-foot">
+          <button id="weekly-reset" type="button" hidden>Discard edits</button>
+          <button id="weekly-forget" type="button" hidden>Forget saved hours</button>
         </div>
         <p id="weekly-locked" hidden>End the focus session before editing the schedule.</p>
         <p role="status" id="weekly-feedback"></p>
@@ -122,6 +144,11 @@
         <button id="example" type="button">Try example</button>
       </div>
       <p id="trace" aria-live="polite">Preview the selected rules locally. Other apps and network filters may still block a site.</p>
+      <details id="week-trace" hidden>
+        <summary id="week-result"></summary>
+        <div id="week-periods"></div>
+        <p class="exception-hint">Predictions for the selected policies. Pauses, temporary passes and focus sessions can change the current result.</p>
+      </details>
       <form id="pass-editor" hidden>
         <strong>Temporary access</strong>
         <p id="pass-scope"></p>

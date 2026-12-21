@@ -8,7 +8,13 @@ export type DesktopStatus = {
   unavailable?: boolean
   demo?: boolean
 }
+export type ExternalMapping = 'none' | 'local' | 'custom' | 'mixed'
+export type SiteReport = {
+  revision: string
+  mappings: ExternalMapping[]
+}
 export type DesktopBridge = {
+  checkSites: (names: string[]) => Promise<SiteReport | null>
   getStatus: () => Promise<DesktopStatus>
   apply: (domains: string[], revision: string) => Promise<DesktopStatus>
   disable: (revision: string) => Promise<DesktopStatus>

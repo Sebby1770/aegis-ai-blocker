@@ -10,6 +10,8 @@ import {
   shellQuote,
   trustedDocument,
   validateDomains,
+  validateSiteQuery,
+  validateSiteReport,
   windowsArgument,
   windowsElevationScript,
 } from './security.mjs'
@@ -96,4 +98,28 @@ it('runs only the copy checked after the administrator prompt', () => {
   expect(command).toContain('/usr/bin/shasum -a 256')
   expect(command).toContain('trap ')
   expect(command.endsWith(`"$tmp/helper" 'disable' '${hash}'`)).toBe(true)
+})
+
+it('only admits bounded, ordered site queries and known mapping labels', () => {
+  const invalid = [
+    null,
+    [],
+    {},
+    ['https://a.test/private'],
+    ['a.test', 'a.test'],
+    Array.from({ length: 101 }, (_, i) => i + '.example'),
+  ]
+  for (const input of invalid) expect(() => validateSiteQuery(input)).toThrow()
+  expect(validateSiteQuery(['z.test', 'a.test'])).toEqual(['z.test', 'a.test'])
+  const revision = 'a'.repeat(64)
+  for (const data of [
+    null,
+    { revision, mappings: ['127.0.0.1'] },
+    { revision, mappings: ['none', 'local'] },
+    { mappings: ['custom'] },
+  ])
+    expect(() => validateSiteReport(data, 1)).toThrow()
+  expect(
+    validateSiteReport({ revision, mappings: ['mixed'], secret: 'private' }, 1),
+  ).toEqual({ revision, mappings: ['mixed'] })
 })

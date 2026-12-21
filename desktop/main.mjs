@@ -14,6 +14,8 @@ import {
   powerShellLiteral,
   trustedDocument,
   validateDomains,
+  validateSiteQuery,
+  validateSiteReport,
   windowsElevationScript,
 } from './security.mjs'
 
@@ -158,6 +160,37 @@ async function getStatus(error) {
         error ||
         'Protection status could not be read. Reopen the app or reinstall the latest build.',
     }
+  }
+}
+
+async function checkSites(input) {
+  try {
+    const names = validateSiteQuery(input)
+    if (demo) {
+      const fixtures = new Map([
+        ['local.example', 'local'],
+        ['redirect.example', 'custom'],
+        ['mixed.example', 'mixed'],
+      ])
+      return {
+        revision: (await getStatus()).revision,
+        mappings: names.map((host) => fixtures.get(host) ?? 'none'),
+      }
+    }
+    await verifiedHelper()
+    // No elevation or temporary file. Use stdin to keep private hostnames
+    // out of process listings, helper arguments and error messages.
+    const task = run(helperPath(), ['check-sites'], {
+      timeout: 10000,
+      maxBuffer: 16 * 1024,
+      windowsHide: true,
+    })
+    task.child.stdin.once('error', () => task.child.kill())
+    task.child.stdin.end(JSON.stringify(names))
+    const { stdout } = await task
+    return validateSiteReport(JSON.parse(stdout), names.length)
+  } catch {
+    return null
   }
 }
 
@@ -361,6 +394,10 @@ else {
       ipcMain.handle('aegis:get-status', (event) => {
         authorize(event)
         return enqueue(() => getStatus())
+      })
+      ipcMain.handle('aegis:check-sites', (event, input) => {
+        authorize(event)
+        return enqueue(() => checkSites(input))
       })
       ipcMain.handle('aegis:apply', (event, input, revision) => {
         authorize(event)

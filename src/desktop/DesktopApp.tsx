@@ -28,6 +28,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ScanSearch,
   Shield,
   ShieldCheck,
   ShieldMinus,
@@ -74,6 +75,7 @@ import {
   canRestore,
 } from './recovery'
 import { compareSites, inspectInstallation } from './desktop-health'
+import { SiteInspector } from './SiteInspector'
 import { Diagnostics } from './Diagnostics'
 import { useReadback } from './useReadback'
 import { RuleReview } from './RuleReview'
@@ -82,6 +84,7 @@ const storageKey = 'aegis.desktop.preferences.v1'
 const views = [
   { id: 'protection', label: 'Protection', Icon: Shield },
   { id: 'guided', label: 'Guided setup', Icon: Route },
+  { id: 'inspect', label: 'Site inspector', Icon: ScanSearch },
   { id: 'checks', label: 'Policy checks', Icon: ClipboardCheck },
   { id: 'exceptions', label: 'Exceptions', Icon: ListFilter },
   { id: 'library', label: 'Library', Icon: BookMarked },
@@ -122,6 +125,7 @@ export function DesktopApp() {
   const bridge = window.aegisDesktop
   const [operation, setOperation] = useState<Operation | null>(null)
   const [review, setReview] = useState<Review | null>(null)
+  const [initialSites, setInitialSites] = useState<string[]>([])
   const [names, setNames] = useState<string[]>([])
   const [receipt, setReceipt] = useState(() =>
     readReceipt(() => localStorage.getItem(recoveryKey)),
@@ -358,7 +362,9 @@ export function DesktopApp() {
     setMessage('Exception added to your draft.')
   }
 
-  function navigate(next: View, sites = false) {
+  function navigate(next: View, sites = false, inspect: string[] = []) {
+    setInitialSites(inspect)
+    if (next !== 'protection') setQuery(test.domain)
     if (next !== 'diagnostics') setNames([])
     setStartWithSites(sites)
     setView(next)
@@ -525,7 +531,7 @@ export function DesktopApp() {
               </button>
             </p>
           )}
-        {view !== 'help' && view !== 'guided' && (
+        {view !== 'help' && view !== 'guided' && view !== 'inspect' && (
           <section
             aria-label="Protection status"
             className={`protection ${repair ? 'unexpected' : known?.enabled ? 'on' : ''}`}
@@ -627,8 +633,29 @@ export function DesktopApp() {
               }}
             />
           )}
+          {view === 'inspect' && (
+            <SiteInspector
+              initial={initialSites}
+              settings={settings}
+              impact={impact}
+              known={known}
+              disabled={busy}
+              repair={!!repair}
+              pending={pending}
+              save={setSettings}
+              fix={() => setReview('repair')}
+              review={() => setReview('apply')}
+              exceptions={() => navigate('exceptions')}
+              refresh={() => void action('check')}
+            />
+          )}
           {view === 'diagnostics' && (
             <Diagnostics
+              onInspect={() =>
+                navigate('inspect', false, [
+                  ...new Set(comparison.rows.map((row) => row.host)),
+                ])
+              }
               installation={installation}
               comparison={comparison}
               known={known}
@@ -761,7 +788,21 @@ export function DesktopApp() {
                       </>
                     )}
                   </div>
-                  <small>Checks exact hostname rules locally.</small>
+                  <div className="si-launch">
+                    <small>Exact Aegis entries only</small>
+                    <button
+                      className="review-button"
+                      onClick={() =>
+                        navigate(
+                          'inspect',
+                          false,
+                          test.valid ? [test.domain] : [],
+                        )
+                      }
+                    >
+                      Inspect sites <ArrowRight size={14} />
+                    </button>
+                  </div>
                 </section>
               </div>
             </div>

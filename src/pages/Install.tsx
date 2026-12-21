@@ -280,7 +280,7 @@ export function Install() {
                   Open local planner <ArrowRight size={17} />
                 </Link>
                 <p className="install-preview-note">
-                  The native iOS preview includes a Safari content blocker. It requires a
+                  The native iOS preview saves up to ten policies locally. Safari blocking requires a
                   signed build with shared storage enabled. Other apps are unaffected.
                 </p>
               </>
@@ -418,7 +418,7 @@ export function Install() {
             <div>
               <h2>Take Aegis offline</h2>
               <p>
-                Open a single file on your computer to plan a policy, review changes and check
+                Open a single file to compare up to 500 sites, review changes and check
                 receipts. No sign-in needed. Download your draft before closing it.
               </p>
             </div>

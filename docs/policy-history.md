@@ -65,3 +65,24 @@ includes `manifest.json` and `SHA256SUMS.txt`. Its ETag identifies the
 entire ZIP. A strong `If-Match` for different bytes returns 412.
 The dashboard checks each format against local site requirements before
 requesting a kit. Direct API callers must check suitability independently.
+
+## Verify multiple files
+
+Open **Device center → Check multiple rule files** and select up to 12 files.
+Aegis identifies individual files by their bytes and compares a full ZIP to
+the five-format kit without opening it. For a smaller ZIP, use the check
+under **Download multiple formats** in Exports or an account policy review.
+Match the original format selection. A recompressed ZIP or changed line ending
+can give a different result. Use **File summary** to save counts and format
+names without file names or digests. A match cannot confirm installation.
+
+Licensed clients can request `GET /api/export?inventory=1&policyId=<uuid>`
+with the same credentials as a download. Omit the policy ID for default rules,
+optionally with `strict=1`. Omit `format`, `kit` and `metadata`. The JSON
+matches the five-format ZIP's manifest, with schema version, catalog version,
+fixed filenames, formats, byte counts and SHA-256 digests. It contains no
+hostnames, private checks or account IDs. Treat the digests as private.
+The service validates the license and policy owner before evaluating HTTP
+validators. A stale `If-Match` returns 412. A matching `If-None-Match` returns
+304. The dashboard verifies the account inventory against the reviewed policy
+before comparing files locally. No selected file or filename is sent.

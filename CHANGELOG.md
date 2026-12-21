@@ -2,6 +2,18 @@
 
 All notable changes to the product and the rule pack.
 
+## 2.8.0 preview — 2026-12-21
+
+### Policy lab
+- Compare up to 500 sites across browser, desktop, Safari, hosts, AdGuard, dnsmasq and plain lists. Get predictions without visiting sites.
+- Preview presets, preserve existing checks and review affected names before approving draft changes. Save a reusable private CSV or a counts-only summary.
+- Use the same tools in the single-file offline planner. Verify up to twelve rule files at once in Device center. Licensed clients can request the five-format inventory for a saved account policy.
+
+### Browser, desktop and iOS
+- Schedule up to eight weekly policy windows. Review upcoming changes, overnight periods and per-site outcomes across the week. Existing schedules carry over after verification.
+- Check up to 100 sites on desktop against the draft, installed rules and other hosts entries. Review fixes and export a summary without hostnames.
+- Save, rename, compare, restore, export or remove up to ten local iPhone and iPad policies. Keep private checks and review Safari changes separately.
+
 ## 2.7.0 preview — 2026-12-17
 
 ### Device center

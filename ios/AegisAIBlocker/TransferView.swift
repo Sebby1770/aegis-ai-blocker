@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct PolicyDocument: FileDocument {
+struct PolicyDocument: FileDocument {
     static let readableContentTypes: [UTType] = [.json]
     let data: Data
 
@@ -13,6 +13,14 @@ private struct PolicyDocument: FileDocument {
     }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: data)
+    }
+}
+
+extension PolicyFile {
+    static func selected(_ url: URL, catalog: Catalog) throws -> Policy {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        return try readFile(at: url, catalog: catalog)
     }
 }
 
@@ -112,12 +120,7 @@ struct TransferView: View {
         .sheet(item: $review) { preview in
             ImportSheet(review: preview, catalog: workspace.catalog) {
                 review = nil
-                guard workspace.policy == preview.original else {
-                    workspace.message = "The draft changed. Open the file again to review the latest differences."
-                    return
-                }
-                workspace.edit { $0 = preview.proposed }
-                if workspace.policy == preview.proposed { onImport() }
+                if workspace.replace(preview) { onImport() }
             }
         }
     }
@@ -130,9 +133,7 @@ struct TransferView: View {
             defer { busy = false }
             do {
                 let proposal = try await Task.detached(priority: .userInitiated) {
-                    let accessed = url.startAccessingSecurityScopedResource()
-                    defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-                    let policy = try PolicyFile.readFile(at: url, catalog: catalog)
+                    let policy = try PolicyFile.selected(url, catalog: catalog)
                     return try ImportReview(replacing: original, with: policy)
                 }.value
                 review = proposal
@@ -145,14 +146,14 @@ struct TransferView: View {
     }
 }
 
-private struct Readiness: View {
+struct Readiness: View {
     let policy: Policy
     let impact: PolicyImpact
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(impact.checks.count) site checks").font(.subheadline.bold())
-            Text("Browser conflicts · \(impact.browserConflicts)")
+            Text("Browser & Safari conflicts · \(impact.browserConflicts)")
             Text("Desktop conflicts · \(impact.desktopConflicts)")
             if policy.largestList > 500 {
                 Text("The browser extension accepts up to 500 names per list. Shorten the lists before importing.")
@@ -166,71 +167,5 @@ private struct Readiness: View {
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
-    }
-}
-
-private struct ImportSheet: View {
-    let review: ImportReview
-    let catalog: Catalog
-    let approve: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text(review.proposed.label(in: catalog)).font(.title3.bold())
-                    Text("This replaces your categories, preset and exceptions. Existing site checks stay in the draft. Installed rules remain unchanged.")
-                    Readiness(policy: review.proposed, impact: review.impact)
-                }
-                Section("New settings") {
-                    ForEach(RuleStore.categories) { category in
-                        LabeledContent(category.name, value: review.proposed.enabled.contains(category.id) ? "On" : "Off")
-                    }
-                    LabeledContent("Strict mode", value: review.proposed.strictMode ? "On" : "Off")
-                }
-                Section("Browser changes for known sites") {
-                    names("New blocks", review.added)
-                    names("Blocks lifted", review.removed)
-                    Text("A browser rule also covers subdomains.").font(.footnote).foregroundStyle(.secondary)
-                }
-                Section("Desktop entries") {
-                    names("Added", review.desktopAdded)
-                    names("Removed", review.desktopRemoved)
-                }
-                Section("Exceptions") {
-                    names("Allow", review.proposed.allowDomains)
-                    names("Block", review.proposed.blockDomains)
-                    names("Removed allows", review.original.allowDomains.filter { !review.impact.allowed.contains($0) })
-                    let blocks = Set(review.proposed.blockDomains)
-                    names("Removed blocks", review.original.blockDomains.filter { !blocks.contains($0) })
-                }
-                Section("Combined site checks") {
-                    ForEach(review.impact.checks) { check in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(check.kind.rawValue + " · " + check.result.host)
-                            CheckSummary(check: check)
-                        }
-                    }
-                }
-                Button("Replace draft", action: approve)
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-            }
-            .navigationTitle("Review policy")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-        }
-    }
-
-    @ViewBuilder
-    private func names(_ title: String, _ entries: [String]) -> some View {
-        if entries.isEmpty {
-            LabeledContent(title, value: "None")
-        } else {
-            DisclosureGroup(title + " · \(entries.count)") {
-                ForEach(entries, id: \.self) { Text($0).font(.subheadline) }
-            }
-        }
     }
 }

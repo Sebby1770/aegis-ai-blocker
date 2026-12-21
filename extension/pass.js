@@ -72,7 +72,7 @@ export function managePass(api, { now, loadPack, canonicalRules, paired = pilotC
     const pack = await loadPack()
     const plan = readSchedule(focusSchedule, pack)
     const window = scheduleWindow(plan, at)
-    const state = window.active ? scheduledState(base, plan) : base
+    const state = window.active ? scheduledState(base, window.current) : base
     if (receipt.packDigest !== await sha256(JSON.stringify(pack)) ||
         (appliedState.nextChange ?? null) !== window.next ||
         JSON.stringify(base) !== JSON.stringify(normalizeState(appliedState.normal ?? appliedState, at)) ||

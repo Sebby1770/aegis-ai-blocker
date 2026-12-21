@@ -108,10 +108,11 @@ export function reviewDraft(draft: RulesSettings, target: Destination | 'both') 
 
 // Include aliases, existing custom rules and both sets of requirements, even if
 // a hostname is outside the bundled catalog or the net rule count stays flat.
-export function compareDrafts(before: RulesSettings, after: RulesSettings, target: Destination) {
+export function compareDrafts(before: RulesSettings, after: RulesSettings, target: Destination, extraHosts: string[] = []) {
   const a = compileImpact(before),
     b = compileImpact(after)
   const names = new Set([
+    ...extraHosts,
     ...catalog.map((item) => item.host),
     ...a.blocked,
     ...b.blocked,
