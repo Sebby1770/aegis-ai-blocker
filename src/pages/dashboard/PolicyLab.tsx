@@ -170,7 +170,11 @@ export function PolicyLab() {
     setSource(label)
     setSites(list)
     resetFilters()
-    setMessage(duplicates ? duplicates + ' duplicate rows merged.' : '')
+    setMessage(
+      duplicates
+        ? duplicates + (duplicates === 1 ? ' duplicate row merged.' : ' duplicate rows merged.')
+        : '',
+    )
     setEditor(false)
     setApproved('')
   }
@@ -504,9 +508,10 @@ export function PolicyLab() {
         </summary>
         <p>
           The lab never visits a site. It uses your selected preset, exceptions and bundled rules.
-          It cannot see pauses, temporary passes, installed rules or network settings. The list
-          stays in memory until you leave the lab or close the offline app. Only approval saves
-          goals to your draft.
+          It cannot see pauses, temporary passes, installed rules or network settings. Clear list
+          removes these sites from the lab. In the offline app the list stays in memory when you
+          switch tools. Reset the planner or close the tab to clear it. Only approval saves goals to
+          your draft.
         </p>
         {Object.entries(targetLabels).map(([key, label]) => (
           <p key={key}>

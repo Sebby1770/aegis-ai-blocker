@@ -58,6 +58,16 @@ export function ListEditor({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [append, setAppend] = useState(false)
+  const [readFailed, setReadFailed] = useState(false)
+  function updateText(text: string) {
+    setRaw(text)
+    setReadFailed(false)
+    setError('')
+  }
+  function rejectFile(message: string) {
+    setReadFailed(true)
+    setError(message)
+  }
   const saved: Site[] = [
     ...(rules.mustWork ?? []).map((host) => ({ host, goal: 'allow' as const })),
     ...(rules.mustBlock ?? []).map((host) => ({ host, goal: 'block' as const })),
@@ -68,9 +78,11 @@ export function ListEditor({
     setError('')
     try {
       if (value.size > MAX_LAB_BYTES) throw Error('Choose a list up to 256 KB.')
-      setRaw(new TextDecoder('utf-8', { fatal: true }).decode(await value.arrayBuffer()))
+      updateText(new TextDecoder('utf-8', { fatal: true }).decode(await value.arrayBuffer()))
     } catch {
-      setError('Choose a readable UTF-8 CSV or text file up to 256 KB.')
+      rejectFile(
+        'Could not read this file. Edit the text or choose a UTF-8 CSV or text file up to 256 KB.',
+      )
     } finally {
       setBusy(false)
     }
@@ -125,17 +137,14 @@ export function ListEditor({
         spellCheck={false}
         autoComplete="off"
         aria-label="Sites and goals"
-        onChange={(e) => {
-          setRaw(e.target.value)
-          setError('')
-        }}
+        onChange={(e) => updateText(e.target.value)}
         placeholder={'api.openai.com,allow\nchatgpt.com,block\nexample.com'}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           if (e.dataTransfer.files.length) {
             e.preventDefault()
             if (e.dataTransfer.files.length === 1) void file(e.dataTransfer.files[0]!)
-            else setError('Choose one file at a time.')
+            else rejectFile('Edit the text or choose one file at a time.')
           }
         }}
       />
@@ -146,32 +155,21 @@ export function ListEditor({
             disabled={busy}
             onClick={() => {
               setAppend(false)
-              setRaw(siteCSV(sites))
-              setError('')
+              updateText(siteCSV(sites))
             }}
           >
             Edit current list
           </button>
         )}
         {!!saved.length && (
-          <button
-            className="lab-light"
-            disabled={busy}
-            onClick={() => {
-              setRaw(siteCSV(saved))
-              setError('')
-            }}
-          >
+          <button className="lab-light" disabled={busy} onClick={() => updateText(siteCSV(saved))}>
             Use saved checks
           </button>
         )}
         <button
           className="lab-light"
           disabled={busy}
-          onClick={() => {
-            setRaw(catalog.map((c) => c.host).join('\n'))
-            setError('')
-          }}
+          onClick={() => updateText(catalog.map((c) => c.host).join('\n'))}
         >
           Use full catalog
         </button>
@@ -192,7 +190,11 @@ export function ListEditor({
           <LockKeyhole size={14} />
           Only hostnames and goals enter the list. Nothing is uploaded.
         </small>
-        <button className="primary-button" disabled={busy} onClick={submit}>
+        <button
+          className="primary-button"
+          disabled={busy || readFailed || !raw.trim()}
+          onClick={submit}
+        >
           Check sites <ArrowRight size={16} />
         </button>
       </footer>

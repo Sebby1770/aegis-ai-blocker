@@ -106,17 +106,34 @@ try {
     await input.fill('domain,goal\nprivate-lab.example,allow\nprivate-lab.example,block')
     await click('Check sites')
     await page.getByRole('alert').filter({ hasText: 'conflicts' }).waitFor()
-    await page
-      .getByLabel('Site list file')
-      .setInputFiles({
-        name: 'school-work.csv',
+    await input.fill('previous.example,allow')
+    for (const buffer of [Buffer.from([0xff]), Buffer.alloc(256 * 1024 + 1)]) {
+      await page.getByLabel('Site list file').setInputFiles({
+        name: 'bad.csv',
         mimeType: 'text/csv',
-        buffer: Buffer.from(
-          'site,goal\nhttps://private-lab.example/secret-path,block\napi.openai.com,allow\nchatgpt.com,block\nCHATGPT.COM,block\nwww.perplexity.ai,check',
-        ),
+        buffer,
       })
+      await page.getByRole('alert').filter({ hasText: 'Could not read this file' }).waitFor()
+      assert.equal(await input.inputValue(), 'previous.example,allow')
+      assert.ok(await button('Check sites').isDisabled())
+    }
+    await input.fill('edited.example,block')
+    assert.ok(await button('Check sites').isEnabled())
+    await page.getByLabel('Site list file').setInputFiles({
+      name: 'broken.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from([0xff]),
+    })
+    await page.getByRole('alert').filter({ hasText: 'Could not read this file' }).waitFor()
+    await page.getByLabel('Site list file').setInputFiles({
+      name: 'school-work.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        'site,goal\nhttps://private-lab.example/secret-path,block\napi.openai.com,allow\nchatgpt.com,block\nCHATGPT.COM,block\nwww.perplexity.ai,check',
+      ),
+    })
     await page.getByRole('button', { name: 'Check sites', exact: true }).click()
-    await wait('1 duplicate rows merged.')
+    await wait('1 duplicate row merged.')
     assert.equal(await storage(), before)
     const summary = await download('Summary')
     assert.equal(JSON.parse(summary).sites, 4)
