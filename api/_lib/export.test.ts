@@ -377,3 +377,29 @@ it('rejects ambiguous kit selections and unknown filenames', async () => {
     expect((await download(savedQuery + '&kit=' + value)).status).toBe(400)
   }
 })
+
+it('delivers the complete kit manifest without sending hostnames, policy identifiers or rule files', async () => {
+  const query = savedQuery + '&inventory=1'
+  const response = await download(query)
+  expect(response.headers.has('content-disposition')).toBe(false)
+  expect(response.headers.get('content-type')).toContain('application/json')
+  const inventory = await checkBytes(response)
+  expect(writeAuditLog.mock.lastCall?.[0].action).toBe('export.inventory')
+  const body = inventory.raw.toString('utf8')
+  expect(JSON.parse(body).files.length).toBe(5)
+  expect(body).not.toContain(policyId)
+  expect(body).not.toMatch(/work\.example|chatgpt|allowDomains|blockDomains/)
+  const kit = await checkBytes(
+    await download(savedQuery + '&kit=dnsmasq,hosts,adguard,plain,safari'),
+  )
+  expect(strFromU8(unzipSync(kit.raw)['manifest.json'])).toBe(body)
+  const tag = '"' + inventory.sha256 + '"'
+  expect((await pinned(tag, query)).status).toBe(200)
+  expect((await pinned('"wrong"', query)).status).toBe(412)
+  expect((await conditional(tag, query)).status).toBe(304)
+  expect((await conditional(tag, query, other)).status).toBe(404)
+  expect((await conditional(tag, query, revoked)).status).toBe(403)
+  for (const extra of ['&metadata=1', '&format=hosts', '&inventory=1', '&kit=plain']) {
+    expect((await download(query + extra)).status).toBe(400)
+  }
+})

@@ -134,6 +134,16 @@ export function Setup() {
 
       <PolicyOverview />
 
+      <section className="setup-app-first" aria-label="Policy lab">
+        <div>
+          <h2>Will your tools still work?</h2>
+          <p>Compare up to 500 sites across browser, desktop and Safari. See which fixes meet your goals before changing the draft.</p>
+        </div>
+        <Link to="/app/lab" className="primary-button">
+          Open policy lab <ArrowRight size={17} />
+        </Link>
+      </section>
+
       <section className="setup-app-first" aria-label="Install Aegis">
         <div>
           <h2>Get Aegis on your devices</h2>

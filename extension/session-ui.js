@@ -68,7 +68,7 @@ function preview() {
     ].join('\n')
     const conflict = focused.conflicts[0]
     if (conflict) throw new Error(conflict.host + (conflict.key === 'mustWork' ? ' must keep working.' : ' must stay blocked.'))
-    const expected = plan && scheduleWindow(plan, choice.endsAt).active ? plan.policyId : base.activePolicyId
+    const expected = scheduleWindow(plan, choice.endsAt).current?.policyId ?? base.activePolicyId
     const nextName = pack.policies.find(policy => policy.id === expected)?.name || 'Custom'
     el('note').textContent = (active && !canExtend(active) ? 'Four hour limit. ' : '') +
       (active ? 'Afterwards · ' + nextName + '. ' : '') +

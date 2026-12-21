@@ -74,6 +74,8 @@ jobs:
           "$RUNNER_TEMP/check-ios"
           swiftc -swift-version 6 ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.generated.swift ios/AegisAIBlocker/PolicyWorkspace.swift ios/Tests/WorkspaceChecks.swift -o "$RUNNER_TEMP/check-workspace"
           "$RUNNER_TEMP/check-workspace"
+          swiftc -swift-version 6 ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.generated.swift ios/AegisAIBlocker/PolicyWorkspace.swift ios/AegisAIBlocker/PolicyLibrary.swift ios/Tests/LibraryChecks.swift -o "$RUNNER_TEMP/check-library"
+          "$RUNNER_TEMP/check-library"
           bash ios/Tests/verify-safari.sh "$RUNNER_TEMP/aegis-safari"
       - run: node scripts/build-desktop-recovery.mjs
       - run: npm run package:extension

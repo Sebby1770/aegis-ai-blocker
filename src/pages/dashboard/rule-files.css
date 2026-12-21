@@ -1,0 +1,45 @@
+.rule-files {
+  margin-top: 18px;
+  border: 1px solid #d9e5dc;
+  border-radius: 15px;
+  background: white;
+  padding: 18px;
+  color: #183c2d;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.rule-files summary {
+  cursor: pointer;
+  font-weight: 630;
+}
+.rule-files summary svg {
+  vertical-align: middle;
+  margin-right: 5px;
+}
+details.rule-files p,
+.rule-files [role='status'] {
+  margin: 12px 0;
+  max-width: 80ch;
+  font-size: 13px;
+  color: #486254;
+  line-height: 1.6;
+}
+.rule-files button {
+  margin: 4px 8px 0 0;
+}
+.rf-entry {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-top: 1px solid #e4ece5;
+  padding: 10px 0;
+  margin-top: 8px;
+}
+.rf-entry span {
+  color: #904810;
+  font-weight: 600;
+}
+.rf-entry span[data-match='true'] {
+  color: #24643c;
+}

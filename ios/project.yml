@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.3.0"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "0.4.0"
+    CURRENT_PROJECT_VERSION: "4"
     AEGIS_APP_ID: com.sebby1770.AegisAIBlocker
     AEGIS_GROUP: "group.$(AEGIS_APP_ID)"
     CODE_SIGN_ENTITLEMENTS: Aegis.entitlements
@@ -68,3 +68,17 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.Safari.content-blocker
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ContentBlockerRequestHandler"
+
+  LibraryTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: AegisAIBlocker
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ""
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: "$(AEGIS_APP_ID).LibraryTests"
+        TEST_TARGET_NAME: AegisAIBlocker

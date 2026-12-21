@@ -44,7 +44,7 @@ const platforms = [
   {
     title: 'Mac & Windows',
     Icon: Laptop,
-    body: 'Choose a policy, list the sites you need and preview fixes. Review the changes before approving the system prompt.',
+    body: 'Check which rule affects each site. Compare your draft, the installed list and other entries on your computer before reviewing a fix.',
     detail:
       'Turn protection off before uninstalling. A VPN or custom DNS can bypass these rules.',
     link: 'See desktop previews',
@@ -53,7 +53,7 @@ const platforms = [
   {
     title: 'Chrome, Edge & Brave',
     Icon: Globe,
-    body: 'Start a focus session for 25, 50 or 90 minutes. Outside a session, allow one site for 5, 15 or 30 minutes.',
+    body: 'Build a week with up to eight policy windows. Preview each site across your schedule, start a focus session or allow one site briefly.',
     detail:
       'The extension has its own settings. Custom blocks stay on during a pause.',
     link: 'See browser setup',

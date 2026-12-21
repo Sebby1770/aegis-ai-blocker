@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { buildKit, parseKit } from '../src/lib/export-kit.js'
+import { buildInventory, buildKit, inventoryBytes, parseKit } from '../src/lib/export-kit.js'
 import { guardRequest, requestId, sendError } from './_lib/http.js'
 import { getPolicyBackup } from './_lib/policy-history.js'
 import { logEvent } from './_lib/log.js'
@@ -20,9 +20,14 @@ const querySchema = z
     strict: z.enum(['0', '1']).optional(),
     policyId: z.uuid().optional(),
     metadata: z.literal('1').optional(),
+    inventory: z.literal('1').optional(),
     kit: z.string().max(64).transform(parseKit).optional(),
   })
   .strict()
+  .refine(
+    ({ inventory, format, kit, metadata }) =>
+      !inventory || (!format && kit === undefined && !metadata),
+  )
   .refine((query) => !query.policyId || query.strict === undefined)
   .refine(
     ({ kit, metadata, format }) => kit === undefined || (kit !== null && !metadata && !format),
@@ -103,10 +108,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const { blocked, allowed } = saved
       ? resolveRules(saved.settings)
       : { blocked: getActiveDomains(allCategoriesEnabled, strict), allowed: [] }
-    const { kit } = parsed.data
-    const file = kit
-      ? Buffer.from((await buildKit({ blocked, allowed }, kit)).bytes)
-      : Buffer.from(buildExport(format, blocked, allowed), 'utf8')
+    const { kit, inventory } = parsed.data
+    const file = inventory
+      ? Buffer.from(inventoryBytes(await buildInventory({ blocked, allowed })))
+      : kit
+        ? Buffer.from((await buildKit({ blocked, allowed }, kit)).bytes)
+        : Buffer.from(buildExport(format, blocked, allowed), 'utf8')
     const fileDigest = createHash('sha256').update(file).digest()
     const metadata = parsed.data.metadata === '1'
     // Metadata describes the downloadable bytes. Its own JSON is a different
@@ -141,12 +148,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     await writeAuditLog({
       actor: 'api',
-      action: unchanged ? 'export.unchanged' : metadata ? 'export.metadata' : 'export.downloaded',
+      action: unchanged
+        ? 'export.unchanged'
+        : inventory
+          ? 'export.inventory'
+          : metadata
+            ? 'export.metadata'
+            : 'export.downloaded',
       subjectType: 'rule_pack',
       subjectId: rulePack.version,
       userId: user.id,
       metadata: {
-        ...(kit ? { formats: kit.join(',') } : { format }),
+        ...(inventory ? {} : kit ? { formats: kit.join(',') } : { format }),
         strict,
         savedPolicy: Boolean(saved),
       },
@@ -165,11 +178,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       'Content-Type',
       kit
         ? 'application/zip'
-        : metadata || format === 'safari'
+        : inventory || metadata || format === 'safari'
           ? 'application/json; charset=utf-8'
           : 'text/plain; charset=utf-8',
     )
-    if (!metadata) res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+    if (!inventory && !metadata)
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
     res.statusCode = 200
     res.end(body)
     return

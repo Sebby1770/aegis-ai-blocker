@@ -117,3 +117,12 @@
   color: #173d28;
   border-bottom-color: #275b36;
 }
+
+@media (max-width: 450px) {
+  .portable-nav:not([hidden]) {
+    gap: 14px;
+  }
+  .portable-nav button {
+    font-size: 13px;
+  }
+}

@@ -2,12 +2,29 @@
 
 ## Open the offline planner
 
-On the install page of a 2.7 preview build, select **Download offline planner**.
+On the install page of a 2.8 preview build, select **Download offline planner**.
 You can also extract **Aegis-Planner.html** from a successful GitHub Actions
 **aegis-check-evidence** artifact. Open that file in a desktop browser.
-**Planner** and **Device center** run locally without sign-in. Use **Open
+**Planner**, **Policy lab** and **Device center** run locally without sign-in. Use **Open
 policy** to review a JSON file or start with an example. Download your policy
 before closing the tab. The draft and edit history stay in memory.
+
+## Check a list of sites
+
+1. Open **Policy lab** in the dashboard or offline app. Try **Developer**, **Classroom** or **Design studio**, or select **Add sites**. **Use full catalog** loads the bundled list. **Use saved checks** appears when the draft contains goals.
+2. Paste sites or open a UTF-8 text, CSV or TSV file of up to 256 KB and 500 distinct sites. Use one address per line. Optionally add a second column with `allow`, `block` or `check`. Quote URLs containing commas. For example,
+
+   ```csv
+   site,goal
+   api.openai.com,allow
+   chatgpt.com,block
+   docs.openai.com,check
+   ```
+
+3. Choose **Check sites**. Aegis keeps normalized hostnames and goals in memory. Repeated addresses combine. Opposing goals require a decision. The lab does not contact the sites.
+4. Select **Preview** to try a preset without changing the draft. Expand a site to inspect direct and inherited matches. **Apps** shows browser, desktop and Safari. **Rule files** compares the four other formats. Unknown means that the format cannot predict a result reliably.
+5. **Compare fixes** tests existing checks and new goals against each policy. Review any exceptions and affected names. **Approve draft** updates your draft. It leaves installation for a separate decision. Check-only rows stay out of the draft.
+6. **Summary** downloads counts only. **Private CSV** saves all hostnames and goals, including filtered rows, for reuse. Download it before leaving the lab. Keep private files on trusted devices.
 
 ## Compare both apps
 

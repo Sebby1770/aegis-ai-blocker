@@ -8,16 +8,16 @@ rules affect them before changing a browser or computer.
 
 **[Start with guided setup](docs/guided-setup.md)** · [See the test results](docs/impact-review.md) · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
 
-**Try the 2.7 preview** · Open **Devices** in the dashboard or **Device center**
-in the [offline planner](docs/guided-setup.md#open-the-offline-planner).
-Compare a policy file with your draft, see what would change in each app,
-then compare up to 12 browser and desktop receipts locally. Each receipt
-describes one past check. Test important sites after applying a policy.
+**Try Aegis 2.8** · Open **Policy lab** in the dashboard or the
+[offline planner](docs/guided-setup.md#open-the-offline-planner). Start with the
+developer example, preview Focus and expand the OpenAI API row. Compare fixes
+before saving. A draft edit leaves installed rules alone.
 
-- [Browser extension](extension/README.md#one-site-passes) · Allow one exact hostname for 5, 15 or 30 minutes.
-- [Mac and Windows](desktop/README.md#guided-setup) · Check up to 100 sites, preview fixes and review installation separately.
-- [iPhone and iPad](ios/README.md) · Apply reviewed rules to Safari in a signed developer build. Other apps are outside its scope.
-- [Licensed exports](docs/guided-setup.md#download-several-formats) · Choose compatible formats and save one ZIP with checksums.
+- [Policy lab](docs/guided-setup.md#check-a-list-of-sites) · Paste or import up to 500 sites and compare three apps and four rule files. Export counts without private site names.
+- [Browser extension](extension/README.md#weekly-schedule) · Plan up to eight policy windows, including overnight periods, and inspect a site across the week.
+- [Mac and Windows](desktop/README.md) · Compare the draft with installed entries and other hosts file mappings. Preview fixes before reviewing installation.
+- [iPhone and iPad](ios/README.md) · Save ten policies locally and review the changes before switching. Applying rules to Safari requires a signed developer build.
+- [File verification](docs/policy-history.md#verify-multiple-files) · Identify matching files even after renaming. Compare account checksums while keeping file contents local.
 
 The Focus example shows why checking matters. A Chromium rule for `openai.com`
 also matches `api.openai.com`. A desktop hosts file needs a separate entry for

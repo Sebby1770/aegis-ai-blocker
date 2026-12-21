@@ -3,7 +3,7 @@ import { REMOTE_PACK_URL } from './config.js'
 import { buildDnrRules, inspectPolicy } from './enforce.js'
 import { sanitizePack } from './pack-validate.js'
 import { fetchRelease, sha256, verifyRelease } from './release.js'
-import { readSchedule, scheduledState, scheduleWindow } from './schedule.js'
+import { inspectWeek, readSchedule, scheduledState, scheduleWindow } from './schedule.js'
 import { readSession, updateSession } from './session.js'
 import { DEFAULT_STATE, importPolicy, normalizeState } from './state.js'
 
@@ -68,11 +68,11 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
   const replace = (current, next) => dnr.updateDynamicRules({
     removeRuleIds: current.map(rule => rule.id), addRules: next,
   })
-  const updateAlarms = async (state, window, session) => {
+  const updateAlarms = async (state, window, session, retry = false) => {
     // A repeating backstop catches timezone changes and retries a missed or
     // failed boundary. It is removed when the user turns scheduling off.
     if (window.next) await api.alarms.create(SCHEDULE_ALARM, {
-      when: Math.min(window.next, now() + 30 * 60000), periodInMinutes: 30,
+      when: Math.min(window.next, now() + (retry ? 1 : 30) * 60000), periodInMinutes: 30,
     })
     else await api.alarms.clear(SCHEDULE_ALARM)
     if (state?.paused && state.resumeAt !== null) await api.alarms.create(RESUME_ALARM, { when: state.resumeAt })
@@ -95,7 +95,8 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
     try {
       const [current, snapshot] = await Promise.all([loadActivePack(api, loadBundled), local.get(savedFields)])
       stored = snapshot
-      if (revision !== undefined && revision !== stored.receipt?.revision)
+      const currentRevision = kind === 'schedule' ? stored.receipt?.revision ?? null : stored.receipt?.revision
+      if (revision !== undefined && revision !== currentRevision)
         return { ok: false, error: 'Browser rules changed. Review the policy again before applying.' }
       if (stored.passEndsAt) await api.alarms.clear(PASS_ALARM)
       const pack = candidate?.pack ?? current
@@ -160,11 +161,11 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         throw new Error(message)
       }
       const window = scheduleWindow(plan, at)
-      const scheduledPolicy = plan && scheduledState(base, plan)
-      const state = window.active && !base.paused ? scheduledPolicy : base
-      // Preflight both sides, even while paused or outside the window.
+      const state = window.active && !base.paused ? scheduledState(base, window.current) : base
+      // Preflight the whole week, including inactive windows and manual pauses.
       const normal = inspectPolicy(pack, { ...base, paused: false })
-      const during = plan && inspectPolicy(pack, scheduledPolicy)
+      const week = inspectWeek(plan, entry => inspectPolicy(pack, scheduledState(base, entry)))
+      const during = window.active && week[plan.windows.indexOf(window.current)]
       const paused = base.paused ? inspectPolicy(pack, base) : null
       // Normal and scheduled policies must pass on their own after expiry.
       // Additional session blocks can only create mustWork conflicts, so
@@ -176,10 +177,12 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         if (kind !== 'change') return { ok: false, error: message }
         throw new Error(message)
       }
-      const conflict = paused?.conflicts[0] || normal.conflicts[0] || during?.conflicts[0] || focused?.conflicts[0]
+      const issue = week.findIndex(result => result.conflicts.length)
+      const conflict = paused?.conflicts[0] || normal.conflicts[0] || week[issue]?.conflicts[0] || focused?.conflicts[0]
       if (conflict) {
         const context = paused?.conflicts[0] ? 'While paused' : normal.conflicts[0]
-          ? (plan ? 'Normal policy' : base.paused ? 'When the pause ends' : '') : during?.conflicts[0] ? 'Scheduled policy' : 'Focus session'
+          ? (plan ? 'Normal policy' : base.paused ? 'When the pause ends' : '') : issue >= 0
+            ? 'Scheduled policy · Window ' + (issue + 1) : 'Focus session'
         message = (context ? context + ' · ' : '') + conflictMessage(conflict)
         if (kind !== 'change') return { ok: false, error: message }
         throw new Error(message)
@@ -201,10 +204,16 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       }
       const baseChanged = SETTINGS_KEYS.some(key => JSON.stringify(confirmed?.[key]) !== JSON.stringify(base[key]))
       // Chromium may reorder object properties on a storage round trip.
-      const saved = stored.focusSchedule
-      const planChanged = kind === 'schedule' && (plan?.policyId !== saved?.policyId ||
-        plan?.start !== saved?.start || plan?.end !== saved?.end ||
-        JSON.stringify(plan?.days) !== JSON.stringify(saved?.days))
+      let priorPlan = null, planChanged = false
+      if (kind === 'schedule') {
+        try {
+          priorPlan = readSchedule(stored.focusSchedule, pack)
+          planChanged = JSON.stringify(priorPlan) !== JSON.stringify(plan)
+        } catch {
+          // A broken stored plan must still be repairable or removable.
+          planChanged = true
+        }
+      }
       const changed = stored.receipt?.digest !== digest || stored.receipt?.packDigest !== packDigest ||
         baseChanged || planChanged || sessionChanged ||
         SETTINGS_KEYS.some(key => JSON.stringify(stored.appliedState?.[key]) !== JSON.stringify(state[key]))
@@ -219,7 +228,11 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       // the normal policy to restore or fabricate a digest for an idle base.
       const previousState = stored.appliedState?.packDigest !== packDigest ? null
         : baseChanged ? (stored.appliedState?.normal ? null : stored.appliedState) : stored.previousState
-      const extras = kind === 'schedule' ? { focusSchedule: plan } : {}
+      // Commit the legacy migration only after verifying installed rules.
+      // A disabled plan is a template only, ignored by every enforcement path.
+      const extras = kind === 'schedule'
+        ? { focusSchedule: plan, weeklyTemplate: plan ? null : priorPlan }
+        : plan && !stored.focusSchedule.version ? { focusSchedule: plan } : {}
       if (sessionChanged) extras.focusSession = session
       if (candidate) Object.assign(extras, {
         signedRelease: candidate.envelope, releaseCounter: candidate.meta.counter, releaseDigest: candidate.meta.digest,
@@ -257,8 +270,9 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         confirmed = !!stored?.receipt && await sha256(observed) === stored.receipt.digest
       } catch { /* Keep the state explicitly unconfirmed. */ }
       if (scheduled) {
-        try { await updateAlarms(stored.appliedState, scheduleWindow(stored.focusSchedule, now()), stored.focusSession) }
-        catch { message += ' Schedule timing unconfirmed. Reopen the popup to retry.' }
+        try {
+          await updateAlarms(stored.appliedState, scheduleWindow(stored.focusSchedule, now()), stored.focusSession, true)
+        } catch { message += ' Schedule timing unconfirmed. Reopen the popup to retry.' }
       }
       const error = message + (confirmed ? ' Previous rules confirmed.' : ' Browser rule status unconfirmed.')
       await local.set({ enforcementStatus: 'error', enforcementError: error }).catch(() => {})
@@ -304,7 +318,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
     reconcile: () => enqueue(() => apply({ clock: true })),
     setPass: raw => enqueue(() => apply({ kind: 'pass', raw })),
     setSession: raw => enqueue(() => apply({ kind: 'session', raw })),
-    setSchedule: raw => enqueue(() => apply({ kind: 'schedule', raw })),
+    setSchedule: (raw, revision) => enqueue(() => apply({ kind: 'schedule', raw, revision })),
     undo: revision => enqueue(() => apply({ kind: 'undo', revision })),
     discard: () => enqueue(() => apply({ kind: 'discard' })),
     importPolicy: (raw, revision) => enqueue(() => apply({ kind: 'import', raw, revision })),

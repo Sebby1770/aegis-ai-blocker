@@ -1,6 +1,6 @@
 # Aegis for iPhone and iPad
 
-Aegis 0.3 is a developer preview for iOS and iPadOS 17 or later. The app
+Aegis 0.4 is a developer preview for iOS and iPadOS 17 or later. The app
 includes an optional [Safari content blocker](https://developer.apple.com/documentation/safariservices/creating-a-content-blocker).
 A provisioned build can send your approved rules to Safari. The blocker
 covers HTTP and HTTPS requests in Safari only. It cannot filter other apps,
@@ -65,6 +65,35 @@ Browser rules cover subdomains. Desktop blocks exact entries and adds explicit
 descendants. The preview assumes the selected policy is active. Schedules,
 pauses, other blockers and network settings may change the observed result.
 
+## Keep separate policies on your device
+
+1. In **Library**, choose **Save a copy** to keep the current draft. Or use
+   **Add policy from Files** to store a dashboard or desktop policy without
+   changing the active draft. Expand the private lists and give the copy
+   a unique name of up to 40 characters.
+2. After editing your draft, select **Compare with draft** on a saved copy.
+   Review changes in both the Safari and desktop predictions. Tap **Review
+   changed sites** to see the before and after outcome for each known name.
+   Search by site or service and filter for **New blocks**, **Blocks lifted**
+   or **Apps differ**. The latter shows changed names where the two apps would
+   give different answers after the switch.
+3. Inspect categories, exceptions and combined checks. **Replace draft**
+   preserves your current checks. Opposing checks on the same name prevent
+   replacement. If the new draft would fail checks, confirm **Replace draft
+   only** to edit the conflicts before use. Undo and redo work for switches
+   and file imports. Applying Safari rules always takes separate approval.
+4. Open a copy’s menu to rename, export or delete it. An export includes the
+   saved checks and exceptions in that copy. Checks added to the draft since
+   saving stay separate. The Library accepts ten copies. Saving an eleventh
+   requires you to choose which copy to remove first.
+
+The Library uses protected local storage excluded from backups. Saved copies
+stay out of Safari’s App Group. **Erase library** permanently deletes all
+copies on this device. It leaves the draft, undo history, shared Safari rules
+and exported files in place. **Erase draft** leaves the Library in place.
+If the library is unreadable, the app keeps the file intact until you erase
+it. Export important policies before moving to a different catalog version.
+
 ## Move a policy between apps
 
 - In **Transfer**, select **Import policy** and choose a dashboard or desktop
@@ -121,15 +150,24 @@ swiftc ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.genera
 output/check-ios
 swiftc -swift-version 6 ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.generated.swift ios/AegisAIBlocker/PolicyWorkspace.swift ios/Tests/WorkspaceChecks.swift -o output/check-workspace
 output/check-workspace
+swiftc -swift-version 6 ios/AegisAIBlocker/RuleStore.swift ios/AegisAIBlocker/RulePackData.generated.swift ios/AegisAIBlocker/PolicyWorkspace.swift ios/AegisAIBlocker/PolicyLibrary.swift ios/Tests/LibraryChecks.swift -o output/check-library
+output/check-library
 bash ios/Tests/verify-safari.sh "$PWD/output/ios-preview"
 ```
 
 The fixtures cover both adapters for every pinned preset and hostname, plus
 import review, validation, exception precedence, AdGuard parity, persistence,
-recovery and undo. The Safari check uses a temporary WebKit rule store to
+recovery, library limits, name validation, stale selections and undo. The Safari check uses a temporary WebKit rule store to
 compile lists, compares the dashboard export and Swift rules, checks 882
 preset outcomes, simulates reload and permission failures, and verifies the
 embedded extension in the unsigned build. It leaves Safari settings alone.
+
+To exercise the library in the Xcode UI, choose an **unused simulator** in
+the AegisAIBlocker scheme and run the LibraryTests target with Product → Test.
+The test saves a copy, switches presets, inspects site changes, replaces the
+draft and undoes the switch. It leaves the test copy in the simulator so you
+can inspect it. Use a fresh simulator for each run. The UI test skips physical
+devices.
 
 Before distributing a build, test on signed devices. Start with the extension
 disabled. Verify the initial passive state, apply an approved list, confirm

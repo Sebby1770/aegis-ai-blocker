@@ -282,6 +282,21 @@ func execute(args []string) error {
 	if e != nil {
 		return e
 	}
+	if args[0] == "check-sites" && len(args) == 1 {
+		names, err := siteQuery(os.Stdin)
+		if err != nil {
+			return err
+		}
+		data, _, err := readHosts(target)
+		if err != nil {
+			return err
+		}
+		report, err := siteMappings(data, names)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(report)
+	}
 	if args[0] == "status" && len(args) == 1 {
 		data, _, e := readHosts(target)
 		if e != nil {

@@ -29,7 +29,7 @@ chrome.runtime.onMessage.addListener((message, _sender, respond) => {
     ['aegis:reconcile', controller.reconcile],
     ['aegis:pass', () => controller.setPass(message.raw)],
     ['aegis:session', () => controller.setSession(message.raw)],
-    ['aegis:schedule', () => controller.setSchedule(message.raw)],
+    ['aegis:schedule', () => controller.setSchedule(message.raw, message.revision ?? null)],
     ['aegis:refresh', controller.refresh],
     ['aegis:undo', () => controller.undo(message.revision)],
     ['aegis:discard', controller.discard],

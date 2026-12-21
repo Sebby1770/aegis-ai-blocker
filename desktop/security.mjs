@@ -15,6 +15,30 @@ export function validateDomains(input) {
   return [...new Set(input)].sort()
 }
 
+export function validateSiteQuery(input) {
+  if (
+    !Array.isArray(input) ||
+    input.length === 0 ||
+    input.length > 100 ||
+    validateDomains(input).length !== input.length
+  )
+    throw new Error('Choose between 1 and 100 unique hostnames.')
+  // Keep the order so each classification corresponds to its requested site.
+  return input
+}
+
+export function validateSiteReport(data, count) {
+  if (
+    !Array.isArray(data?.mappings) ||
+    data.mappings.length !== count ||
+    !data.mappings.every((item) =>
+      ['none', 'local', 'custom', 'mixed'].includes(item),
+    )
+  )
+    throw new Error('Invalid site report.')
+  return { revision: checkedRevision(data.revision), mappings: data.mappings }
+}
+
 export function trustedDocument(value) {
   try {
     const url = new URL(value)

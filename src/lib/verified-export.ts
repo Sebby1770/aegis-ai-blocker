@@ -1,3 +1,4 @@
+import { buildInventory, buildKit, inventoryBytes } from './export-kit'
 import { buildExport, resolveRules, rulePack, type ExportFormat } from './blocklists'
 import { fingerprint } from './file-digest'
 import type { RulesSettings } from './rules-storage'
@@ -25,9 +26,19 @@ export async function verifiedKit(
   signal: AbortSignal,
   formats: ExportFormat[],
 ) {
-  const { buildKit } = await import('./export-kit')
   const { bytes } = await buildKit(resolveRules(settings), formats)
   return verifiedBytes(id, bytes.buffer, token, signal, formats)
+}
+
+export async function verifyInventory(
+  id: string,
+  settings: RulesSettings,
+  token: string,
+  signal: AbortSignal,
+) {
+  const inventory = await buildInventory(resolveRules(settings))
+  await verifiedBytes(id, inventoryBytes(inventory).buffer, token, signal, 'inventory')
+  return inventory
 }
 
 async function verifiedBytes(
@@ -35,11 +46,12 @@ async function verifiedBytes(
   expected: ArrayBuffer,
   token: string,
   signal: AbortSignal,
-  formats?: ExportFormat[],
+  formats?: ExportFormat[] | 'inventory',
 ) {
   const tag = '"' + (await fingerprint(expected)) + '"'
   const query = new URLSearchParams({ policyId: id })
-  if (formats) query.set('kit', formats.join(','))
+  if (formats === 'inventory') query.set('inventory', '1')
+  else if (formats) query.set('kit', formats.join(','))
   signal.throwIfAborted()
   const response = await fetch('/api/export?' + query, {
     headers: { Authorization: 'Bearer ' + token, 'If-Match': tag },

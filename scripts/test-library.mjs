@@ -51,7 +51,8 @@ let exportsRequested = 0
 try {
   const { resolveRules, buildExport, exportLabels } =
     await server.ssrLoadModule('/src/lib/blocklists.ts')
-  const { buildKit } = await server.ssrLoadModule('/src/lib/export-kit.ts')
+  const { buildKit, buildInventory, inventoryBytes } =
+    await server.ssrLoadModule('/src/lib/export-kit.ts')
   const page = await browser.newPage({ timezoneId: 'America/Los_Angeles' })
   let expectedKit
   const inspectKit = async (file) => {
@@ -98,6 +99,31 @@ try {
       })
     }
     if (url.pathname === '/api/export') {
+      if (url.searchParams.has('inventory')) {
+        const body = Buffer.from(
+          inventoryBytes(await buildInventory(resolveRules(copy.backup.settings))),
+        )
+        const etag = '"' + digest(body) + '"'
+        assert.deepEqual(
+          [...url.searchParams],
+          [
+            ['policyId', copy.id],
+            ['inventory', '1'],
+          ],
+        )
+        assert.equal(request.method(), 'GET')
+        assert.equal(request.postData(), null)
+        assert.equal(request.headers().authorization, 'Bearer fixture')
+        assert.equal(request.headers()['if-match'], etag)
+        return route.fulfill({
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Rule-Pack-Version': pack.version,
+            ETag: etag,
+          },
+          body,
+        })
+      }
       if (url.searchParams.has('kit')) {
         kitRequests.push(request)
         const body = Buffer.from(expectedKit)
@@ -190,6 +216,16 @@ try {
   const [verified] = await Promise.all([page.waitForEvent('download'), downloadKit()])
   await see('Verified and downloaded 2 rule files')
   await inspectKit(verified)
+  await page.getByText('Check multiple rule files', { exact: true }).click()
+  const altered = Buffer.from(expectedKit)
+  altered[2] ^= 1
+  await page.getByLabel('Rule files to verify').setInputFiles([
+    { name: 'private-1.zip', mimeType: 'application/zip', buffer: altered },
+    { name: 'private-2.dat', mimeType: 'application/octet-stream', buffer: expectedKit },
+  ])
+  await see('1 of 2 files match')
+  await see('ZIP · Matches')
+  await see('No matching file')
   // A private check can change eligibility without changing the archive fingerprint.
   await Promise.all([page.waitForRequest('**/api/export?*'), downloadKit()])
   await click('Redo edit')

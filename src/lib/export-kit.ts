@@ -19,7 +19,7 @@ export function parseKit(selection: string) {
   return ordered.length === values.length && ordered.length > 0 ? ordered : null
 }
 
-export async function buildKit(rules: ResolvedRules, formats: ExportFormat[]) {
+async function prepareFiles(rules: ResolvedRules, formats: ExportFormat[]) {
   const selected = parseKit(formats.join(','))
   if (!selected) throw Error('Choose at least one valid format.')
   const archive: Record<string, Uint8Array> = {}
@@ -35,7 +35,21 @@ export async function buildKit(rules: ResolvedRules, formats: ExportFormat[]) {
     files.push({ name, format, bytes: bytes.byteLength, sha256 })
   }
   const manifest = { schema: 1, packVersion: rulePack.version, files }
-  archive['manifest.json'] = strToU8(JSON.stringify(manifest, null, 2) + '\n')
+  return { archive, manifest }
+}
+
+export async function buildInventory(rules: ResolvedRules) {
+  return (await prepareFiles(rules, kitFormats)).manifest
+}
+
+export function inventoryBytes(manifest: Awaited<ReturnType<typeof buildInventory>>) {
+  return Uint8Array.from(strToU8(JSON.stringify(manifest, null, 2) + '\n'))
+}
+
+export async function buildKit(rules: ResolvedRules, formats: ExportFormat[]) {
+  const { archive, manifest } = await prepareFiles(rules, formats)
+  const { files } = manifest
+  archive['manifest.json'] = inventoryBytes(manifest)
   archive['SHA256SUMS.txt'] = strToU8(
     files.map((file) => file.sha256 + '  ' + file.name + '\n').join(''),
   )

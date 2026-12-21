@@ -337,10 +337,127 @@ try {
       window.dispatchEvent(new Event('focus'))
       return changed
     }, domains)
+  // Cover inspection, scoped draft edits and the native query's privacy
+  // boundary using the in-memory bridge and reserved example hosts.
+  await button('Protection').click()
+  await page
+    .getByLabel('Website to check')
+    .fill('https://api.openai.com/private?a=secret')
+  await button('Inspect sites').click()
+  assert.equal(
+    await page.evaluate(() =>
+      window.aegisDesktop.checkSites(['https://example.test/private']),
+    ),
+    null,
+  )
+  assert.equal(
+    await page.evaluate(() =>
+      window.aegisDesktop.checkSites(Array(101).fill('example.test')),
+    ),
+    null,
+  )
+  const addresses = page.getByLabel('Websites to inspect')
+  assert.equal(await addresses.inputValue(), 'api.openai.com')
+  await addresses.fill('invalid')
+  await button('Inspect sites').click()
+  await page
+    .getByRole('alert')
+    .filter({ hasText: /one valid website/ })
+    .waitFor()
+  await addresses.fill(
+    'https://api.openai.com/private?secret=abc\nwww.claude.ai\nchatgpt.com\nlocal.example\nredirect.example\nnew.example\nnew.example',
+  )
+  await button('Inspect sites').click()
+  await page.getByText('6 sites checked').waitFor()
+  await fit()
+  await button('Edit list').click()
+  assert.doesNotMatch(await addresses.inputValue(), /private|secret/)
+  await button('Inspect sites').click()
+  await page.getByText('6 sites checked').waitFor()
+  const site = (host) =>
+    page.locator('.si-row button').filter({ hasText: host })
+  await site('api.openai.com').click()
+  await page.getByText(/The installed entry for openai.com/).waitFor()
+  await page.getByText(/Inherited block · openai.com/).waitFor()
+  await site('www.claude.ai').click()
+  await page.getByText(/Explicit www alias/).waitFor()
+  await fit()
+  await shot('inspector-compact')
+  const sitesFilter = page.getByLabel('Filter inspected sites')
+  await sitesFilter.selectOption('other')
+  assert.equal(await page.locator('.si-row').count(), 2)
+  await site('local.example').click()
+  await page.getByText(/Another rule points/).waitFor()
+  await sitesFilter.selectOption('all')
+  const siteTarget = path.join(profile, 'site-summary.json')
+  const aggregate = captureDownload(siteTarget)
+  await button('Save counts').click()
+  assert.equal(await aggregate, 'completed')
+  const counts = await readFile(siteTarget, 'utf8')
+  assert.equal(JSON.parse(counts).otherMappings, 2)
+  assert.equal(JSON.parse(counts).simulated, true)
+  assert.doesNotMatch(
+    counts,
+    /secret|private|example|openai|claude|com\b|revision|[a-f0-9]{64}/,
+  )
+  const select = (host) =>
+    page.getByRole('checkbox', { name: 'Select ' + host, exact: true })
+  await select('www.claude.ai').check()
+  await button('Preview edits').click()
+  await page.getByText(/An exception for a www alias/).waitFor()
+  await select('www.claude.ai').uncheck()
+  await select('api.openai.com').check()
+  await button('Preview edits').click()
+  await page.getByText(/Conflicts with saved checks/).waitFor()
+  assert.ok(await button('Save draft edits').isDisabled())
+  await button('Edit selection').click()
+  await select('api.openai.com').uncheck()
+  await select('new.example').check()
+  await site('api.openai.com').click()
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setSize(1120, 790),
+  )
+  await page.waitForFunction(() => window.innerWidth > 1000)
+  await fit()
+  await shot('inspector')
+  await site('api.openai.com').click()
+  await button('Preview edits').click()
+  await page.getByText(/Exact entries ·/).click()
+  await page.getByText('+ Block www.new.example').waitFor()
+  assert.deepEqual(await preferences(), file.settings)
+  await shot('inspector-preview')
+  await button('Save draft edits').click()
+  assert.deepEqual((await preferences()).blockDomains, [
+    'example.test',
+    'new.example',
+  ])
+  assert.deepEqual((await preferences()).mustBlock, file.settings.mustBlock)
+  await button('Review installation').click()
+  await review.getByText('new.example', { exact: true }).waitFor()
+  await button('Close review').click()
+  await button('Undo draft edit').click()
+  assert.deepEqual(await preferences(), file.settings)
+  assert.equal(
+    (await page.evaluate(() => window.aegisDesktop.getStatus())).revision,
+    active.revision,
+  )
+  assert.equal(await page.locator('.si-success').count(), 0)
+  await select('new.example').check()
+  await button('Preview edits').click()
   const altered = await changeOutsideApp([
     ...active.domains.filter((name) => name !== 'openai.com'),
     'chatgpt.com',
   ])
+  await page.getByText(/The hosts file changed. Check status/).waitFor()
+  assert.equal(await button('Save draft edits').count(), 0)
+  assert.ok(await button('Save counts').isDisabled())
+  await button('Clear list').click()
+  assert.equal(await addresses.inputValue(), '')
+  await button('Diagnostics').click()
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setSize(760, 620),
+  )
+  await page.waitForFunction(() => window.innerWidth <= 760)
   await page.getByText('Installed rules changed', { exact: true }).waitFor()
   await page.getByText('1 missing', { exact: true }).waitFor()
   await page.getByText('1 unexpected', { exact: true }).waitFor()
@@ -479,7 +596,7 @@ try {
   )
   assert.deepEqual(errors, [])
   console.log(
-    'Desktop demo passed guided setup, service search, reviewed fixes, draft redo, stale setup, local library, JSON import/export, conflict, stale edit, readback, draft undo, recovery, automatic refresh, drift detection, summary privacy and manual repair.',
+    'Desktop demo passed private site inspection, scoped fixes, stale results, guided setup, service search, reviewed fixes, draft redo, stale setup, local library, JSON import/export, conflict, stale edit, readback, draft undo, recovery, automatic refresh, drift detection, summary privacy and manual repair.',
   )
 } finally {
   await app?.close()

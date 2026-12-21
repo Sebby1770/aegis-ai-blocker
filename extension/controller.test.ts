@@ -307,17 +307,17 @@ describe('weekly preset windows', () => {
   })
 
   it('starts inclusively, ends exclusively and advances through the next week', () => {
-    expect(scheduleWindow(monday, at(14, 8, 59) + 59_900)).toEqual({ active: false, next: at(14, 9) })
-    expect(scheduleWindow(monday, at(14, 9))).toEqual({ active: true, next: at(14, 17) })
-    expect(scheduleWindow(monday, at(14, 17))).toEqual({ active: false, next: at(21, 9) })
+    expect(scheduleWindow(monday, at(14, 8, 59) + 59_900)).toMatchObject({ active: false, next: at(14, 9) })
+    expect(scheduleWindow(monday, at(14, 9))).toMatchObject({ active: true, next: at(14, 17) })
+    expect(scheduleWindow(monday, at(14, 17))).toMatchObject({ active: false, next: at(21, 9) })
   })
 
   it('assigns the early hours of an overnight window to the previous weekday', () => {
     const overnight = { ...monday, days: [6], start: '22:15', end: '02:30' }
     expect(scheduleWindow(overnight, at(12, 1)).active).toBe(false)
-    expect(scheduleWindow(overnight, at(12, 23))).toEqual({ active: true, next: at(13, 2, 30) })
-    expect(scheduleWindow(overnight, at(13, 1))).toEqual({ active: true, next: at(13, 2, 30) })
-    expect(scheduleWindow(overnight, at(13, 2, 30))).toEqual({ active: false, next: at(19, 22, 15) })
+    expect(scheduleWindow(overnight, at(12, 23))).toMatchObject({ active: true, next: at(13, 2, 30) })
+    expect(scheduleWindow(overnight, at(13, 1))).toMatchObject({ active: true, next: at(13, 2, 30) })
+    expect(scheduleWindow(overnight, at(13, 2, 30))).toMatchObject({ active: false, next: at(19, 22, 15) })
   })
 
   it('follows local wall time through skipped and repeated hours', () => {
@@ -385,7 +385,7 @@ describe('weekly preset windows', () => {
     expect((await controller.setSchedule(monday)).ok).toBe(true)
     expect((await controller.importPolicy('{}')).error).toContain('weekly schedule')
     expect((await controller.undo()).error).toContain('weekly schedule')
-    expect(data.focusSchedule).toEqual(monday)
+    expect(data.focusSchedule).toEqual({ version: 2, windows: [monday] })
   })
 
   it('honours manual pauses and resumes into the current window, even after restart', async () => {
@@ -427,7 +427,7 @@ describe('weekly preset windows', () => {
     const scheduled = rules()
     api.declarativeNetRequest.updateDynamicRules.mockRejectedValueOnce(new Error('update failed'))
     expect((await controller.setSchedule(null)).ok).toBe(false)
-    expect(data.focusSchedule).toEqual(monday)
+    expect(data.focusSchedule).toEqual({ version: 2, windows: [monday] })
     expect(rules()).toEqual(scheduled)
     expect((await controller.setSchedule(null)).ok).toBe(true)
     expect(rules()).toEqual(prior)
@@ -840,5 +840,174 @@ describe('one-site access passes', () => {
     expect(api.alarms.create).toHaveBeenLastCalledWith(alarm, { when: 1000 + duration + 60000, periodInMinutes: 1 })
     expect((await controller.reconcile()).receipt.digest).toBe(before.digest)
     expect(passes()).toEqual([])
+  })
+})
+
+describe('multi-window weekly planner', () => {
+  const at = (day: number, hour: number, minute = 0) =>
+    new Date(2026, 11, day, hour, minute).getTime() // 14 December is Monday.
+  const morning = { days: [1], start: '09:00', end: '12:00', policyId: 'focus' }
+  const afternoon = { days: [1], start: '12:00', end: '17:30', policyId: 'strict-no-ai' }
+  const weekend = { days: [6], start: '23:00', end: '02:00', policyId: 'creative-allowed' }
+  const week = { version: 2, windows: [morning, afternoon, weekend] }
+  const filters = (rules: Rule[]) => rules.map(rule => rule.condition?.urlFilter)
+
+  it('migrates 2.7 in place after readback and never converts a scheduled preset into the baseline', async () => {
+    const { api, data, rules } = browser({ activePolicyId: 'workplace', focusSchedule: morning })
+    let time = at(14, 10)
+    const options = { now: () => time, loadBundled: bundled }
+    api.declarativeNetRequest.updateDynamicRules.mockRejectedValueOnce(new Error('Unavailable'))
+    expect((await createController(api, options).start()).ok).toBe(false)
+    expect(data.focusSchedule).toEqual(morning)
+    const first = await createController(api, options).start()
+    expect(first.ok).toBe(true)
+    expect(data.focusSchedule).toEqual({ version: 2, windows: [morning] })
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'focus', normal: { activePolicyId: 'workplace' } })
+    const second = await createController(api, options).start()
+    expect(second.receipt.revision).toBe(first.receipt.revision)
+    expect(filters(rules())).not.toContain('||cursor.com^')
+    time = at(14, 16)
+    await createController(api, options).start()
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'workplace' })
+  })
+
+  it.each([
+    { windows: [] }, { ...week, version: 0 }, { version: 2, windows: [] },
+    { ...week, windows: [morning, null] }, { ...week, windows: [morning, { ...afternoon, days: [] }] },
+    { ...week, windows: [morning, { ...afternoon, policyId: 'missing' }] },
+    { ...week, windows: Array(9).fill(afternoon) },
+    { ...week, windows: [morning, { ...afternoon, start: '11:59' }] },
+    { ...week, windows: [weekend, { ...morning, days: [0], start: '01:59' }] },
+    { ...week, windows: [weekend, { ...morning, days: [6], start: '22:00', end: '00:00' }] },
+  ])('rejects the entire plan before touching rules, including cross-week overlaps %#', async invalid => {
+    const { api, data } = browser()
+    const controller = createController(api, { loadBundled: bundled, now: () => at(14, 8) })
+    await controller.start()
+    const original = await controller.setSchedule(week)
+    api.alarms.create.mockClear()
+    api.declarativeNetRequest.updateDynamicRules.mockClear()
+    const result = await controller.setSchedule(invalid)
+    expect(result.ok).toBe(false)
+    expect(api.alarms.create).not.toHaveBeenCalled()
+    expect(api.declarativeNetRequest.updateDynamicRules).not.toHaveBeenCalled()
+    expect(data.focusSchedule).toEqual(week)
+    expect(data.receipt).toEqual(original.receipt)
+  })
+
+  it('does not invent an extra midnight boundary and supports a week with no uncovered minute', () => {
+    const fullDays = [0, 1, 2, 3, 4, 5, 6]
+    const fullWeek = readSchedule({
+      version: 2, windows: [
+        { ...morning, days: fullDays, start: '00:00' },
+        { ...afternoon, days: fullDays, end: '00:00' },
+      ],
+    }, pack)
+    expect(scheduleWindow(fullWeek, at(12, 23, 59))).toMatchObject({
+      active: true, next: at(13, 0), upcoming: { policyId: morning.policyId },
+    })
+    expect(scheduleWindow(fullWeek, at(13, 0))).toMatchObject({
+      active: true, next: at(13, 12), upcoming: { policyId: afternoon.policyId },
+    })
+    expect(scheduleWindow(week, at(12, 23, 59))).toMatchObject({
+      active: true, next: at(13, 2), current: weekend, upcoming: null,
+    })
+  })
+
+  it('crosses touching windows, retries failed switches promptly and reconciles after sleep', async () => {
+    const { api, data, rules } = browser({ activePolicyId: 'workplace' })
+    let time = at(14, 11, 55)
+    const opts = { loadBundled: bundled, now: () => time }
+    const controller = createController(api, opts)
+    await controller.start()
+    const initial = await controller.setSchedule(week)
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'focus', nextChange: at(14, 12) })
+    expect(filters(rules())).not.toContain('||cursor.com^')
+    time = at(14, 12)
+    api.declarativeNetRequest.updateDynamicRules.mockRejectedValueOnce(new Error('Write failed'))
+    expect((await controller.reconcile()).ok).toBe(false)
+    expect(data.receipt).toEqual(initial.receipt)
+    expect(api.alarms.create).toHaveBeenLastCalledWith(SCHEDULE_ALARM, {
+      when: time + 60_000, periodInMinutes: 30,
+    })
+    time += 60_000
+    const checked = await controller.reconcile()
+    expect(checked.receipt.kind).toBe('schedule')
+    expect(filters(rules())).toContain('||cursor.com^')
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'strict-no-ai', nextChange: at(14, 17, 30) })
+    time = at(20, 1)
+    await createController(api, opts).start()
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'creative-allowed', nextChange: at(20, 2) })
+    expect(filters(rules())).not.toContain('||midjourney.com^')
+    time = at(20, 2)
+    await controller.reconcile()
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'workplace', nextChange: at(21, 9) })
+  })
+
+  it('rejects conflicts in a later window, then validates a normal edit against all hours', async () => {
+    const { api, data } = browser({ activePolicyId: 'focus', mustWork: ['cursor.com'] })
+    const controller = createController(api, { loadBundled: bundled, now: () => at(14, 9) })
+    await controller.start()
+    expect((await controller.setSchedule(week)).error).toMatch(/Window 2.*cursor\.com/)
+    data.allowDomains = ['cursor.com']
+    await controller.apply()
+    const saved = await controller.setSchedule(week)
+    expect(saved.ok).toBe(true)
+    data.mustBlock = ['midjourney.com']
+    expect((await controller.apply()).error).toMatch(/Window 3.*midjourney\.com/)
+    expect(data.receipt).toEqual(saved.receipt)
+  })
+
+  it('detects stale popup saves when only future hours changed and retains a disabled template', async () => {
+    const { api, data } = browser({ activePolicyId: 'focus' })
+    const opts = { loadBundled: bundled, now: () => at(14, 9) }
+    const controller = createController(api, opts)
+    await controller.start()
+    const first = await controller.setSchedule(week)
+    const later = { ...week, windows: [morning, afternoon, { ...weekend, end: '01:00' }] }
+    const second = await controller.setSchedule(later, first.receipt.revision)
+    expect(second.receipt.digest).toBe(first.receipt.digest)
+    expect(second.receipt.revision).toBe(first.receipt.revision + 1)
+    expect((await controller.setSchedule(week, first.receipt.revision)).error).toContain('changed')
+    expect((await controller.setSchedule(null, first.receipt.revision)).error).toContain('changed')
+    expect(data.focusSchedule).toEqual(later)
+    expect((await controller.setSchedule(null, second.receipt.revision)).ok).toBe(true)
+    expect(data.weeklyTemplate).toEqual(later)
+    await createController(api, { ...opts, now: () => at(14, 15) }).start()
+    expect(data.focusSchedule).toBeNull()
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'focus' })
+    expect(api.alarms.clear).toHaveBeenCalledWith(SCHEDULE_ALARM)
+  })
+
+  it('keeps temporary sessions across adjacent presets and limits passes to one window', async () => {
+    const { api, data, rules } = browser({ activePolicyId: 'workplace' })
+    let time = at(14, 11, 56)
+    const controller = createController(api, { loadBundled: bundled, now: () => time, paired: async () => false })
+    await controller.start()
+    const first = await controller.setSchedule(week)
+    const pass = { action: 'start', host: 'chatgpt.com', minutes: 5, revision: first.receipt.revision }
+    expect((await controller.setPass(pass)).error).toContain('schedule change')
+    const running = await controller.setSession({ action: 'start', minutes: 25, domains: ['temp.example'], policyId: null })
+    expect(running.ok).toBe(true)
+    time = at(14, 12, 1)
+    await controller.reconcile()
+    expect(filters(rules())).toEqual(expect.arrayContaining(['||cursor.com^', '||temp.example^']))
+    time = at(14, 12, 22)
+    const done = await controller.reconcile()
+    expect(filters(rules())).not.toContain('||temp.example^')
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'strict-no-ai' })
+    expect((await controller.setPass({ ...pass, host: 'cursor.com', revision: done.receipt.revision })).ok).toBe(true)
+    expect((await controller.setSchedule(null)).error).toContain('access pass')
+    time = at(14, 18)
+    await controller.reconcile()
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'workplace' })
+  })
+
+  it('allows recovery from an unrecognized schedule even without a prior receipt', async () => {
+    const { api, data } = browser({ focusSchedule: { version: 42, windows: [morning] } })
+    const controller = createController(api, { loadBundled: bundled, now: () => at(14, 9) })
+    expect((await controller.start()).ok).toBe(false)
+    expect((await controller.setSchedule(null, null)).ok).toBe(true)
+    expect(data.focusSchedule).toBeNull()
+    expect(data.weeklyTemplate).toBeNull()
   })
 })

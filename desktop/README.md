@@ -72,6 +72,39 @@ new build for updated rules. There is no background service or automatic updater
 Desktop previews, like the extension, do not implement the web export license
 check; resolve distribution/licensing before a commercial desktop launch.
 
+## Inspect a site without opening it
+
+1. Open **Site inspector** or choose **Inspect sites** under **Check a website**
+   on the Protection screen. Paste up to 100 URLs or hostnames, one per line.
+   You can also start with the **Try example** button, your saved checks, or
+   **Diagnostics → Inspect other entries**.
+2. Choose **Inspect sites**. Aegis keeps exact names, including `www`, and
+   discards paths, queries, ports and fragments. Expand a result to see why
+   an installed rule or draft blocks that name. The **Browser** column
+   predicts how the extension would treat this draft. It cannot inspect
+   your current browser settings.
+3. Use **Other entries** to identify additional hosts file mappings. **Local**
+   means a loopback or unspecified address, **Custom IP** indicates a different
+   address, and **Mixed** means both kinds are present. Those entries remain
+   outside Aegis control. A mapping alone cannot determine which address the
+   resolver will use or whether a site will load.
+4. Select the sites whose draft outcome should change. Choose **Preview edits**
+   and inspect the full list of affected desktop entries, including aliases
+   and subdomains. Aegis refuses fixes that would conflict with saved checks,
+   overwrite existing exceptions or broaden an alias to its parent.
+5. **Save draft edits** changes the draft only. **Undo** reverses the edit.
+   **Review installation** opens a separate approval step. **Review repair**
+   is available when the installed list differs from the last confirmed one.
+   If the file changes, refresh status and check again before continuing.
+
+The read-only helper receives only the submitted hostnames through standard
+input. It returns a classification per name and the file revision, without
+IP addresses or other entries. It never requests administrator approval,
+contacts the sites or writes a temporary request file. **Save counts** exports
+aggregate results, including a simulation flag, without any names, IP addresses,
+timestamps or fingerprints. **Clear list** or navigation away from the inspector
+discards the temporary comparison. Draft edits you saved remain on this device.
+
 ## Save and compare drafts
 
 Use **Customize** to change categories or strict mode. In **Library**, give

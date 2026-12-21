@@ -1,3 +1,5 @@
+import { buildKit } from '../../lib/export-kit'
+import { RuleFiles } from './RuleFiles'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Archive, Download } from 'lucide-react'
 import { exportLabels, resolveRules, type ExportFormat } from '../../lib/blocklists'
@@ -52,8 +54,7 @@ export function ExportKit({ settings, account }: Source) {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])
       const data = account
         ? await verifiedKit(account.id, settings, account.token, signal, selected)
-        : (await (await import('../../lib/export-kit')).buildKit(resolveRules(settings), selected))
-            .bytes.buffer
+        : (await buildKit(resolveRules(settings), selected)).bytes.buffer
       signal.throwIfAborted()
       downloadBlob('aegis-rules.zip', new Blob([data], { type: 'application/zip' }))
       setStatus(
@@ -134,6 +135,7 @@ export function ExportKit({ settings, account }: Source) {
             </button>
           </fieldset>
           {status && <p role="status">{status}</p>}
+          <RuleFiles settings={settings} formats={selected} account={account} />
         </>
       )}
     </details>
