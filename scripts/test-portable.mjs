@@ -96,7 +96,7 @@ try {
   await page.screenshot({ path: 'output/proof/compare-offline.png', fullPage: true })
   await button('Approve replacement').click()
   await button('Set up & verify').click()
-  await page.getByText('Focus', { exact: true }).first().waitFor()
+  await page.getByRole('heading', { name: 'Focus', level: 2, exact: true }).waitFor()
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0)
   assert.deepEqual(requests, [])
   assert.deepEqual(errors, [])
