@@ -2,12 +2,23 @@
 
 ## Open the offline planner
 
-On the install page of a 2.8 preview build, select **Download offline planner**.
+On the install page of a 2.9 preview build, select **Download offline planner**.
 You can also extract **Aegis-Planner.html** from a successful GitHub Actions
 **aegis-check-evidence** artifact. Open that file in a desktop browser.
-**Planner**, **Policy lab** and **Device center** run locally without sign-in. Use **Open
+**Planner**, **Week**, **Policy lab** and **Device center** run locally without sign-in. Use **Open
 policy** to review a JSON file or start with an example. Download your policy
 before closing the tab. The draft and edit history stay in memory.
+
+## Plan your week
+
+1. Open **Week** in the offline app or dashboard. The Work week example is a preview. Choose the menu above the weekly total for Study time, Evenings or an empty week.
+2. Choose **Add window** or select an existing window. Pick a preset, starting days and times. For Friday 21:00–07:00, select Friday only. The end falls on Saturday. Windows may touch at their edges. Aegis identifies overlaps before you save.
+3. Click the chart or choose a day and time under **Try a site**. Type one hostname. **Compare all windows** shows the matching rule. Predictions use your dashboard draft for normal hours, keep its exceptions throughout the week, and check all its site goals. The extension can have different settings.
+4. **Undo week edit** restores up to 20 changes in this tab. Use **Export week → Download week file** before reloading. Open the file with **Open week**, review it and choose **Use this week**. The file includes times, days, preset IDs and catalog version. Keep it private if your routine is sensitive.
+5. In Aegis for Chrome, Edge or Brave, select **Weekly schedule → Open week**. Review the draft with the browser's own site checks. Choose **Turn on schedule** or **Save schedule** to apply. Transfer your normal policy separately if needed. To bring an existing week back, use **Save week file** in the extension.
+6. Signed in on the web, choose **Account copy → Check account** to review, save or delete one timetable. Changes from another device require a fresh review. Deleting an account copy leaves local files and active schedules intact.
+
+The planner models local clock hours. A daylight saving change can shorten or extend a period. Browser sleep can delay a scheduled switch. Reopen the extension to check the current rules. Only the browser extension follows the weekly schedule.
 
 ## Check a list of sites
 

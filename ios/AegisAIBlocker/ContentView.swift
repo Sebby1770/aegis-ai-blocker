@@ -95,6 +95,8 @@ private struct PolicyView: View {
     let safari: SafariController
     let showChecks: () -> Void
     let showSafari: () -> Void
+    @State private var lab = false
+    @State private var savedPolicy: Policy?
     private var policy: Policy { workspace.policy }
     private var impact: PolicyImpact { workspace.impact }
 
@@ -102,6 +104,10 @@ private struct PolicyView: View {
         ScrollView {
             VStack(spacing: 18) {
                 hero
+                if savedPolicy == policy {
+                    Label("Draft saved. Safari rules are unchanged.", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline).foregroundStyle(Color.aegis)
+                }
                 Button(action: showSafari) {
                     HStack(spacing: 14) {
                         Image(systemName: "safari").font(.title2).foregroundStyle(Color.aegis)
@@ -143,11 +149,17 @@ private struct PolicyView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
         }
+        .onChange(of: policy) {
+            if savedPolicy != policy { savedPolicy = nil }
+        }
+        .sheet(isPresented: $lab) {
+            SiteLabSheet(workspace: workspace) { savedPolicy = workspace.policy }
+        }
     }
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("POLICY PREVIEW", systemImage: "shield.lefthalf.filled")
+            Label("CURRENT DRAFT", systemImage: "shield.lefthalf.filled")
                 .font(.caption.weight(.bold)).tracking(1.4).foregroundStyle(Color.mintLeaf)
             Menu {
                 ForEach(workspace.catalog.policies) { preset in
@@ -178,13 +190,29 @@ private struct PolicyView: View {
                 .contentShape(Rectangle())
             }
             .accessibilityHint("Choose a preset and keep your exceptions and site checks")
-            Text("Edit your draft here. Review and apply changes in Safari or transfer them to another device.")
+            Text("Tap the policy name to change presets. Check your sites before applying rules in Safari.")
                 .font(.subheadline)
             Divider().overlay(.white.opacity(0.3))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 18) { metrics }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading, spacing: 12) { metrics }
             }
+            Button {
+                lab = true
+            } label: {
+                HStack {
+                    Label("Check a list in Policy Lab", systemImage: "list.bullet.rectangle")
+                    Spacer()
+                    Image(systemName: "arrow.right")
+                }
+                .font(.subheadline.bold())
+                .foregroundStyle(Color(hex: 0x113a29))
+                .padding(14)
+                .background(Color.mintLeaf, in: RoundedRectangle(cornerRadius: 13))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("open-policy-lab")
+            .accessibilityHint("Paste sites, open a file or try a sample without changing the draft")
         }
         .foregroundStyle(.white)
         .padding(22)

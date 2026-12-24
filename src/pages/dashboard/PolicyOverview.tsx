@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
 import {
   ArrowUpRight,
+  CalendarDays,
+  FlaskConical,
+  MonitorSmartphone,
   BookmarkPlus,
   Check,
   ChevronDown,
@@ -15,6 +18,8 @@ import { canonicalHost, rulePack } from '../../lib/blocklists'
 import { compileImpact } from '../../lib/impact'
 import { policies } from '../../lib/policies'
 import { useRules } from '../../lib/rules-context'
+import { useWeek } from '../../lib/week-context'
+import { weekStats, duration } from '../../lib/week'
 import { navigate } from '../../router'
 import './impact.css'
 import './overview.css'
@@ -30,6 +35,8 @@ function conflictCount(count: number, target: string) {
 
 export function PolicyOverview() {
   const rules = useRules()
+  const [{ present: week }] = useWeek()
+  const { minutes } = weekStats(week.plan)
   const model = useMemo(() => compileImpact(rules), [rules])
   const checks = useMemo(
     () => targets.map(({ id }) => model.check(id).filter((check) => check.verdict === 'conflict')),
@@ -76,7 +83,7 @@ export function PolicyOverview() {
           </div>
           <div className="policy-hero-title" key={rules.activePolicyId}>
             <h2>{current?.name ?? 'Custom policy'}</h2>
-            <p>{current?.tagline ?? 'Your own mix of categories and rules.'}</p>
+            <p>{current?.tagline ?? 'Choose categories or start with a preset.'}</p>
           </div>
           <dl className="policy-totals" aria-live="polite">
             <div>
@@ -157,6 +164,34 @@ export function PolicyOverview() {
           Review impact <ArrowUpRight size={15} />
         </Link>
       </section>
+      <nav aria-label="Tools for your draft" className="overview-tasks">
+        <Link to="/app/lab">
+          <FlaskConical size={21} />
+          <span>
+            <b>Test a list of sites</b>
+            <small>Compare up to 500 sites</small>
+          </span>
+          <ArrowUpRight size={16} />
+        </Link>
+        <Link to="/app/week">
+          <CalendarDays size={21} />
+          <span>
+            <b>Plan your week</b>
+            <small>
+              {week.label} · {duration(minutes)} preview
+            </small>
+          </span>
+          <ArrowUpRight size={16} />
+        </Link>
+        <Link to="/app/devices">
+          <MonitorSmartphone size={21} />
+          <span>
+            <b>Check your devices</b>
+            <small>Compare files and receipts</small>
+          </span>
+          <ArrowUpRight size={16} />
+        </Link>
+      </nav>
       <section className="overview-lookup" aria-label="Policy preview">
         <div>
           <label htmlFor="preview-domain">Check a website</label>

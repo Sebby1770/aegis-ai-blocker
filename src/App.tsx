@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { RouteBoundary } from './components/RouteBoundary'
 import './App.css'
-import { DashboardShell } from './components/DashboardShell'
+import {useReducer} from 'react'
+import {WeekContext} from './lib/week-context'
+import {weekEdit,initialHistory} from './lib/week'
 import { Footer } from './components/Footer'
 import { SiteChrome } from './components/SiteChrome'
 import { useScrollReveal } from './components/motion/useScrollReveal'
@@ -13,6 +15,7 @@ import { NotFound } from './pages/NotFound'
 import { dashboardRoutes } from './dashboard-routes'
 import { useRoute } from './router'
 
+const DashboardShell = lazy(() => import('./components/DashboardShell').then((m)=>({default:m.DashboardShell})))
 const Catalog = lazy(() => import('./pages/Catalog').then((module) => ({ default: module.Catalog })))
 const Changelog = lazy(() => import('./pages/Changelog').then((module) => ({ default: module.Changelog })))
 const Faq = lazy(() => import('./pages/Faq').then((module) => ({ default: module.Faq })))
@@ -36,6 +39,7 @@ const pageTitles: Record<string, string> = {
   '/pricing': 'Pricing — Aegis AI Blocker',
   '/faq': 'FAQ — Aegis AI Blocker',
   '/app': 'Overview — Aegis AI Blocker',
+  '/app/week': 'Week planner — Aegis AI Blocker',
   '/app/lab': 'Policy lab — Aegis AI Blocker',
   '/app/devices': 'Device center — Aegis AI Blocker',
   '/app/planner': 'Policy planner — Aegis AI Blocker',
@@ -95,6 +99,7 @@ function PageLoading() {
 }
 
 function Routes() {
+  const week = useReducer(weekEdit,undefined,initialHistory)
   const { pathname, reviewHost } = useRoute()
   const { toast } = useSaas()
   const route = pathname.replace(/\/$/, '') || '/'
@@ -116,7 +121,7 @@ function Routes() {
   if (isDashboard) {
     const DashboardPage = dashboardPages[route] ?? NotFound
 
-    page = <DashboardPage initialHost={reviewHost} />
+    page = <DashboardPage key={reviewHost} initialHost={reviewHost} />
   } else {
     switch (route) {
       case '/':
@@ -174,7 +179,7 @@ function Routes() {
   return (
     <>
       {isDashboard ? (
-        <DashboardShell>{content}</DashboardShell>
+        <RouteBoundary key="dashboard"><Suspense fallback={<PageLoading />}><WeekContext.Provider value={week}><DashboardShell>{content}</DashboardShell></WeekContext.Provider></Suspense></RouteBoundary>
       ) : (
         <><SiteChrome />{content}<Footer /></>
       )}

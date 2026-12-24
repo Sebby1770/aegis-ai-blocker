@@ -144,7 +144,7 @@ struct ImportSheet: View {
     }
 }
 
-private struct ChangedSites: View {
+struct ChangedSites: View {
     let sites: [SiteChange]
     @State private var query = ""
     @State private var scope: SiteChange.Scope = .all

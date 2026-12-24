@@ -26,10 +26,10 @@ export function usePathname() {
 
 export function navigate(to: string, reviewHost?: string) {
   if (to === window.location.pathname + window.location.search + window.location.hash) {
-    return
+    if (!reviewHost) return
+  } else {
+    window.history.pushState({}, '', to)
   }
-
-  window.history.pushState({}, '', to)
   // Only the in-memory transition carries the preview. Keep it out of
   // the URL and persistent browser history, including after a reload.
   window.dispatchEvent(new PopStateEvent('popstate', { state: { reviewHost } }))

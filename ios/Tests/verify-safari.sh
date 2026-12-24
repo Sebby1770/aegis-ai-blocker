@@ -8,6 +8,14 @@ swiftc -swift-version 6 \
   ios/AegisAIBlocker/RuleStore.swift \
   ios/AegisAIBlocker/RulePackData.generated.swift \
   ios/AegisAIBlocker/PolicyWorkspace.swift \
+  ios/AegisAIBlocker/SiteList.swift ios/Tests/SiteListChecks.swift \
+  -o "$build_root/check-sites"
+"$build_root/check-sites"
+
+swiftc -swift-version 6 \
+  ios/AegisAIBlocker/RuleStore.swift \
+  ios/AegisAIBlocker/RulePackData.generated.swift \
+  ios/AegisAIBlocker/PolicyWorkspace.swift \
   ios/AegisAIBlocker/SafariController.swift \
   ios/Shared/SafariRules.swift ios/Tests/SafariChecks.swift \
   -o "$build_root/check-safari"

@@ -2,6 +2,18 @@
 
 All notable changes to the product and the rule pack.
 
+## 2.9.0 preview — 2026-12-25
+
+### Week planner and quick navigation
+- Try a day on the homepage, then plan a full week on the web or in the standalone offline app. Compare a site across all windows, check for conflicts and undo up to 20 changes.
+- Transfer days, local times and presets between the planner and the Chromium extension. Review a week before activation. Optional account copies detect changes from other devices.
+- Find tools, services and website predictions with ⌘K or Ctrl+K. Use the compact phone menu to reach every dashboard page.
+
+### Everyday controls
+- Save up to eight focus routines in the browser extension. Review each session before starting and see the remaining time at a glance.
+- Compare presets, saved policies and recent edits from the desktop Protection screen. Review fixes, history and removal before applying changes.
+- Compare up to 500 sites at once on iPhone and iPad. Preview fixes and undo a batch in one step. Safari activation still requires a signed build.
+
 ## 2.8.0 preview — 2026-12-21
 
 ### Policy lab

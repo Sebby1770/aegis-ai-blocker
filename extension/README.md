@@ -4,7 +4,7 @@
 
 Download the preview ZIP from the repository's installer workflow, extract it, open the browser's Extensions page, enable Developer mode and use **Load unpacked** on the folder containing `manifest.json`. Pin Aegis. The public store listing still requires review.
 
-The first policy is Strict no-AI. Pick a preset, or import a v1 Aegis JSON backup under **Import a policy or view proof**. Review additions and removals first. Import resumes the policy and preserves existing local requirements. A different catalog version, unknown categories, conflicting requirements, malformed or overlapping entries or a list over 500 hosts prevents import. Custom policies use the category selection and strict setting in the backup.
+The first policy is Strict no-AI. Select **Choose policy** to jump to the preset list. Pick a preset, or import a v1 Aegis JSON backup under **Import a policy or view proof**. Review additions and removals first. Import resumes the policy and preserves existing local requirements. A different catalog version, unknown categories, conflicting requirements, malformed or overlapping entries or a list over 500 hosts prevents import. Custom policies use the category selection and strict setting in the backup.
 
 **Check a site** evaluates a hostname locally without visiting it. A parent block also covers its subdomains. A higher-priority allow exception applies to its named host and descendants. The editor shows the actual scope before you add one. For compatibility, an exception starting with `www.` uses the base domain. Requirements preserve the exact hostname. A browser exception cannot override an operating-system or network filter.
 
@@ -32,6 +32,13 @@ Chromium can [delay alarms](https://developer.chrome.com/docs/extensions/referen
 
 Session sites and the deadline stay in browser-local storage until the session ends successfully. The receipt includes a fingerprint of the effective rules. A dashboard comparison can differ while a session is active. Recheck after it ends and reload affected tabs. Sleeping devices can delay alarms. Aegis recalculates on startup and when the popup opens, and retries a failed expiry. If the status says changes were not applied, inspect the error and retry before relying on the result.
 
+## Saved focus routines
+
+1. In **Focus session**, set the length, optional extra preset and any extra sites. Select **Save routine**, enter a unique name up to 36 characters, then confirm. This saves a reusable setup in this browser profile. The timer and installed rules stay unchanged.
+2. Choose any of the eight saved routines to load it into the editor. Review the extra blocks and current site checks. A changed preset, new exception or conflicting requirement can prevent a previously valid session from starting. Choose **Start session** to apply it. The dial shows the time remaining. Starting a session with unsaved edits uses them once.
+3. To rename or update a routine, select it, make any changes and choose **Edit routine → Save changes**. Use **Edit routine → Delete** to remove it after confirmation. **New session** clears the editor. If another popup changes the library, select the routine again before saving.
+4. A routine contains only its name, length, preset and canonical extra hostnames. Hostnames retain an explicit www prefix. Paths and query strings from the site field are discarded. A saved routine stays local after the session ends until you delete it or remove the extension. Avoid sensitive routine names. Routines are absent from receipts, week files and pilot reports.
+
 ## Weekly schedule
 
 1. Choose your normal policy for hours outside the schedule. Open **Weekly schedule**. To explore a four-window example, choose **Try a sample** in an empty planner. Nothing changes until you save.
@@ -45,6 +52,12 @@ Friday from 22:00 to 02:00 ends on Saturday morning. A second window may start a
 Exceptions and site checks apply throughout the week. The normal policy and every scheduled preset must pass before Aegis accepts an edit or catalog update. **Pause policy** takes priority and resuming selects the preset due at that time. End a session or pass before editing the schedule. Turn scheduling off before importing, approving a pilot assignment or using policy undo. If an edit fails, check the warning and use **Retry** or **Discard edits**.
 
 The schedule follows the computer's local clock. Skipped local minutes do not occur and repeated ones can run twice. Chromium can defer alarms while asleep. Aegis recalculates on startup, popup open, boundary alarms and a half-hour timing check while scheduling is on. After travel or sleep, open the popup to confirm the active preset and rule readback. Existing pages can require reloading.
+
+### Transfer a week
+
+Choose **Save week file** to download the displayed editor hours as `aegis-week.json`, including valid unsaved changes. Open it in the Aegis week planner or another Aegis extension with the same catalog version. Week files describe start days, local times and preset IDs. They omit your normal policy, exceptions, site checks and routines. Hours can reveal your work schedule, so share them carefully.
+
+Select **Open week** to review a week file locally. Aegis checks the file format, size (8 KiB maximum), catalog version and window overlap. Choose whether to replace any unsaved hours. Check the upcoming switches and each window’s changes against your normal policy. The extension applies local exceptions and checks. **Turn on schedule** or **Save schedule** is a separate step. Until then, installed rules and saved hours stay unchanged.
 
 ## Check and recover
 

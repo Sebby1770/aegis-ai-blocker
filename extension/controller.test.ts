@@ -1011,3 +1011,111 @@ describe('multi-window weekly planner', () => {
     expect(data.weeklyTemplate).toBeNull()
   })
 })
+
+describe('private focus routines', () => {
+  const entry = { name: 'Reading', minutes: 50, policyId: 'focus', domains: ['www.notes.example'] }
+  const add = { action: 'save', revision: 0, previous: null, entry }
+
+  it('stores only a normalized template, independent of enforcement, alarms and receipts', async () => {
+    const { api, data, rules } = browser({ activePolicyId: 'focus' })
+    const controller = createController(api, { loadBundled: bundled })
+    await controller.start()
+    const before = structuredClone({ data, rules: rules() })
+    const stored = await controller.setRoutine({
+      ...add, entry: { ...entry, name: '   Reading   ', domains: [...entry.domains, ...entry.domains],
+        endsAt: 42, raw: 'https://www.notes.example/private', query: 'hidden' },
+    })
+    const expected = { version: 1, revision: 1, items: [entry] }
+    expect(stored).toEqual({ ok: true, library: expected })
+    expect(data).toEqual({ ...before.data, focusRoutines: expected })
+    expect(rules()).toEqual(before.rules)
+    expect(api.alarms.create).not.toHaveBeenCalledWith(SESSION_ALARM, expect.anything())
+    const fresh = createController(api, { loadBundled: bundled })
+    expect((await fresh.reconcile()).ok).toBe(true)
+    expect(data.focusSession).toBeUndefined()
+    expect((await fresh.setRoutine({ ...add, revision: 1, previous: 'Reading',
+      entry: { ...entry, name: 'Study  hours', minutes: 90, policyId: null } })).library.items)
+      .toEqual([{ ...entry, name: 'Study hours', minutes: 90, policyId: null }])
+    expect((await fresh.setRoutine({ action: 'delete', previous: 'Study hours', revision: 2 })).ok).toBe(true)
+    expect(data.focusRoutines).toEqual({ version: 1, revision: 3, items: [] })
+    expect(JSON.stringify(data)).not.toMatch(/notes\.example|Reading|Study hours/)
+  })
+
+  it.each([
+    { name: '' }, { name: '\u202euntrusted' }, { name: 'a'.repeat(37) }, { name: 'https://example.org/private' },
+    { name: 'name@example.org' }, { minutes: 180 }, { minutes: '25' }, { policyId: 'unsupported' },
+    { domains: ['www.example.org/secret'] }, { domains: ['user:pass@example.org'] },
+    { domains: ['user@example.org'] }, { domains: ['LOCALHOST'] }, { domains: [null] },
+    { domains: Array(21).fill('a.example') }, { domains: [], policyId: null },
+  ])('refuses invalid routine data %o', async overrides => {
+    const { api, data } = browser()
+    const controller = createController(api, { loadBundled: bundled })
+    expect((await controller.setRoutine({ ...add, entry: { ...entry, ...overrides } })).ok).toBe(false)
+    expect(data).toEqual({})
+  })
+
+  it('serializes competing edits, rejects stale saves and detects case-insensitive aliases', async () => {
+    const { api, data } = browser()
+    const controller = createController(api, { loadBundled: bundled })
+    const [first, other] = await Promise.all([
+      controller.setRoutine(add),
+      controller.setRoutine({ ...add, entry: { ...entry, name: 'Work' } }),
+    ])
+    expect(first.ok).toBe(true)
+    expect(other.error).toContain('changed')
+    expect((await controller.setRoutine({ ...add, entry: { ...entry, name: 'ＲEADING ' }, revision: 1 })).error)
+      .toContain('taken')
+    expect((await controller.setRoutine({ ...add, revision: 1, previous: 'Unknown' })).error).toContain('changed')
+    expect((await controller.setRoutine({ action: 'delete', previous: entry.name, revision: 0 })).error).toContain('changed')
+    expect(data.focusRoutines).toEqual(first.library)
+  })
+
+  it('limits the library to eight entries while still allowing changes and removals', async () => {
+    const { api, data } = browser()
+    const controller = createController(api, { loadBundled: bundled })
+    for (let i = 0; i < 8; i++) {
+      const next = await controller.setRoutine({ ...add, revision: i, entry: { ...entry, name: 'R' + i } })
+      expect(next.ok).toBe(true)
+    }
+    expect((await controller.setRoutine({ ...add, revision: 8 })).error).toContain('Remove')
+    expect((await controller.setRoutine({ ...add, previous: 'R2', revision: 8 })).ok).toBe(true)
+    expect(data.focusRoutines).toMatchObject({ revision: 9 })
+    expect((await controller.setRoutine({ action: 'delete', previous: 'R1', revision: 9 })).ok).toBe(true)
+    expect((await controller.setRoutine({ ...add, previous: null, revision: 10, entry: { ...entry, name: 'Free' } })).ok).toBe(true)
+  })
+
+  it('isolates damaged storage from protection and requires explicit recovery', async () => {
+    const broken = { version: 1, revision: 2, items: [entry, entry] }
+    const { api, data } = browser({ focusRoutines: broken })
+    const controller = createController(api, { loadBundled: bundled })
+    expect((await controller.start()).ok).toBe(true)
+    expect((await controller.setRoutine(add)).error).toContain('could not be read')
+    expect(data.focusRoutines).toEqual(broken)
+    expect((await controller.setRoutine({ action: 'reset' })).ok).toBe(true)
+    expect((await controller.setRoutine(add)).ok).toBe(true)
+    expect((await controller.setRoutine({ action: 'reset' })).ok).toBe(false)
+    expect(data.focusRoutines).toEqual({ version: 1, revision: 1, items: [entry] })
+  })
+
+  it('allows deleting an obsolete preset without silently substituting a new one', async () => {
+    const old = { version: 1, revision: 2, items: [{ ...entry, policyId: 'obsolete' }] }
+    const { api, data } = browser({ focusRoutines: old })
+    const controller = createController(api, { loadBundled: bundled })
+    expect((await controller.setRoutine({ action: 'delete', previous: entry.name, revision: 2 })).ok).toBe(true)
+    expect(data.focusRoutines).toEqual({ version: 1, revision: 3, items: [] })
+  })
+
+  it('recovers on storage failure and refuses session starts with a stale rule review', async () => {
+    const { api, data } = browser()
+    const controller = createController(api, { loadBundled: bundled })
+    const start = await controller.start()
+    api.storage.local.set.mockRejectedValueOnce(new Error('No space'))
+    expect((await controller.setRoutine(add)).ok).toBe(false)
+    expect(data.focusRoutines).toBeUndefined()
+    expect((await controller.setRoutine(add)).ok).toBe(true)
+    expect((await controller.setSession({ ...entry, action: 'start' }, 0)).error).toContain('changed')
+    expect(data.focusSession).toBeUndefined()
+    expect((await controller.setSession({ ...entry, action: 'start' }, start.receipt.revision)).ok).toBe(true)
+    expect(data.focusSession).not.toHaveProperty('name')
+  })
+})

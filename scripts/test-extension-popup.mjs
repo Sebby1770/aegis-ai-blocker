@@ -5,7 +5,8 @@ import { once } from 'node:events'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+import { MAX_WEEK_BYTES, writeWeekFile } from '../extension/week-file.js'
 import pack from '../extension/rules/pack.json' with { type: 'json' }
 
 const ext = resolve('extension')
@@ -31,6 +32,12 @@ try {
   const click = selector => popup.locator(selector).click()
   const has = (selector, text) => popup.locator(selector).filter({ hasText: text }).waitFor()
   await has('#status', 'Browser protection active')
+  await mkdir('output/playwright', { recursive: true })
+  await popup.screenshot({ animations: 'disabled', path: 'output/playwright/extension-home.png' })
+  await click('#policy-jump')
+  assert.equal(await popup.evaluate(() => document.activeElement.dataset.policyId), 'strict-no-ai')
+  await click('#policy-top')
+  assert.equal(await popup.evaluate(() => document.activeElement.id), 'protection')
   await click('[data-policy-id="focus"]')
   await has('#verification', 'Revision 2')
   await has('#inherited-count', '6 sites')
@@ -39,7 +46,6 @@ try {
   await click('#require-work')
   await has('#error', 'must keep working')
   await has('#requirements', 'Conflict')
-  await mkdir('output/playwright', { recursive: true })
   await popup.screenshot({ path: 'output/playwright/extension-conflict.png', fullPage: true })
   await click('#review-exception')
   assert.equal(await popup.inputValue('#allow-input'), 'api.openai.com')
@@ -183,6 +189,60 @@ try {
   await has('#weekly-summary', 'Switch presets automatically')
   await popup.fill('#site', '')
   assert.equal((await runtime()).alarm, false)
+  // A downloaded week is only an editable proposal. Normal policy,
+  // requirements and installed rules must stay untouched until approval.
+  const openWeek = buffer => popup.getByLabel('Open week file').setInputFiles({
+    name: 'aegis-week.json', mimeType: 'application/json', buffer,
+  })
+  const checkpoint = () => popup.evaluate(async () => {
+    const data = await chrome.storage.local.get(['activePolicyId', 'allowDomains', 'mustWork', 'receipt'])
+    return { normal: data.activePolicyId, allow: data.allowDomains, checks: data.mustWork,
+      revision: data.receipt.revision, digest: data.receipt.digest }
+  })
+  const unchanged = await checkpoint()
+  const shared = writeWeekFile(firstWeek, pack)
+  for (const body of [
+    Buffer.from([0xff]), Buffer.alloc(MAX_WEEK_BYTES + 1),
+    Buffer.from(JSON.stringify({ ...JSON.parse(shared), sites: ['secret.test'] })),
+    Buffer.from(shared.replace(pack.version, 'other')),
+  ]) {
+    await openWeek(body)
+    await has('#weekly-file-status', 'Week not loaded')
+    assert.ok(await popup.isDisabled('#weekly-save'))
+    await click('#weekly-continue')
+  }
+  await openWeek(Buffer.from(shared))
+  await has('#weekly-file-status', 'Week loaded for review')
+  await has('#weekly-count', '4 of 8')
+  assert.equal((await runtime()).alarm, false)
+  assert.deepEqual(await checkpoint(), unchanged)
+  const [archive] = await Promise.all([popup.waitForEvent('download'), click('#weekly-export')])
+  assert.equal(archive.suggestedFilename(), 'aegis-week.json')
+  const weekText = await readFile(await archive.path(), 'utf8')
+  assert.equal(weekText, shared)
+  assert.doesNotMatch(weekText, /openai|mustWork|mustBlock|allowDomains|blockDomains/)
+  await popup.fill('#weekly-start', '10:15')
+  await openWeek(Buffer.from(weekText))
+  await has('#weekly-file-status', 'Replace your unsaved hours')
+  await click('#weekly-continue')
+  assert.equal(await popup.inputValue('#weekly-start'), '10:15')
+  await openWeek(Buffer.from(weekText))
+  await click('#weekly-replace')
+  await has('#weekly-file-status', 'Week loaded for review')
+  assert.equal(await popup.inputValue('#weekly-start'), '09:00')
+  assert.deepEqual(await checkpoint(), unchanged)
+  await popup.locator('#weekly').evaluate(node => node.scrollIntoView({ block: 'start' }))
+  await popup.screenshot({ animations: 'disabled', path: 'output/playwright/extension-week-file.png' })
+  await click('#weekly-save')
+  await has('#weekly-feedback', 'Schedule saved')
+  assert.deepEqual(await popup.evaluate(async () => (await chrome.storage.local.get('focusSchedule')).focusSchedule), firstWeek)
+  assert.ok((await runtime()).alarm)
+  await click('#weekly-off')
+  await has('#weekly-badge', 'Off')
+  await click('#weekly-forget')
+  await has('#weekly-summary', 'Switch presets automatically')
+  const restored = await checkpoint()
+  assert.deepEqual({ ...restored, revision: unchanged.revision }, unchanged)
   const checkNavigation = async (host, blocked) => {
     const page = await context.newPage()
     try {
@@ -207,10 +267,61 @@ try {
   await popup.fill('#session-sites', 'https://www.session.test/private?key=discard\nwww.session.test')
   await popup.locator('input[name=minutes][value="50"]').check()
   await has('#session-changes', 'none removed')
+  const library = () => popup.evaluate(async () => (await chrome.storage.local.get('focusRoutines')).focusRoutines)
+  const saveRoutine = async name => {
+    await click('#routine-save')
+    await popup.fill('#routine-name', name)
+    await popup.press('#routine-name', 'Enter')
+  }
+  const fit = async stage => {
+    for (const width of [280, 320, 358, 370]) {
+      await popup.setViewportSize({ width, height: 600 })
+      assert.equal((await runtime()).overflow, false, stage + ' overflows at ' + width)
+    }
+  }
+  await saveRoutine('  Reading  ')
+  await has('#routine-feedback', 'Routine saved')
+  await has('#routine-list', 'Reading')
+  assert.equal(await popup.inputValue('#session-sites'), 'www.session.test')
+  assert.deepEqual((await library()).items, [
+    { name: 'Reading', minutes: 50, domains: ['www.session.test'], policyId: 'strict-no-ai' },
+  ])
+  await saveRoutine('Research block')
+  await has('#routine-feedback', 'Routine saved')
+  await has('#routine-list', 'Research block')
+  await click('#routine-new')
+  await popup.selectOption('#session-policy', 'focus')
+  await saveRoutine('RESEARCH block')
+  await has('#routine-feedback', 'name is taken')
+  assert.equal((await library()).items.length, 1)
+  await popup.fill('#routine-name', 'Quick study')
+  await fit('routine editor')
+  await click('#routine-commit')
+  await has('#routine-feedback', 'Routine saved')
+  assert.equal((await library()).items.length, 2)
+  await checkNavigation('www.session.test', false)
+  assert.deepEqual(await checkpoint(), restored)
+  await popup.reload()
+  await has('#status', 'Browser protection active')
+  await click('#session > summary')
+  await popup.getByRole('button', { name: /Research block/ }).press('Enter')
+  await has('#session-changes', 'none removed')
+  await fit('routine preview')
+  assert.equal(await popup.inputValue('#session-sites'), 'www.session.test')
+  assert.ok(await popup.isChecked('#session-editor input[value="50"]'))
+  assert.deepEqual(await checkpoint(), restored)
+  await popup.locator('#session').evaluate(node => node.scrollIntoView({ block: 'start' }))
+  await popup.screenshot({ animations: 'disabled', path: 'output/playwright/extension-routines.png' })
   await click('#session-start')
   await has('#session-summary', 'Strict no-AI')
   await has('#session-timer', ':')
   await has('#profile', '+ session')
+  await fit('live timer')
+  assert.ok(await popup.isHidden('#routine-shelf'))
+  assert.ok(await popup.isDisabled('#weekly-open'))
+  await has('#session-feedback', 'Browser rules checked')
+  await popup.evaluate(() => window.scrollTo(0, 0))
+  await popup.screenshot({ animations: 'disabled', path: 'output/playwright/extension-timer.png' })
   assert.ok(await popup.isDisabled('#policy-file'))
   assert.ok(await popup.isDisabled('#weekly-save'))
   assert.ok(await popup.isHidden('#pause'))
@@ -223,6 +334,7 @@ try {
   const running = await state()
   assert.equal(running.receipt.kind, 'session')
   assert.doesNotMatch(JSON.stringify(running), /private|discard/)
+  assert.doesNotMatch(JSON.stringify(running), /Research block|Quick study/)
   assert.doesNotMatch(JSON.stringify(running.receipt), /session.test/)
   assert.deepEqual(running.focusSession.domains, ['www.session.test'])
   assert.equal(running.focusSession.endsAt - running.focusSession.startedAt, 50 * 60000)
@@ -269,6 +381,31 @@ try {
   await checkNavigation('session.test', false)
   assert.equal((await state()).focusSession, null)
   assert.equal((await state()).receipt.digest, JSON.parse(receipt).digest)
+  // A second popup changed the saved list while a rename was in progress.
+  // The older draft cannot overwrite the library or start unseen changes.
+  await popup.getByRole('button', { name: /Quick study/ }).click()
+  await click('#routine-save')
+  const other = await popup.evaluate(async () => chrome.runtime.sendMessage({
+    type: 'aegis:routine', raw: { action: 'delete', previous: 'Quick study', revision: 3 },
+  }))
+  assert.ok(other.ok)
+  await has('#routine-hint', 'Routines changed')
+  assert.ok(await popup.isDisabled('#routine-commit'))
+  await click('#routine-cancel')
+  assert.ok(await popup.isDisabled('#session-start'))
+  await popup.getByRole('button', { name: /Research block/ }).click()
+  await click('#routine-save')
+  await click('#routine-delete')
+  await has('#routine-copy', 'cannot be undone')
+  await click('#routine-cancel')
+  assert.equal((await library()).items.length, 1)
+  await click('#routine-save')
+  await click('#routine-delete')
+  await click('#routine-commit')
+  await has('#routine-feedback', 'Routine deleted')
+  assert.deepEqual((await library()).items, [])
+  assert.doesNotMatch(await popup.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null))),
+    /Research block|session\.test|Quick study/)
   // A pass must leave siblings, children, aliases and the parent blocked.
   // Use a custom parent block so all navigations go to our local fixture.
   await click('details:has(#block-input) summary')
@@ -364,6 +501,7 @@ try {
   await has('#pass-warning', 'Must stay blocked')
   assert.ok(await popup.isHidden('#pass-start'))
   assert.deepEqual(errors, [])
+  console.log('Passed week file review and round-trip, routine preview, persistence, rename, stale edits, deletion and session isolation.')
   console.log('Passed multi-window scheduling, live chart, agenda, overlap, per-site week, saved hours and restart.')
   console.log('Passed exact-host access passes, early end, expiry and request scope.')
   console.log('Passed popup preflight, exception, import, proof, undo, recurring schedule, pause, session extension, request blocking, expiry and restoration')

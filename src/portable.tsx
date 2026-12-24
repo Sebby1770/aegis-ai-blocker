@@ -1,6 +1,9 @@
 import './portable-config'
 import { createRoot } from 'react-dom/client'
-import { useRef, useState } from 'react'
+import { useReducer, useRef, useState } from 'react'
+import { WeekContext } from './lib/week-context'
+import { weekEdit, initialHistory } from './lib/week'
+import { WeekPlanner } from './pages/dashboard/WeekPlanner'
 import { FileUp, LockKeyhole, Redo2, RotateCcw, ShieldCheck, Undo2 } from 'lucide-react'
 import './index.css'
 import './App.css'
@@ -16,13 +19,20 @@ import './portable.css'
 
 export function PortablePlanner() {
   const rules = useRules()
+  const week = useReducer(weekEdit, undefined, initialHistory)
   const file = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<PolicyImport>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [start] = useState(() => window.location.hash)
   const [tool, setTool] = useState(
-    start === '#lab' ? 'lab' : start === '#devices' || start === '#compare' ? 'devices' : 'planner',
+    start === '#week'
+      ? 'week'
+      : start === '#lab'
+        ? 'lab'
+        : start === '#devices' || start === '#compare'
+          ? 'devices'
+          : 'planner',
   )
   const [revision, setRevision] = useState(0)
   async function read(input: File) {
@@ -90,6 +100,7 @@ export function PortablePlanner() {
                 if (!confirm('Clear this temporary draft, all entries and the edit history?'))
                   return
                 rules.resetSettings()
+                week[1]('reset')
                 setTool('planner')
                 setError('')
                 setRevision((n) => n + 1)
@@ -108,6 +119,9 @@ export function PortablePlanner() {
             onClick={() => setTool('planner')}
           >
             Planner
+          </button>
+          <button type="button" aria-pressed={tool === 'week'} onClick={() => setTool('week')}>
+            Week
           </button>
           <button type="button" aria-pressed={tool === 'lab'} onClick={() => setTool('lab')}>
             Policy lab
@@ -167,6 +181,11 @@ export function PortablePlanner() {
               </div>
             </div>
           </section>
+        )}
+        {!pending && tool === 'week' && (
+          <WeekContext.Provider value={week}>
+            <WeekPlanner />
+          </WeekContext.Provider>
         )}
         <div hidden={!!pending || tool !== 'lab'}>
           <PolicyLab key={'lab' + revision} />

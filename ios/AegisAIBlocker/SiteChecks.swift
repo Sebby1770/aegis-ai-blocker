@@ -4,6 +4,8 @@ struct SiteChecks: View {
     @Bindable var workspace: PolicyWorkspace
     @State private var selected: EntryKind = .mustWork
     @FocusState private var typing: Bool
+    @State private var lab = false
+    @State private var saved = false
 
     private var host: String { RuleStore.normalizedDomain(workspace.query) }
     private var entries: [String] { workspace.policy[keyPath: selected.key] }
@@ -11,6 +13,10 @@ struct SiteChecks: View {
     var body: some View {
         ScrollViewReader { scrolling in
             content(scrolling)
+        }
+        .onChange(of: workspace.policy) { saved = false }
+        .sheet(isPresented: $lab) {
+            SiteLabSheet(workspace: workspace) { saved = true }
         }
     }
 
@@ -56,6 +62,20 @@ struct SiteChecks: View {
                 }
                 .panel()
                 .id("tester")
+                Button {
+                    typing = false
+                    lab = true
+                } label: {
+                    Label("Check a list in Policy Lab", systemImage: "list.bullet.rectangle")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                if saved {
+                    Label("Draft saved. Use Undo to restore it.", systemImage: "checkmark.circle")
+                        .font(.subheadline).foregroundStyle(Color.aegis)
+                }
                 let conflicts = workspace.impact.checks.filter { $0.browserConflict || $0.desktopConflict }
                 if !conflicts.isEmpty {
                     Menu {

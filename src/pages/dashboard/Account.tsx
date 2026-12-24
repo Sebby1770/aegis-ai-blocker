@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../../lib/supabase'
+import { getSupabase } from '../../lib/supabase'
 import { STORAGE_KEY } from '../../lib/rules-storage'
 import { changeWorkspace, guest, libraryKey, resetKey } from '../../lib/workspace'
 import { CheckCircle2, KeyRound, LifeBuoy, ReceiptText, ScrollText } from 'lucide-react'
@@ -25,6 +25,7 @@ export function Account() {
   async function clearBrowser() {
     setClearing(true)
     try {
+      const supabase=await getSupabase()
       if (supabase) {
         const { error } = await supabase.auth.signOut({ scope: 'local' })
         if (error) throw error

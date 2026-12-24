@@ -2,12 +2,22 @@
 
 ## Deployment order
 
-1. Back up the database and validate the migrations in staging. Apply the two migrations following `20261206083358_policy_history.sql` in timestamp order. Existing history clients keep the original RPC. New code needs the metadata and payment functions before deployment. Fresh projects can instead use the complete `supabase/schema.sql`.
-2. Deploy the API and web build. Keep the three pilot configuration variables below unset for a personal-only installation. This checkout has eight public API handlers. The helpers and tests live in the excluded `api/_lib` directory.
+1. Back up the database and validate the migrations in staging. Apply the three migrations following `20261206083358_policy_history.sql` in timestamp order. Existing history clients keep the original RPC. New code needs the metadata and payment functions before deployment. Fresh projects can instead use the complete `supabase/schema.sql`.
+2. Deploy the API and web build. Keep the three pilot configuration variables below unset for a personal-only installation. This checkout has nine public API handlers. The helpers and tests live in the excluded `api/_lib` directory.
 3. In a Stripe sandbox, subscribe the signed endpoint to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded` and `charge.dispute.created`. Verify a delayed payment, refund, dispute, replay and interrupted delivery. The server key needs access to the existing checkout operations, Checkout Session lookup, PaymentIntent retrieval and charge retrieval. Use separate secrets per environment. Existing Aegis Checkout product and user metadata must be present.
 4. Verify authenticated history, create a real sandbox purchase, check the active entitlement, refund it, and replay the original event. Inspect the event journal and audit rows. Reconcile historical payments separately before launch. Legacy journal entries lack intent and outcome data, so the migration cannot reconstruct a missing pre-migration refund from them.
 
 The payment handler authenticates the original bytes with Stripe’s signing secret. It checks current charge state for live grants. Test-mode synthetic grants exercise the signed event path. A database transaction serializes transitions by payment intent, inserts a unique event receipt, applies any license transition and writes the audit entry. A database failure aborts the whole transaction and returns 503 for retry. Reversals take priority even if received before checkout. Any partial refund still revokes access under the existing refund policy. A successful dispute appeal requires explicit reconciliation. Never reactivate a purchase by replaying checkout.
+
+## Week plans
+
+Apply `20261224231000_week_plans.sql` before deploying `/api/week-plan`. Unconfigured builds and the offline file work without an account. This endpoint stores one optional schedule per verified user. It never applies a policy or contacts the browser extension.
+
+- Send an authenticated GET for `revision`, `updatedAt` and `plan`. The first read returns zero and two nulls. A different catalog returns `incompatible: true` and a null plan so owners can replace or delete the stale copy.
+- POST JSON with `action` set to `save`, the last read `base` revision, and `plan` containing the v1 week document. Use `delete` and omit `plan` to clear the schedule. The API never accepts an account ID from the caller. Requests have an 8 KiB limit and responses are marked no-store.
+- The shared validator checks the catalog version, preset IDs, local times, day numbers and cross-midnight overlaps. Hostnames and exceptions have no fields in this format. Personal rules and checks remain independent.
+- PostgreSQL serializes writes for an account. A replay of the most recent identical write returns the existing revision. A stale different write returns HTTP 409. Read the latest copy and review it before retrying. Deletion leaves the revision and timestamp until account deletion.
+- Only the service role can execute the RPC. The table has row-level security and no client grants. Validate the migration and permissions with `supabase/tests/verify-pilot.mjs`. The test uses a temporary PostgreSQL cluster, twelve simultaneous writers, scoped reads and a local HTTP adapter.
 
 ## History v2
 

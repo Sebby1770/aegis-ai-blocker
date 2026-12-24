@@ -54,8 +54,10 @@ jobs:
           npm run test:planner
           npm run test:devices
           npm run test:lab
+          npm run test:week
           npm run test:portable
           npm run test:library
+          npm run test:access
           npm run test:offline
           npm run test:pilot-ui
           npm run benchmark:impact

@@ -18,6 +18,40 @@ store review. Do not instruct users to disable platform security protections.
 The website's installer/store buttons accept published HTTPS URLs through
 `.env.example`; unset URLs display preview availability honestly.
 
+## Protection home
+
+Protection shows when Aegis last read its entries and offers a next step.
+Select **Installed entries** to open Diagnostics, **Draft entries** to
+compare the exact names against the installation, or **Draft checks** to
+review your expectations. A successful check compares rules locally. It
+cannot prove a site is reachable. Preview mode uses simulated entries.
+
+If an installed list differs from the last confirmed copy, **Review repair**
+shows the exact changes before asking for approval. If the repair would
+break a saved check, inspect the differences in Diagnostics. For draft
+conflicts, **Preview fixes** appears only when a set of exceptions would
+satisfy every desktop check. Review the effects on subdomains before
+saving the draft. Installation is always separate.
+
+- Under **Switch draft**, select a preset or a saved copy. Compare additions,
+  removals, changed categories, exceptions, checks and any conflicts before
+  selecting **Use as draft**. Presets keep your exceptions. Saved copies
+  restore their own exceptions and merge their checks with yours.
+- **History** shows up to 20 draft edits in the current window. Choose an
+  undo or redo destination to review the entire draft at that point.
+  **Restore this draft** restores its checks and exceptions too. Jumping back
+  keeps later versions available until you make a new edit. Clear edit
+  history or close the window to discard the in-memory versions. The current
+  draft, saved copies and Recovery snapshot remain on this computer.
+- **Current draft** counts blocked catalog names in each category. Added
+  hostnames and generated aliases outside the catalog appear in the full
+  entry count. Select a category to load its names into Site inspector.
+  Review the list before choosing **Inspect sites**.
+- **Check a website** compares a single name against installed entries, the
+  desktop draft and predicted browser rules. The browser result uses the
+  same draft and cannot see actual extension settings. Press Enter to send
+  just the hostname to Site inspector.
+
 ## Guided setup
 
 1. Choose **Set up step by step** or open **Guided setup** at any time.
@@ -52,7 +86,8 @@ Cancelling that screen leaves your saved draft intact.
 5. **Recovery** lets you review and restore the previous confirmed list.
    Undo affects installed rules only. The current settings draft stays intact.
    **Forget snapshot** clears the local undo copy and comparison list.
-6. Use **Recovery → Remove protection** before uninstalling. Closing Aegis or
+6. Use **Recovery → Remove protection** and confirm
+   **Remove installed rules** before uninstalling. Closing Aegis or
    dragging the Mac app to Trash leaves its rules in place. Windows uninstallation
    also attempts cleanup and stops on failure. Upgrades retain the rules.
 7. If you already deleted Aegis, run the signed Aegis Recovery release for

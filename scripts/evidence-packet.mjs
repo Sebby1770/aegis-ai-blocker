@@ -10,6 +10,8 @@ const [run, bench, catalog, desktop, mobile, pilot, guide, confirmed, mobileGuid
   image('setup-review'), image('setup-receipt'), image('setup-mobile'),
 ])
 const lab= await image('policy-lab')
+const weekly=await image('week-planner')
+const timer='data:image/png;base64,'+(await readFile('output/playwright/extension-timer.png','base64'))
 const week= 'data:image/png;base64,' + (await readFile('output/playwright/extension-week.png','base64'))
 const planner = await image('planner')
 const devices = await image('devices')
@@ -74,6 +76,15 @@ figure,table,li{break-inside:avoid}img{max-height:105mm;object-fit:contain}code{
 <div class="stats"><div><strong>${ms(run.recoveryMs)}</strong>Undo and browser recheck</div>
 <div><strong>${ms(bench.p95Ms)}</strong>Policy computation at p95</div>
 <div><strong>${catalog.overdue.length} of ${catalog.services.length}</strong>Services due for review</div></div></header>
+<section><small>Try it &nbsp; / &nbsp; Week planner</small>
+<h2>Will your tools work during focus time?</h2>
+<p>Open Week in the offline planner. Try cursor.com at 10:00 on Monday and 10:00 on Saturday. Click the timetable to see when the preset changes. Download the week file and review it under Weekly schedule in the browser extension.</p>
+<div class="screens"><figure><img src="${weekly}" alt="Week planner with four weekly windows">
+<figcaption>Local forecast · The week file contains only starting days, times, presets and catalog metadata.</figcaption></figure>
+<figure><img src="${timer}" alt="Focus session running in the Chromium extension">
+<figcaption>Browser · An active focus session can add more blocks.</figcaption></figure></div>
+<aside>Tested the planner at twelve widths, checked the exported file with the extension parser and tested imports in an isolated Chromium profile. Saving the file leaves the installed schedule untouched.</aside>
+</section>
 <section><small>Try it &nbsp; / &nbsp; Policy planner</small>
 <h2>Compare the same four sites in both apps</h2>
 <p>Open <b>Aegis-Planner.html</b> from this folder. Choose Software development and compare policies.

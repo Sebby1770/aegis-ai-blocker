@@ -32,6 +32,9 @@ import { Link } from '../components/Link'
 import { MarketingHeader } from '../components/MarketingHeader'
 import { navigate } from '../router'
 import valley from './forest-valley.webp'
+import { clockLabel, weekdays } from '../../extension/schedule.js'
+import { createWeek, dayOrder, dayTrace, examples as weekExamples } from '../lib/week'
+import { defaultSettings } from '../lib/rules-storage'
 import './landing.css'
 
 const examples = [
@@ -45,17 +48,15 @@ const platforms = [
     title: 'Mac & Windows',
     Icon: Laptop,
     body: 'Check which rule affects each site. Compare your draft, the installed list and other entries on your computer before reviewing a fix.',
-    detail:
-      'Turn protection off before uninstalling. A VPN or custom DNS can bypass these rules.',
+    detail: 'Turn protection off before uninstalling. A VPN or custom DNS can bypass these rules.',
     link: 'See desktop previews',
     to: '/install',
   },
   {
     title: 'Chrome, Edge & Brave',
     Icon: Globe,
-    body: 'Build a week with up to eight policy windows. Preview each site across your schedule, start a focus session or allow one site briefly.',
-    detail:
-      'The extension has its own settings. Custom blocks stay on during a pause.',
+    body: 'Build a week with up to eight windows. Save a focus routine, start a session or allow one site briefly.',
+    detail: 'The extension has its own settings. Custom blocks stay on during a pause.',
     link: 'See browser setup',
     to: '/install?platform=browser',
   },
@@ -77,10 +78,7 @@ function PolicyPreview() {
   const { applyPolicy } = useRules()
   const policy = policies.find((entry) => entry.id === policyId) ?? policies[0]!
   const { domains, services } = useMemo(() => {
-    const { enabledCategories, strictMode } = settingsForPolicy(
-      policy,
-      'adguard',
-    )
+    const { enabledCategories, strictMode } = settingsForPolicy(policy, 'adguard')
     return {
       domains: getActiveDomains(enabledCategories, strictMode),
       services: getActiveServices(enabledCategories, strictMode),
@@ -89,11 +87,7 @@ function PolicyPreview() {
   const domain = canonicalHost(domainInput)
   const desktop = useMemo(() => desktopDomains(settingsForPolicy(policy, 'hosts')), [policy])
   const result = domain ? isDomainBlocked(domain, domains) : null
-  const ResultIcon = !result
-    ? CircleHelp
-    : result.blocked
-      ? ShieldCheck
-      : ShieldOff
+  const ResultIcon = !result ? CircleHelp : result.blocked ? ShieldCheck : ShieldOff
 
   function usePolicy() {
     applyPolicy(policy.id)
@@ -110,8 +104,8 @@ function PolicyPreview() {
         <p className="home-label">Policy preview</p>
         <h2>What would Aegis block?</h2>
         <p>
-          Try a preset and check a website. This preview runs in your browser.
-          Blocking starts when you turn it on in the app.
+          Try a preset and check a website. This preview runs in your browser. Blocking starts when
+          you turn it on in the app.
         </p>
         <label className="home-preset">
           <span>Choose a preset</span>
@@ -128,11 +122,7 @@ function PolicyPreview() {
           </select>
           <ChevronDown size={18} aria-hidden />
         </label>
-        <div
-          className="home-preset-details"
-          aria-live="polite"
-          aria-atomic="true"
-        >
+        <div className="home-preset-details" aria-live="polite" aria-atomic="true">
           <p>
             {services.length} services · {domains.length} domains · Strict mode{' '}
             {policy.strict ? 'on' : 'off'}
@@ -144,9 +134,7 @@ function PolicyPreview() {
               return (
                 <li key={category.id} data-selected={selected}>
                   <Icon size={15} aria-hidden />
-                  <span className="sr-only">
-                    {selected ? 'Selected' : 'Off'}{' '}
-                  </span>
+                  <span className="sr-only">{selected ? 'Selected' : 'Off'} </span>
                   {category.name}
                 </li>
               )
@@ -221,7 +209,8 @@ function PolicyPreview() {
             </p>
             {domain && (
               <p>
-                Desktop · {desktop.includes(domain) ? 'Exact block entry' : 'No exact entry'} for {domain}
+                Desktop · {desktop.includes(domain) ? 'Exact block entry' : 'No exact entry'} for{' '}
+                {domain}
               </p>
             )}
           </div>
@@ -229,9 +218,93 @@ function PolicyPreview() {
         <button className="home-button" type="button" onClick={usePolicy}>
           Review this policy <ArrowRight size={17} aria-hidden />
         </button>
-        <p className="home-note">
-          Replaces your dashboard preset and keeps your exceptions.
+        <p className="home-note">Replaces your dashboard preset and keeps your exceptions.</p>
+      </div>
+    </section>
+  )
+}
+
+function DayPreview() {
+  const [weekDay, setDay] = useState(1)
+  const [clock, setClock] = useState(600)
+  const plan = useMemo(() => createWeek(weekExamples['Work week']), [])
+  const { index, until } = dayTrace(plan, weekDay, clock)
+  const slot = plan.windows[index]
+  const policy = policies.find((p) => p.id === slot?.policyId)
+  const base = policy ? settingsForPolicy(policy, 'hosts') : defaultSettings()
+  const blocks = getActiveDomains(base.enabledCategories, base.strictMode)
+  const apps = ['ChatGPT', 'Cursor', 'Midjourney']
+  const hosts = ['chatgpt.com', 'cursor.com', 'midjourney.com']
+  return (
+    <section className="home-day home-wrap" aria-label="Example browser schedule">
+      <div>
+        <p className="home-label">Weekly schedules</p>
+        <h2>Give each tool its own hours.</h2>
+        <p>
+          Try Monday morning, then Saturday. See when your coding assistant would be available and
+          which sites would stay blocked.
         </p>
+        <div>
+          <Link to="/app/week" className="home-button">
+            Plan your week <ArrowRight size={16} />
+          </Link>
+          {import.meta.env.PROD && (
+            <a className="home-try" href="/Aegis-Planner.html" download="Aegis-Planner.html">
+              <Download size={16} />
+              Get the offline app
+            </a>
+          )}
+        </div>
+      </div>
+      <div className="home-clock">
+        <div role="group" aria-label="Example day">
+          {dayOrder.map((d) => (
+            <button
+              key={d}
+              onClick={() => setDay(d)}
+              aria-label={weekdays[d]}
+              aria-pressed={weekDay === d}
+            >
+              {weekdays[d].slice(0, 2)}
+            </button>
+          ))}
+        </div>
+        <div className="home-instant" aria-live="polite">
+          <span>{clockLabel(clock)}</span>
+          <div>
+            <b>{policy?.name ?? 'Normal hours'}</b>
+            <small>Until {until}</small>
+          </div>
+        </div>
+        <input
+          aria-label="Example time"
+          type="range"
+          min={0}
+          max={1439}
+          value={clock}
+          aria-valuetext={clockLabel(clock)}
+          onChange={(e) => setClock(Number(e.target.value))}
+        />
+        <div className="home-scale" aria-hidden="true">
+          {['00', '06', '12', '18', '24'].map((t) => (
+            <span key={t}>{t}</span>
+          ))}
+        </div>
+        <div className="home-verdicts">
+          {apps.map((app, i) => {
+            const blocked = isDomainBlocked(hosts[i], blocks).blocked
+            return (
+              <div key={app}>
+                <span>{app}</span>
+                <strong data-blocked={blocked}>
+                  {blocked ? <ShieldCheck size={14} /> : <Check size={14} />}
+                  {blocked ? 'Blocked' : 'Allowed'}
+                </strong>
+              </div>
+            )
+          })}
+        </div>
+        <p>Example only · Uses the Work week template and default rules.</p>
       </div>
     </section>
   )
@@ -269,8 +342,8 @@ export function Landing() {
                 <em>Your rules.</em>
               </h1>
               <p>
-                Choose which AI chatbots, search tools and generators to block
-                on your Mac, Windows PC or browser.
+                Choose which AI chatbots, search tools and generators to block on your Mac, Windows
+                PC or browser.
               </p>
               <div className="home-actions">
                 <Link to="/install" className="home-button">
@@ -287,8 +360,7 @@ export function Landing() {
         <section className="home-coverage" aria-label="Rule pack facts">
           <div className="home-wrap">
             <Link to="/catalog">
-              <strong>{serviceCount}</strong> AI services{' '}
-              <ArrowUpRight size={15} aria-hidden />
+              <strong>{serviceCount}</strong> AI services <ArrowUpRight size={15} aria-hidden />
             </Link>
             <span>
               <strong>{strictDomainCount}</strong> tracked domains
@@ -297,18 +369,16 @@ export function Landing() {
               <strong>{policies.length}</strong> policy presets
             </span>
             <Link to="/privacy">
-              <LockKeyhole size={20} aria-hidden /> No browsing history
-              collected <ArrowUpRight size={15} aria-hidden />
+              <LockKeyhole size={20} aria-hidden /> No browsing history collected{' '}
+              <ArrowUpRight size={15} aria-hidden />
             </Link>
           </div>
         </section>
 
         <PolicyPreview />
+        <DayPreview />
 
-        <section
-          className="home-platforms home-wrap"
-          aria-labelledby="home-platforms-title"
-        >
+        <section className="home-platforms home-wrap" aria-labelledby="home-platforms-title">
           <div>
             <p className="home-label">Installation</p>
             <h2 id="home-platforms-title">Where do you want to block AI?</h2>
@@ -342,8 +412,8 @@ export function Landing() {
               <p className="home-label">For your existing blocker</p>
               <h2 id="home-license-title">Lifetime rule downloads</h2>
               <p>
-                Get all five export formats and future rule pack updates for a
-                single payment of {priceDisplay}.
+                Get all five export formats and future rule pack updates for a single payment of{' '}
+                {priceDisplay}.
               </p>
             </div>
             <div className="home-license-actions">

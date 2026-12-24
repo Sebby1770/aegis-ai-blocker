@@ -8,15 +8,20 @@ rules affect them before changing a browser or computer.
 
 **[Start with guided setup](docs/guided-setup.md)** · [See the test results](docs/impact-review.md) · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
 
-**Try Aegis 2.8** · Open **Policy lab** in the dashboard or the
-[offline planner](docs/guided-setup.md#open-the-offline-planner). Start with the
-developer example, preview Focus and expand the OpenAI API row. Compare fixes
-before saving. A draft edit leaves installed rules alone.
+## Try Aegis 2.9 without a terminal
+
+Open the [offline app](docs/guided-setup.md#open-the-offline-planner) and choose
+**Week**. Pick Monday at 10:00, then Saturday at the same time. Try `cursor.com`
+and watch the matching rule change. Your installed settings stay untouched.
+[Transfer the week](docs/guided-setup.md#plan-your-week) when you are ready.
+
+- **Quick Find** · Press ⌘K or Ctrl+K in the dashboard to jump to a tool, search the catalog or preview a website.
+- **Week planner** · Try three templates, review overnight windows and compare site checks across the week. Keep the file offline or [save a copy to an account](docs/backend-pilot.md#week-plans).
 
 - [Policy lab](docs/guided-setup.md#check-a-list-of-sites) · Paste or import up to 500 sites and compare three apps and four rule files. Export counts without private site names.
-- [Browser extension](extension/README.md#weekly-schedule) · Plan up to eight policy windows, including overnight periods, and inspect a site across the week.
-- [Mac and Windows](desktop/README.md) · Compare the draft with installed entries and other hosts file mappings. Preview fixes before reviewing installation.
-- [iPhone and iPad](ios/README.md) · Save ten policies locally and review the changes before switching. Applying rules to Safari requires a signed developer build.
+- [Browser extension](extension/README.md#weekly-schedule) · Review a week file before activating it. Save up to eight focus routines and watch the session countdown.
+- [Mac and Windows](desktop/README.md) · Review installed entries, switch drafts and inspect up to 20 recent edits. Preview fixes before approving installation.
+- [iPhone and iPad](ios/README.md) · Import up to 500 sites in Policy Lab, compare presets and review proposed exceptions before saving. Applying rules to Safari requires a signed developer build.
 - [File verification](docs/policy-history.md#verify-multiple-files) · Identify matching files even after renaming. Compare account checksums while keeping file contents local.
 
 The Focus example shows why checking matters. A Chromium rule for `openai.com`
@@ -57,7 +62,7 @@ and batch domain checks, and JSON policy backup/restore with an import preview.
 **Library** keeps the last ten named policies in this browser. Selecting **Account**
 and saving explicitly stores a separate copy, including domain exceptions, in
 Supabase. Review changes before restoring or delete a saved copy at any time.
-Before deploying the new API, validate the December history, payment and pilot
+Before deploying the new API, validate the December history, payment, optional schedule and pilot
 migrations in staging. Follow the [deployment order](docs/backend-pilot.md).
 The optional single-account browser pilot is disabled by default.
 
