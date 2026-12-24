@@ -17,7 +17,6 @@ and watch the matching rule change. Your installed settings stay untouched.
 
 - **Quick Find** · Press ⌘K or Ctrl+K in the dashboard to jump to a tool, search the catalog or preview a website.
 - **Week planner** · Try three templates, review overnight windows and compare site checks across the week. Keep the file offline or [save a copy to an account](docs/backend-pilot.md#week-plans).
-
 - [Policy lab](docs/guided-setup.md#check-a-list-of-sites) · Paste or import up to 500 sites and compare three apps and four rule files. Export counts without private site names.
 - [Browser extension](extension/README.md#weekly-schedule) · Review a week file before activating it. Save up to eight focus routines and watch the session countdown.
 - [Mac and Windows](desktop/README.md) · Review installed entries, switch drafts and inspect up to 20 recent edits. Preview fixes before approving installation.

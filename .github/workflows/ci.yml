@@ -43,8 +43,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Install Chromium test runtime
-        run: npx playwright install --with-deps chromium
+      - name: Install browser test runtimes
+        run: npx playwright install --with-deps chromium firefox webkit
 
       - name: Check Chromium enforcement, private workspaces and pilot UI
         run: |
@@ -55,6 +55,8 @@ jobs:
           npm run test:devices
           npm run test:lab
           npm run test:week
+          npm run test:week -- firefox
+          npm run test:week -- webkit
           npm run test:portable
           npm run test:library
           npm run test:access

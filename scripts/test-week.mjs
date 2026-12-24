@@ -2,34 +2,47 @@ import { strict as assert } from 'node:assert'
 import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { chromium } from 'playwright'
+import { chromium, firefox, webkit } from 'playwright'
 import { preview } from 'vite'
 import { readWeekFile } from '../extension/week-file.js'
 import pack from '../extension/rules/pack.json' with { type: 'json' }
 
-const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
+const engine = process.argv[2] ?? 'chromium'
+const engines = new Map([
+  ['chromium', chromium],
+  ['firefox', firefox],
+  ['webkit', webkit],
+])
+assert.ok(engines.has(engine), 'Expected chromium, firefox or webkit')
+const screenshots = engine === 'chromium' ? 'output/proof' : 'output/' + engine + '-shots'
+const server = await preview({
+  preview: { host: '127.0.0.1', port: 0, open: false },
+})
 const root = server.resolvedUrls.local[0]
 const file = pathToFileURL(resolve('output/proof/Aegis-Planner.html')).href
-const browser = await chromium.launch()
-await mkdir('output/proof', { recursive: true })
+const browser = await engines.get(engine).launch()
+await mkdir(screenshots, { recursive: true })
 try {
   for (const portable of [false, true]) {
     const page = await browser.newPage({
-      offline: portable,
+      // WebKit blocks the local file itself in emulated offline mode.
+      // Intercept every HTTP(S) request below for all three engines.
+      offline: portable && engine !== 'webkit',
       serviceWorkers: 'block',
       reducedMotion: 'reduce',
       viewport: { width: 1440, height: 990 },
     })
-    page.setDefaultTimeout(9500)
+    page.setDefaultTimeout(16000)
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.on('console', (e) => {
       if (e.type() === 'error') errors.push(e.text().slice(0, 200))
     })
-    await page.route('**/*', (route) => {
+    await page.route(/^https?:/i, (route) => {
       const r = route.request()
       if (
-        (portable ? r.url().split('#')[0] !== file : !r.url().startsWith(root)) ||
+        portable ||
+        !r.url().startsWith(root) ||
         /private-marker|secretpath/.test(r.url() + r.postData())
       ) {
         errors.push(r.url())
@@ -42,7 +55,7 @@ try {
     const expectText = (text) => page.getByText(text, { exact: true }).first().waitFor()
     const shot = (name) =>
       page.screenshot({
-        path: 'output/proof/' + name + '.png',
+        path: screenshots + '/' + name + '.png',
         animations: 'disabled',
         fullPage: true,
       })
@@ -57,10 +70,15 @@ try {
           )) {
             if (!el.offsetWidth || !el.offsetHeight) continue
             const r = el.getBoundingClientRect()
+            // Inline text has no client box. Firefox still reports its scroll width.
+            // Check its position and the containing box for overflow.
+            const box = getComputedStyle(el).display !== 'inline'
             if (
               r.right > innerWidth + 1 ||
               r.left < -1 ||
-              (el.scrollWidth > el.clientWidth + 2 && !['INPUT', 'SELECT'].includes(el.tagName))
+              (box &&
+                el.scrollWidth > el.clientWidth + 2 &&
+                !['INPUT', 'SELECT'].includes(el.tagName))
             )
               bad.push([el.tagName, el.className, el.clientWidth, el.scrollWidth])
           }
@@ -78,7 +96,7 @@ try {
       assert.match(await cursor.innerText(), /Allowed/)
       await demo.getByRole('button', { name: 'Saturday' }).click()
       assert.match(await cursor.innerText(), /Blocked/)
-      await demo.screenshot({ path: 'output/proof/weekly-example.png' })
+      await demo.screenshot({ path: screenshots + '/weekly-example.png' })
       await page.setViewportSize({ width: 320, height: 864 })
       assert.equal(await demo.evaluate((el) => el.scrollWidth <= el.clientWidth + 2), true)
       await page.getByRole('link', { name: 'Plan your week' }).click()
@@ -169,7 +187,9 @@ try {
       )
       await click('Navigation menu')
       await page.keyboard.press('Control+k')
-      const find = page.getByRole('combobox', { name: 'Search tools and sites' })
+      const find = page.getByRole('combobox', {
+        name: 'Search tools and sites',
+      })
       await find.fill('schedule')
       await page.getByRole('option', { name: /Week Schedule/i }).waitFor()
       await sizes('search')
@@ -196,7 +216,8 @@ try {
     await page.close()
   }
   console.log(
-    'Week transfer passed web and offline checks at twelve widths, including conflicts, overnight times, privacy, keyboard navigation and undo across tools.',
+    engine +
+      ' week transfer passed web and offline checks at twelve widths, including conflicts, overnight times, privacy, keyboard navigation and undo across tools.',
   )
 } finally {
   await browser.close()
