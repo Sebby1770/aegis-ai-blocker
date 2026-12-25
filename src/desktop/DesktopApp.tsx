@@ -3,37 +3,28 @@ import {
   Activity,
   AlertTriangle,
   ArrowRight,
-  BookOpen,
   BookMarked,
   FileDown,
   Redo2,
   Route,
   Undo2,
-  BriefcaseBusiness,
-  Check,
   ChevronRight,
   CircleCheck,
   CircleHelp,
   CirclePower,
-  Crosshair,
   ClipboardCheck,
   History,
-  GraduationCap,
   Info,
   ListFilter,
   LoaderCircle,
   LockKeyhole,
   Monitor,
-  Palette,
   Plus,
   RefreshCw,
-  Search,
   ScanSearch,
   Shield,
   ShieldCheck,
   ShieldMinus,
-  SlidersHorizontal,
-  UsersRound,
   X,
 } from 'lucide-react'
 import { rulePack, toValidDomain } from '../lib/blocklists'
@@ -45,22 +36,16 @@ import {
   redoRules,
 } from '../lib/rules-history'
 import { GuidedSetup } from './GuidedSetup'
-import {
-  chooseDesktopPreset,
-  desktopPolicies as options,
-  maxDesktopExceptions,
-} from './setup'
+import { ProtectionHome } from './ProtectionHome'
+import { moveToDraft } from './draft-switch'
+import { desktopPolicies as options, maxDesktopExceptions } from './setup'
 
 import {
   loadSettings,
   serializeSettings,
   type RulesSettings,
 } from '../lib/rules-storage'
-import {
-  checkDesktopDomain,
-  compareDesktopRules,
-  desktopPolicyId,
-} from './desktop-rules'
+import { compareDesktopRules, desktopPolicyId } from './desktop-rules'
 import { compileImpact } from '../lib/impact'
 import { MAX_DESKTOP_ENTRIES } from './import-policy'
 import { Checks } from './Checks'
@@ -93,17 +78,8 @@ const views = [
   { id: 'help', label: 'Setup & help', Icon: CircleHelp },
 ] as const
 type View = (typeof views)[number]['id']
-type Review = 'apply' | 'undo' | 'repair'
-type Operation = Review | 'disable' | 'check' | 'receipt'
-const icons: Record<string, typeof Shield> = {
-  'strict-no-ai': LockKeyhole,
-  focus: Crosshair,
-  'child-safe': UsersRound,
-  'school-exam': GraduationCap,
-  workplace: BriefcaseBusiness,
-  'creative-allowed': Palette,
-  'research-no-chat': BookOpen,
-}
+type Review = 'apply' | 'undo' | 'repair' | 'disable'
+type Operation = Review | 'check' | 'receipt'
 function readPreferences() {
   const saved = loadSettings(() => localStorage.getItem(storageKey))
   return { ...saved, activePolicyId: matchPolicyId(saved) }
@@ -143,7 +119,6 @@ export function DesktopApp() {
       )
     },
   )
-  const [query, setQuery] = useState('chatgpt.com')
   const [drafts, setDrafts] = useState({ allow: '', block: '' })
   const impact = useMemo(() => compileImpact(settings), [settings])
   const selectedDomains = useMemo(() => [...impact.desktop], [impact])
@@ -176,7 +151,15 @@ export function DesktopApp() {
       ? compareDesktopRules(known.domains, receipt.previous)
       : null
   const reviewed =
-    review === 'undo' ? undoChanges : review === 'repair' ? repair : changes
+    review === 'undo'
+      ? undoChanges
+      : review === 'repair'
+        ? repair
+        : review === 'disable'
+          ? known?.enabled
+            ? compareDesktopRules(known.domains, [])
+            : null
+          : changes
   const reading =
     (!!bridge && !at) || operation === 'check' || operation === 'receipt'
   const busy = operation !== null || reading
@@ -187,7 +170,6 @@ export function DesktopApp() {
   const selectedPolicy = options.find(({ id }) => id === selectedId)
   const exceptionCount =
     settings.allowDomains.length + settings.blockDomains.length
-  const test = checkDesktopDomain(query, known?.domains ?? [])
   const applyLabel = known?.enabled ? 'Apply changes' : 'Turn protection on'
   const canApply = Boolean(
     known?.revision &&
@@ -265,6 +247,7 @@ export function DesktopApp() {
       }
       if (!known?.revision || (kind === 'apply' && !canApply)) return
       if (kind === 'undo' && !undoChanges) return
+      if (kind === 'disable' && !known.enabled) return
       if (kind === 'repair' && (!canRepair || !receipt?.installed)) return
       const expected =
         kind === 'apply'
@@ -309,10 +292,6 @@ export function DesktopApp() {
     } finally {
       setOperation(null)
     }
-  }
-
-  function choosePolicy(id: string) {
-    setSettings((current) => chooseDesktopPreset(current, id))
   }
 
   function addException(kind: 'allow' | 'block') {
@@ -364,7 +343,6 @@ export function DesktopApp() {
 
   function navigate(next: View, sites = false, inspect: string[] = []) {
     setInitialSites(inspect)
-    if (next !== 'protection') setQuery(test.domain)
     if (next !== 'diagnostics') setNames([])
     setStartWithSites(sites)
     setView(next)
@@ -519,6 +497,7 @@ export function DesktopApp() {
           </p>
         )}
         {conflicts > 0 &&
+          view !== 'protection' &&
           view !== 'checks' &&
           view !== 'help' &&
           view !== 'guided' && (
@@ -531,90 +510,94 @@ export function DesktopApp() {
               </button>
             </p>
           )}
-        {view !== 'help' && view !== 'guided' && view !== 'inspect' && (
-          <section
-            aria-label="Protection status"
-            className={`protection ${repair ? 'unexpected' : known?.enabled ? 'on' : ''}`}
-          >
-            <div className="status-content">
-              <span className="status-icon">
-                <Icon size={32} className={busy ? 'spin' : ''} />
-              </span>
-              <div aria-live="polite">
-                <h2>{statusTitle}</h2>
-                <p>
-                  {busy
-                    ? reading
-                      ? 'Reading installed rules.'
-                      : 'Waiting for administrator approval.'
-                    : !known
-                      ? 'Check status before changing rules.'
-                      : repair
-                        ? view === 'diagnostics'
-                          ? 'Undo paused to protect newer changes.'
-                          : `${repair.added.length} missing · ${repair.removed.length} unexpected · ${known.domains.length} installed`
-                        : known.enabled
-                          ? `${known.domains.length} hostname rules installed${pending ? ' · Draft differs' : ''}`
-                          : 'The draft has no effect until you turn protection on.'}
-                </p>
+        {view !== 'protection' &&
+          view !== 'help' &&
+          view !== 'guided' &&
+          view !== 'inspect' && (
+            <section
+              aria-label="Protection status"
+              className={`protection ${repair ? 'unexpected' : known?.enabled ? 'on' : ''}`}
+            >
+              <div className="status-content">
+                <span className="status-icon">
+                  <Icon size={32} className={busy ? 'spin' : ''} />
+                </span>
+                <div aria-live="polite">
+                  <h2>{statusTitle}</h2>
+                  <p>
+                    {busy
+                      ? reading
+                        ? 'Reading installed rules.'
+                        : 'Waiting for administrator approval.'
+                      : !known
+                        ? 'Check status before changing rules.'
+                        : repair
+                          ? view === 'diagnostics'
+                            ? 'Undo paused to protect newer changes.'
+                            : `${repair.added.length} missing · ${repair.removed.length} unexpected · ${known.domains.length} installed`
+                          : known.enabled
+                            ? `${known.domains.length} hostname rules installed${pending ? ' · Draft differs' : ''}`
+                            : 'The draft has no effect until you turn protection on.'}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="actions">
-              {known &&
-                (!known.enabled || (pending && selectedDomains.length > 0)) && (
+              <div className="actions">
+                {known &&
+                  (!known.enabled ||
+                    (pending && selectedDomains.length > 0)) && (
+                    <button
+                      className="primary"
+                      disabled={!canApply}
+                      onClick={() => setReview('apply')}
+                    >
+                      <CirclePower size={17} />
+                      {applyLabel}
+                    </button>
+                  )}
+                {known && !known.enabled && (
                   <button
-                    className="primary"
-                    disabled={!canApply}
-                    onClick={() => setReview('apply')}
+                    className="subtle"
+                    disabled={busy}
+                    onClick={() => navigate('guided')}
                   >
-                    <CirclePower size={17} />
-                    {applyLabel}
+                    Set up step by step <ChevronRight size={13} />
                   </button>
                 )}
-              {known && !known.enabled && (
-                <button
-                  className="subtle"
-                  disabled={busy}
-                  onClick={() => navigate('guided')}
-                >
-                  Set up step by step <ChevronRight size={13} />
-                </button>
-              )}
-              {known?.enabled && (
-                <button
-                  className={
-                    pending && selectedDomains.length ? 'subtle' : 'primary'
-                  }
-                  disabled={busy}
-                  onClick={() => void action('disable')}
-                >
-                  {(!pending || !selectedDomains.length) && (
-                    <CirclePower size={17} />
-                  )}
-                  Turn off protection
-                </button>
-              )}
-            </div>
-            <div className="permission">
-              <LockKeyhole size={13} />
-              <span>Changes need administrator approval.</span>
-              {known && at && (
-                <span className="last-read">
-                  Checked {at.toLocaleTimeString()}
-                </span>
-              )}
-              {view !== 'diagnostics' && (
-                <button
-                  className="inspect-link"
-                  onClick={() => navigate('diagnostics')}
-                >
-                  {repair ? 'Inspect changes' : 'View diagnostics'}{' '}
-                  <ChevronRight size={13} />
-                </button>
-              )}
-            </div>
-          </section>
-        )}
+                {known?.enabled && (
+                  <button
+                    className={
+                      pending && selectedDomains.length ? 'subtle' : 'primary'
+                    }
+                    disabled={busy}
+                    onClick={() => setReview('disable')}
+                  >
+                    {(!pending || !selectedDomains.length) && (
+                      <CirclePower size={17} />
+                    )}
+                    Turn off protection
+                  </button>
+                )}
+              </div>
+              <div className="permission">
+                <LockKeyhole size={13} />
+                <span>Changes need administrator approval.</span>
+                {known && at && (
+                  <span className="last-read">
+                    Checked {at.toLocaleTimeString()}
+                  </span>
+                )}
+                {view !== 'diagnostics' && (
+                  <button
+                    className="inspect-link"
+                    onClick={() => navigate('diagnostics')}
+                  >
+                    {repair ? 'Inspect changes' : 'View diagnostics'}{' '}
+                    <ChevronRight size={13} />
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
 
         <div className="view" key={view}>
           {view === 'guided' && (
@@ -670,142 +653,37 @@ export function DesktopApp() {
             />
           )}
           {view === 'protection' && (
-            <div className="workspace">
-              <section className="panel policies">
-                <div className="policy-head">
-                  <h2>Choose a policy</h2>
-                  <button
-                    className="review-button"
-                    disabled={busy}
-                    onClick={() => setCustomizing(true)}
-                  >
-                    <SlidersHorizontal size={14} /> Customize
-                  </button>
-                </div>
-                <div role="group" aria-label="Protection policy">
-                  {options.map((policy) => {
-                    const PolicyIcon = icons[policy.id] ?? SlidersHorizontal
-                    const selected = selectedId === policy.id
-                    return (
-                      <button
-                        key={policy.id}
-                        aria-pressed={selected}
-                        disabled={busy}
-                        onClick={() => choosePolicy(policy.id)}
-                        title={policy.tagline}
-                      >
-                        <PolicyIcon size={17} />
-                        <span>{policy.name}</span>
-                        <span className="radio">
-                          {selected && <Check size={12} strokeWidth={3} />}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </section>
-
-              <div className="tools">
-                <section className="panel preview">
-                  <div className="draft-title">
-                    <h2>Current draft</h2>
-                    <button
-                      className="review-button"
-                      onClick={() => navigate('library')}
-                    >
-                      <BookMarked size={15} /> Save or switch
-                    </button>
-                  </div>
-                  <strong key={selectedDomains.length}>
-                    {selectedDomains.length}
-                    <span>hostnames selected</span>
-                  </strong>
-                  <p>
-                    {selectedPolicy?.tagline ??
-                      'Custom policy · Your own category choices'}
-                  </p>
-                  {changes && (
-                    <div className="diff">
-                      {pending ? (
-                        <>
-                          <span>{changes.added.length} to add</span>
-                          <span>{changes.removed.length} to remove</span>
-                        </>
-                      ) : (
-                        <span>Matches installed rules</span>
-                      )}
-                    </div>
-                  )}
-                  {reviewButton}
-                  <button
-                    className="review-button"
-                    onClick={() => navigate('checks')}
-                  >
-                    {checks.length
-                      ? checks.length + ' policy checks'
-                      : 'Add a must-work site'}{' '}
-                    <ClipboardCheck size={15} />
-                  </button>
-                </section>
-                <section className="panel checker">
-                  <h2>Check a website</h2>
-                  <label className="search-box">
-                    <Search size={16} />
-                    <input
-                      type="search"
-                      aria-label="Website to check"
-                      value={query}
-                      maxLength={2048}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder="example.com"
-                    />
-                  </label>
-                  <div role="status">
-                    {!test.valid ? (
-                      <p>Enter a valid website address.</p>
-                    ) : (
-                      <>
-                        <div className="check-row">
-                          Installed{' '}
-                          <strong>
-                            {busy
-                              ? 'Checking…'
-                              : !known
-                                ? 'Unknown'
-                                : test.blocked
-                                  ? 'Blocked'
-                                  : 'No block'}
-                          </strong>
-                        </div>
-                        <div className="check-row">
-                          Current draft{' '}
-                          <strong>
-                            {selectedDomains.includes(test.domain)
-                              ? 'Blocked'
-                              : 'No block'}
-                          </strong>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <div className="si-launch">
-                    <small>Exact Aegis entries only</small>
-                    <button
-                      className="review-button"
-                      onClick={() =>
-                        navigate(
-                          'inspect',
-                          false,
-                          test.valid ? [test.domain] : [],
-                        )
-                      }
-                    >
-                      Inspect sites <ArrowRight size={14} />
-                    </button>
-                  </div>
-                </section>
-              </div>
-            </div>
+            <ProtectionHome
+              history={history}
+              status={known}
+              statusTitle={statusTitle}
+              at={at}
+              busy={busy}
+              reading={reading}
+              installation={installation}
+              impact={impact}
+              changes={changes}
+              checks={checks.length}
+              conflicts={conflicts}
+              installedConflicts={comparison.installedConflicts}
+              canApply={canApply}
+              canRepair={canRepair}
+              navigate={navigate}
+              review={setReview}
+              refresh={() => void action('check')}
+              customize={() => setCustomizing(true)}
+              change={({ offset, settings: next }) => {
+                if (offset) {
+                  setHistory((current) => moveToDraft(current, offset))
+                  setError('')
+                } else setSettings(next)
+                setMessage('Draft changed. Installed rules are unchanged.')
+              }}
+              forget={() => {
+                setHistory(createRulesHistory(settings))
+                setMessage('Edit history cleared.')
+              }}
+            />
           )}
 
           {view === 'checks' && (
@@ -926,7 +804,7 @@ export function DesktopApp() {
                 <button
                   className="primary"
                   disabled={busy || !known?.enabled}
-                  onClick={() => void action('disable')}
+                  onClick={() => setReview('disable')}
                 >
                   Remove protection
                 </button>
@@ -1086,7 +964,7 @@ export function DesktopApp() {
                 <button
                   className="primary"
                   disabled={busy}
-                  onClick={() => void action('disable')}
+                  onClick={() => setReview('disable')}
                 >
                   Turn off protection
                 </button>
@@ -1112,25 +990,24 @@ export function DesktopApp() {
           changes={reviewed}
           restoring={review === 'undo'}
           repairing={review === 'repair'}
+          removing={review === 'disable'}
           applyLabel={
-            review === 'repair'
-              ? receipt?.installed?.length
-                ? 'Restore confirmed rules'
-                : 'Restore protection off'
-              : review === 'undo'
-                ? 'Restore previous rules'
-                : applyLabel
+            review === 'disable'
+              ? 'Remove installed rules'
+              : review === 'repair'
+                ? receipt?.installed?.length
+                  ? 'Restore confirmed rules'
+                  : 'Restore protection off'
+                : review === 'undo'
+                  ? 'Restore previous rules'
+                  : applyLabel
           }
           onApply={
-            review === 'undo'
-              ? () => void action('undo')
-              : review === 'repair'
-                ? canRepair
-                  ? () => void action('repair')
-                  : undefined
-                : canApply
-                  ? () => void action('apply')
-                  : undefined
+            busy ||
+            (review === 'repair' && !canRepair) ||
+            (review === 'apply' && !canApply)
+              ? undefined
+              : () => void action(review)
           }
           onClose={() => setReview(null)}
         />

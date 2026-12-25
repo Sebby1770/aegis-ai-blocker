@@ -99,6 +99,7 @@
 
 .portable-nav:not([hidden]) {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 20px;
   margin-top: 16px;
@@ -120,7 +121,7 @@
 
 @media (max-width: 450px) {
   .portable-nav:not([hidden]) {
-    gap: 14px;
+    gap: 10px;
   }
   .portable-nav button {
     font-size: 13px;

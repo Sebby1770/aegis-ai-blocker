@@ -3,6 +3,7 @@ import {
   scheduleWindow, suggestWindow, weekdays, weekSegments,
 } from './schedule.js'
 import { inspectPolicy } from './enforce.js'
+import { MAX_WEEK_BYTES, readWeekFile, writeWeekFile } from './week-file.js'
 
 const el = id => document.getElementById('weekly-' + id)
 const when = time => new Date(time).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
@@ -16,6 +17,9 @@ const sampleWeek = [
 ]
 let pack, base, revision, signature, initial, draft, selected, locked, saved, checking
 let busy = false
+let reading = false, incoming = null
+const fileHint = 'Transfer hours and presets only. Site names stay here.'
+const changed = () => JSON.stringify(initial) !== JSON.stringify(draft)
 
 function element(tag, text = '') {
   const node = document.createElement(tag)
@@ -177,8 +181,10 @@ export function weekConflict(host, key) {
 }
 
 function preview() {
-  const dirty = JSON.stringify(initial) !== JSON.stringify(draft)
-  const readonly = busy || locked
+  const dirty = changed()
+  const readonly = busy || locked || reading || !el('file-actions').hidden
+  el('open').disabled = el('input').disabled = busy || locked || reading
+  el('export').disabled = true
   el('example').hidden = !!saved || !el('forget').hidden || dirty ||
     !sampleWeek.every(window => pack.policies.some(policy => policy.id === window.policyId))
   el('example').disabled = readonly
@@ -234,6 +240,7 @@ function preview() {
     const conflict = normal.conflicts[0] || week[issue]?.conflicts[0]
     if (conflict) throw new Error((normal.conflicts.length ? 'Normal policy' : 'Window ' + (issue + 1)) +
       ' · ' + conflict.host + (conflict.key === 'mustWork' ? ' must keep working.' : ' must stay blocked.'))
+    el('export').disabled = readonly
     el('save').disabled = readonly || checking || !revision
     return plan
   } catch (error) {
@@ -262,7 +269,78 @@ async function save(raw) {
   }
 }
 
-el('editor').addEventListener('input', edit)
+// A week file is an editor draft only. It never writes a normal policy,
+// exceptions, site checks, alarms or dynamic rules.
+function fileStatus(message = fileHint) {
+  incoming = null
+  el('file-status').textContent = message
+  el('file-actions').hidden = true
+}
+function loadFile(plan) {
+  draft = plan.windows
+  fileStatus('Week loaded for review. Check each window below. Browser rules are unchanged.')
+  el('feedback').textContent = ''
+  select(0, true)
+}
+el('open').onclick = () => el('input').click()
+el('input').onchange = async event => {
+  const file = event.target.files[0]
+  event.target.value = ''
+  if (!file || reading || busy || locked) return
+  const original = signature
+  reading = true
+  fileStatus('Reading the week on this device…')
+  preview()
+  try {
+    if (file.size > MAX_WEEK_BYTES) throw new Error('Choose a week file up to 8 KiB.')
+    const bytes = await file.arrayBuffer()
+    if (locked || signature !== original) throw new Error('The schedule changed. Open the file again.')
+    const week = readWeekFile(new TextDecoder('utf-8', { fatal: true }).decode(bytes), pack)
+    if (changed() && JSON.stringify(week.windows) !== JSON.stringify(draft)) {
+      incoming = week
+      el('file-status').textContent = 'Replace your unsaved hours with this file for review?'
+      el('file-actions').hidden = el('replace').hidden = false
+      el('continue').focus()
+    } else loadFile(week)
+  } catch (error) {
+    const message = error instanceof TypeError ? 'Choose a readable UTF-8 week file.' : error.message
+    fileStatus('Week not loaded. ' + message)
+    el('replace').hidden = true
+    el('file-actions').hidden = locked
+  } finally {
+    reading = false
+    preview()
+  }
+}
+el('replace').onclick = () => {
+  if (incoming && !locked) loadFile(incoming)
+}
+el('continue').onclick = () => {
+  fileStatus()
+  preview()
+  el('open').focus()
+}
+el('export').onclick = () => {
+  const plan = preview()
+  if (!plan || el('export').disabled) return
+  try {
+    const file = new Blob([writeWeekFile(plan, pack)], { type: 'application/json' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file)
+    link.download = 'aegis-week.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    fileStatus('Week file prepared from the editor. Browser rules are unchanged.')
+  } catch {
+    fileStatus('Could not prepare the file. Review the hours and try again.')
+  }
+}
+el('editor').addEventListener('input', event => {
+  if (event.target !== el('input')) {
+    fileStatus()
+    edit()
+  }
+})
 el('editor').onsubmit = event => {
   event.preventDefault()
   const plan = preview()
@@ -346,6 +424,7 @@ export function renderSchedule(activePack, selection, stored, pending, failed) {
   document.getElementById('schedule-import').hidden = !saved
   document.getElementById('policy-file').disabled = !!saved || locked
   const next = JSON.stringify([pack.version, plan, template, invalid])
+  if (signature !== next || locked) fileStatus()
   if (signature !== next) {
     signature = next
     el('policy').replaceChildren(...pack.policies.map(policy => new Option(policy.name, policy.id)))

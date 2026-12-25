@@ -8,6 +8,9 @@ import {
   LayoutDashboard,
   ScanSearch,
   Columns3,
+  CalendarDays,
+  Menu,
+  X,
   FlaskConical,
   MonitorSmartphone,
   Route,
@@ -28,11 +31,13 @@ import { useSaas } from '../lib/saas-context'
 import { usePathname } from '../router'
 import { Link } from './Link'
 import './dashboard.css'
+import { QuickFind } from './QuickFind'
 
 const navItems = [
   { to: '/app', label: 'Overview', Icon: LayoutDashboard },
   { to: '/app/setup', label: 'Setup', Icon: Route },
   { to: '/app/planner', label: 'Planner', Icon: Columns3 },
+  { to: '/app/week', label: 'Week', Icon: CalendarDays },
   { to: '/app/lab', label: 'Policy lab', Icon: FlaskConical },
   { to: '/app/devices', label: 'Devices', Icon: MonitorSmartphone },
   { to: '/app/impact', label: 'Impact', Icon: ScanSearch },
@@ -53,6 +58,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     useSaas()
   const rules = useRules()
   const { activeDomains, activeAllowed, exportFormat } = rules
+  const [menuOpen, setMenuOpen] = useState(false)
+  useEffect(() => {
+    const close = () => setMenuOpen(false)
+    window.addEventListener('popstate', close)
+    return () => window.removeEventListener('popstate', close)
+  }, [])
   const [online, setOnline] = useState(navigator.onLine)
 
   useEffect(() => {
@@ -139,10 +150,27 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </Link>
 
-        <nav className="nav-list" data-pilot={navItems.some((item) => item.to === '/app/pilot')} aria-label="Dashboard pages">
+        <QuickFind pages={navItems} />
+        <button
+          className="qf-menu"
+          aria-label="Navigation menu"
+          aria-expanded={menuOpen}
+          aria-controls="dashboard-links"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          {menuOpen ? <X size={21} /> : <Menu size={21} />}
+        </button>
+        <nav
+          id="dashboard-links"
+          data-open={menuOpen}
+          className="nav-list"
+          data-pilot={navItems.some((item) => item.to === '/app/pilot')}
+          aria-label="Dashboard pages"
+        >
           {navItems.map(({ to, label, Icon }) => (
             <Link
               key={to}
+              onNavigate={() => setMenuOpen(false)}
               to={to}
               aria-current={pathname === to ? 'page' : undefined}
               className={`nav-item ${pathname === to ? 'active' : ''}`}

@@ -36,19 +36,24 @@ results. Keep the original JSON files alongside it to inspect each observation.
 The pilot screenshot uses a synthetic account. No customer results are implied.
 
 To regenerate locally, use a clean checkout with no production environment
-variables. Install dependencies and Chromium before disconnecting. The remaining
+variables. Install dependencies and the three browser engines before disconnecting. The remaining
 checks use local build output, disposable browser profiles and loopback traffic.
 
 ```sh
 npm ci
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run verify
 npm run test:workspace
 npm run test:guided
 npm run test:planner
 npm run test:devices
+npm run test:lab
+npm run test:week
+npm run test:week -- firefox
+npm run test:week -- webkit
 npm run test:portable
 npm run test:library
+npm run test:access
 npm run test:offline
 npm run test:chromium
 npm run test:pilot-ui

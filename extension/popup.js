@@ -38,6 +38,16 @@ function mutate(operation) {
   return result
 }
 
+byId('policy-jump').onclick = () => {
+  byId('modes-heading').scrollIntoView({ block: 'start' })
+  const current = modesEl.querySelector('[aria-pressed=true]') ?? modesEl.firstElementChild
+  current?.focus({ preventScroll: true })
+}
+byId('policy-top').onclick = () => {
+  window.scrollTo(0, 0)
+  byId('protection').focus({ preventScroll: true })
+}
+
 function renderModes(pack, state) {
   const signature = JSON.stringify([pack.policies, state.activePolicyId])
   if (modeSignature === signature) return
@@ -156,7 +166,7 @@ async function render() {
   try {
     const [pack, stored, { accessPass }, pilot] = await Promise.all([
       loadActivePack(chrome),
-      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null, weeklyTemplate: null, focusSession: null, passEndsAt: null }),
+      chrome.storage.local.get({ ...DEFAULT_STATE, enforcementStatus: '', enforcementError: '', appliedState: null, blockedCount: 0, packVersion: '', packCheckedAt: '', refreshStatus: '', previousState: null, receipt: null, focusSchedule: null, weeklyTemplate: null, focusSession: null, focusRoutines: null, passEndsAt: null }),
       chrome.storage.session.get({ accessPass: null }),
       pilotConnected().catch(() => true),
     ])
@@ -177,6 +187,8 @@ async function render() {
     renderModes(pack, base)
     const hasPass = !!accessPass || !!stored.passEndsAt
     for (const button of modesEl.children) button.disabled = !!stored.focusSession || hasPass
+    byId('policy-jump').hidden = !!stored.focusSession || hasPass
+    byId('local-label').hidden = !byId('policy-jump').hidden
     byId('session').hidden = hasPass
     byId('pass-import').hidden = !hasPass
     byId('session-import').hidden = !stored.focusSession

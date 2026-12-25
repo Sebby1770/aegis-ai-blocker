@@ -50,6 +50,7 @@ try {
   }
   await mkdir('output/playwright', { recursive: true })
   const initial = await preferences()
+  await shot('first-run')
   await button('Set up step by step').click()
   const choose = (name) =>
     page.locator('.setup-goals button').filter({ hasText: name }).click()
@@ -129,6 +130,12 @@ try {
   assert.deepEqual(await preferences(), prepared)
   await button('Undo draft edit').click()
   await button('Focus').click()
+  await page.getByRole('heading', { name: 'Review “Focus”' }).waitFor()
+  assert.deepEqual(await preferences(), initial)
+  await button('Cancel').click()
+  assert.ok(await button('Redo draft edit').isEnabled())
+  await button('Focus').click()
+  await button('Use as draft').click()
   assert.ok(await button('Redo draft edit').isDisabled())
   await button('Customize').click()
   const categories = page.getByRole('dialog')
@@ -163,6 +170,27 @@ try {
   await page.getByLabel('Hostname to test').fill('https://chatgpt.com/private')
   await button('Add check').click()
   assert.ok(await button('Turn protection on').isDisabled())
+  await button('Protection').click()
+  const beforeFix = await preferences()
+  await button('Preview fixes').click()
+  await page
+    .getByRole('dialog')
+    .getByText(/Allow exceptions · 1 added/)
+    .click()
+  await page
+    .getByRole('dialog')
+    .locator('details[open] li').filter({ hasText: /chatgpt\.com$/ })
+    .waitFor()
+  assert.deepEqual(await preferences(), beforeFix)
+  await button('Use as draft').click()
+  assert.deepEqual((await preferences()).allowDomains, ['chatgpt.com'])
+  assert.equal(
+    (await page.evaluate(() => window.aegisDesktop.getStatus())).enabled,
+    false,
+  )
+  await button('Undo draft edit').click()
+  assert.deepEqual(await preferences(), beforeFix)
+  await button('Policy checks').click()
   const picker = page.locator('input[type=file]')
   const upload = async (buffer) =>
     picker.setInputFiles({
@@ -311,6 +339,19 @@ try {
     ),
     file.settings,
   )
+  await button('Protection').click()
+  await button('Saved').click()
+  await button('Review Work').click()
+  await review.getByText(/Conflicts \(1\)/).waitFor()
+  await fit()
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await preferences(), file.settings)
+  await button('Review Work').click()
+  await button('Use as draft').click()
+  assert.deepEqual((await preferences()).mustWork, file.settings.mustWork)
+  await button('Undo draft edit').click()
+  assert.deepEqual(await preferences(), file.settings)
+  await button('Library').click()
   await button('Delete Work').click()
   await button('Cancel').click()
   await button('Delete Work').click()
@@ -340,6 +381,52 @@ try {
   // Cover inspection, scoped draft edits and the native query's privacy
   // boundary using the in-memory bridge and reserved example hosts.
   await button('Protection').click()
+  await fit()
+  await shot('home-compact')
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setSize(1120, 790),
+  )
+  await page.waitForFunction(() => window.innerWidth > 1000)
+  await fit()
+  await shot('home')
+  await button('Inspect saved sites').click()
+  const inspectorText = page.getByLabel('Websites to inspect')
+  assert.deepEqual((await inspectorText.inputValue()).split('\n'), [
+    ...file.settings.mustWork,
+    ...file.settings.mustBlock,
+  ])
+  await button('Protection').click()
+  await button('Inspect AI APIs sites').click()
+  assert.match(await inspectorText.inputValue(), /api.openai.com/)
+  await button('Protection').click()
+  await button('Turn off protection').click()
+  await review.getByText('Turn off protection?', { exact: true }).waitFor()
+  await button('Close review').click()
+  const beforeStep = await preferences()
+  await button('History').click()
+  await page.getByRole('button', { name: /^Undo 2 edits ·/ }).click()
+  await fit()
+  await shot('home-history')
+  await button('Restore this draft').click()
+  assert.notDeepEqual(await preferences(), beforeStep)
+  await page.getByRole('button', { name: /^Redo 2 edits ·/ }).click()
+  await button('Restore this draft').click()
+  assert.deepEqual(await preferences(), beforeStep)
+  assert.equal(
+    (await page.evaluate(() => window.aegisDesktop.getStatus())).revision,
+    active.revision,
+  )
+  await button('Clear edit history').click()
+  await button('Cancel').click()
+  await button('Clear edit history').click()
+  await button('Clear history').click()
+  await page.getByText('No edits in this window').waitFor()
+  assert.equal(await button('Undo draft edit').count(), 0)
+  assert.deepEqual(await preferences(), beforeStep)
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].setSize(760, 620),
+  )
+  await page.waitForFunction(() => window.innerWidth <= 760)
   await page
     .getByLabel('Website to check')
     .fill('https://api.openai.com/private?a=secret')
@@ -512,6 +599,9 @@ try {
   assert.equal(await review.count(), 0)
   await page.reload()
   await page.getByText('Installed rules changed', { exact: true }).waitFor()
+  await button('Review repair').click()
+  await review.getByText('Restore confirmed rules').waitFor()
+  await button('Close review').click()
   await button('Recovery').click()
   assert.ok(await button('Review previous rules').isDisabled())
   await button('Policy checks').click()
@@ -594,9 +684,14 @@ try {
     ),
     null,
   )
+  await button('Protection').click()
+  await button('Turn off protection').click()
+  await button('Remove installed rules').click()
+  await page.getByText('Protection is off', { exact: true }).waitFor()
+  assert.deepEqual(await preferences(), file.settings)
   assert.deepEqual(errors, [])
   console.log(
-    'Desktop demo passed private site inspection, scoped fixes, stale results, guided setup, service search, reviewed fixes, draft redo, stale setup, local library, JSON import/export, conflict, stale edit, readback, draft undo, recovery, automatic refresh, drift detection, summary privacy and manual repair.',
+    'Desktop demo passed protection guidance, reviewed fixes, history jumps, saved drafts, reviewed removal, private site inspection, scoped fixes, stale results, guided setup, service search, draft redo, stale setup, local library, JSON import/export, conflict, stale edit, readback, draft undo, recovery, automatic refresh, drift detection, summary privacy and manual repair.',
   )
 } finally {
   await app?.close()

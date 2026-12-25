@@ -1,3 +1,4 @@
+import { connectRoutines } from './routine-ui.js'
 import { scheduleWindow } from './schedule.js'
 import { inspectPolicy } from './enforce.js'
 import { canExtend, sessionHosts, updateSession } from './session.js'
@@ -6,9 +7,22 @@ const el = id => document.getElementById('session-' + id)
 const editor = el('editor')
 const clock = time => new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 let pack, state, base, plan, active, saved, timer, pending, failed, signature
-let busy = false
+let busy = false, revision
+const routines = connectRoutines({
+  draft,
+  refresh: preview,
+  load(entry) {
+    editor.reset()
+    el('policy').value = entry ? entry.policyId ?? '' : 'strict-no-ai'
+    editor.elements.namedItem('minutes').value = String(entry?.minutes ?? 25)
+    el('sites').value = entry?.domains.join('\n') ?? ''
+    el('feedback').textContent = ''
+    el('diff').open = false
+  },
+})
 
 function draft() {
+  if (el('policy').selectedIndex < 0) throw new Error('This preset is unavailable. Select a replacement.')
   return {
     action: 'start',
     policyId: el('policy').value || null,
@@ -22,7 +36,10 @@ function updateClock() {
   const hours = Math.floor(seconds / 3600)
   const minutes = String(Math.floor(seconds / 60) % 60).padStart(2, '0')
   el('timer').textContent = (hours ? hours + ':' : '') + minutes + ':' + String(seconds % 60).padStart(2, '0')
-  el('progress').value = 1 - (seconds * 1000) / (active.endsAt - active.startedAt)
+  el('timer').dataset.hours = String(!!hours)
+  const elapsed = Math.max(0, 1 - (seconds * 1000) / (active.endsAt - active.startedAt))
+  el('progress').value = elapsed
+  el('ring').setAttribute('stroke-dashoffset', String(elapsed))
   if (seconds) return
   clearInterval(timer)
   el('summary').textContent = 'Session over · checking your regular rules…'
@@ -35,6 +52,7 @@ function updateClock() {
 function preview() {
   const running = !!saved
   editor.hidden = running
+  editor.inert = busy
   el('start').hidden = running
   el('start').disabled = true
   el('end').hidden = !running
@@ -46,6 +64,7 @@ function preview() {
   el('warning').hidden = true
   el('warning').textContent = ''
   el('note').textContent = ''
+  let valid = false
   try {
     if (running && !active) {
       el('note').textContent = 'Check your rules or end the session to restore your regular settings.'
@@ -71,13 +90,17 @@ function preview() {
     const expected = scheduleWindow(plan, choice.endsAt).current?.policyId ?? base.activePolicyId
     const nextName = pack.policies.find(policy => policy.id === expected)?.name || 'Custom'
     el('note').textContent = (active && !canExtend(active) ? 'Four hour limit. ' : '') +
-      (active ? 'Afterwards · ' + nextName + '. ' : '') +
-      'Weekly schedules keep running. End the session before pausing.'
+      'Afterwards · ' + nextName + '. ' +
+      (plan ? 'Weekly switches continue during focus.' : 'End the session before pausing.')
     if (failed) throw new Error('Resolve the pending changes above to continue.')
-    el('start').disabled = busy || pending
+    valid = true
   } catch (error) {
     el('warning').hidden = false
     el('warning').textContent = error.message
+  } finally {
+    const locked = routines.render({ running, busy, valid })
+    el('start').disabled = running || !valid || locked || pending || !revision
+    el('buttons').hidden = !running && !document.getElementById('routine-editor').hidden
   }
 }
 
@@ -87,10 +110,16 @@ async function commit(raw) {
   preview()
   el('feedback').textContent = 'Checking installed rules…'
   try {
-    const result = await chrome.runtime.sendMessage({ type: 'aegis:session', raw })
+    const result = await chrome.runtime.sendMessage({ type: 'aegis:session', raw,
+      revision: raw.action === 'start' ? revision : undefined })
     el('feedback').textContent = result?.ok
       ? (raw.action === 'end' ? 'Session ended. Regular rules checked.' : 'Session saved. Browser rules checked.')
       : result?.error || 'Could not save the session. Please retry.'
+    if (result?.ok) {
+      const heading = document.querySelector('#session > summary')
+      heading.scrollIntoView({ block: 'nearest' })
+      heading.focus({ preventScroll: true })
+    } else el('feedback').scrollIntoView({ block: 'nearest' })
   } catch {
     el('feedback').textContent = 'Reopen the extension and check the current session.'
   } finally {
@@ -100,6 +129,7 @@ async function commit(raw) {
 }
 
 editor.oninput = () => {
+  routines.clearFeedback()
   el('feedback').textContent = ''
   preview()
 }
@@ -113,6 +143,8 @@ el('end').onclick = () => void commit({ action: 'end', endsAt: saved.endsAt })
 
 export function renderSession({ activePack, selection, normal, schedule, stored, session, checking, error }) {
   pack = activePack
+  revision = stored.receipt?.revision
+  routines.read(stored.focusRoutines, pack)
   state = selection
   base = normal
   plan = schedule
@@ -131,17 +163,21 @@ export function renderSession({ activePack, selection, normal, schedule, stored,
       new Option('Only my extra sites', ''))
     el('policy').value = 'strict-no-ai'
   }
-  el('timer').hidden = el('progress').hidden = !active
+  panel.dataset.running = String(!!active)
+  el('dial').hidden = el('duration').hidden = el('progress').hidden = !active
+  el('symbol').toggleAttribute('hidden', !!active)
   clearInterval(timer)
   if (active) {
     el('sites').value = ''
+    el('duration').textContent = Math.round((active.endsAt - active.startedAt) / 60000) + ' min' +
+      (active.domains.length ? ' · ' + active.domains.length + (active.domains.length === 1 ? ' extra site' : ' extra sites') : '')
     const name = pack.policies.find(policy => policy.id === active.policyId)?.name || 'Extra sites'
     el('summary').textContent = failed ? 'Check session rules' : pending
       ? 'Checking session rules…' : name + ' · ends at ' + clock(active.endsAt)
     timer = setInterval(updateClock, 1000)
     updateClock()
   } else {
-    el('summary').textContent = saved ? 'Review session status' : 'Add temporary blocks for 25, 50 or 90 minutes'
+    el('summary').textContent = saved ? 'Review session status' : 'Add temporary blocks or reuse a routine'
   }
   preview()
 }

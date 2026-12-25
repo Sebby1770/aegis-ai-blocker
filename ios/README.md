@@ -1,6 +1,6 @@
 # Aegis for iPhone and iPad
 
-Aegis 0.4 is a developer preview for iOS and iPadOS 17 or later. The app
+Aegis 0.5 is a developer preview for iOS and iPadOS 17 or later. The app
 includes an optional [Safari content blocker](https://developer.apple.com/documentation/safariservices/creating-a-content-blocker).
 A provisioned build can send your approved rules to Safari. The blocker
 covers HTTP and HTTPS requests in Safari only. It cannot filter other apps,
@@ -64,6 +64,43 @@ Browser rules cover subdomains. Desktop blocks exact entries and adds explicit
 `www` aliases. Allow exceptions override blocks on matching names and their
 descendants. The preview assumes the selected policy is active. Schedules,
 pauses, other blockers and network settings may change the observed result.
+
+## Compare a list in Policy Lab
+
+1. On **Policy** or **Checks**, tap **Check a list in Policy Lab**. Try the
+   developer example, paste sites or choose **Open CSV or text**. Aegis
+   accepts UTF-8 CSV, TSV or TXT up to 256 KB with up to 500 distinct sites.
+   You can use a **Private CSV** from the dashboard or offline planner.
+2. Give each hostname or HTTP(S) address its own line. Use an optional
+   second column with `allow`, `block` or `check`. A blank goal means
+   **Check only**. Quote addresses containing commas. Duplicate names
+   merge, opposing goals stop the import and credentials are rejected.
+   Aegis drops URL paths and queries from the results.
+3. Choose **Compare** to score other presets against the same list and
+   see any saved checks they would break. Pick **Focus** and expand
+   `api.openai.com` to inspect the browser parent rule and desktop result.
+   A preview leaves your draft untouched. Adjust the goal under a site or
+   choose **Check only** to leave it out of new checks.
+4. Review all goals, including those hidden by search or filters. Choosing
+   another preset will replace categories and strict mode when saved.
+   Existing checks and exceptions carry over. Conflicting goals for a
+   saved check must be resolved first. Suggested fixes are optional and
+   appear only when the full draft can satisfy every check in both apps.
+   Review affected sites, including known check-only names, before saving.
+   Browser rules can also change outcomes on unlisted subdomains.
+5. Save the draft as one undoable change. Saving never applies Safari
+   rules. Closing the lab clears the temporary list. **Save private CSV**
+   writes all hostnames and goals to a file you control, including
+   check-only sites. Keep the file private.
+
+Example input
+
+```csv
+site,goal
+api.openai.com,allow
+chatgpt.com,block
+docs.openai.com,check
+```
 
 ## Keep separate policies on your device
 
@@ -157,14 +194,17 @@ bash ios/Tests/verify-safari.sh "$PWD/output/ios-preview"
 
 The fixtures cover both adapters for every pinned preset and hostname, plus
 import review, validation, exception precedence, AdGuard parity, persistence,
-recovery, library limits, name validation, stale selections and undo. The Safari check uses a temporary WebKit rule store to
+recovery, library limits, name validation, stale selections and undo.
+The Safari script also exercises Policy Lab imports, CSV round trips, private
+data handling, preset comparisons, parent rules and combined fixes. It uses a temporary WebKit rule store to
 compile lists, compares the dashboard export and Swift rules, checks 882
 preset outcomes, simulates reload and permission failures, and verifies the
 embedded extension in the unsigned build. It leaves Safari settings alone.
 
-To exercise the library in the Xcode UI, choose an **unused simulator** in
+To exercise Policy Lab and Library in the Xcode UI, choose an **unused simulator** in
 the AegisAIBlocker scheme and run the LibraryTests target with Product → Test.
-The test saves a copy, switches presets, inspects site changes, replaces the
+The lab test compares presets, reviews proposed fixes, saves and undoes the edit.
+The library test saves a copy, switches presets, inspects site changes, replaces the
 draft and undoes the switch. It leaves the test copy in the simulator so you
 can inspect it. Use a fresh simulator for each run. The UI test skips physical
 devices.

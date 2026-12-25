@@ -289,6 +289,66 @@ try {
   assert.equal(kitRequests.length, 3, 'Local ZIP generation must stay in the browser')
   assert.equal(exportsRequested, 1)
   assert.deepEqual(downloads, ['aegis-rules.zip', 'aegis-rules.zip'])
+  // Reuse the authenticated fixture. Week saves must never contain sites,
+  // and an account conflict must leave the tab draft intact.
+  let revision = 0,
+    savedWeek = null,
+    reads = 0
+  const edits = []
+  await page.route('**/api/week-plan', async (route) => {
+    const req = route.request()
+    assert.equal(req.headers().authorization, 'Bearer fixture')
+    if (req.method() === 'GET') reads++
+    else {
+      const body = req.postDataJSON()
+      edits.push(body)
+      if (body.base !== revision)
+        return route.fulfill({ status: 409, json: { error: 'revision_conflict' } })
+      revision++
+      savedWeek = body.plan ?? null
+    }
+    return route.fulfill({
+      json: { revision, updatedAt: revision ? new Date().toISOString() : null, plan: savedWeek },
+    })
+  })
+  await page.goto(root + 'app/week')
+  await page.getByLabel('Site to preview').fill('private-week.example')
+  await click('Account copy')
+  assert.equal(reads, 0)
+  await click('Check account')
+  await click('Save a copy')
+  assert.equal(edits.length, 0)
+  await click('Confirm save')
+  await see('Week saved to your account.')
+  assert.equal(edits[0].plan.windows.length, 4)
+  assert.doesNotMatch(JSON.stringify(edits), /private|mustWork|secret|allowDomains/)
+  await click('Close dialog')
+  await click('Choose a week template')
+  await click('Evenings')
+  await click('Use this week')
+  await click('Account copy')
+  await click('Check account')
+  await click('Replace copy')
+  revision++
+  await click('Confirm save')
+  await see('Another device changed')
+  await click('Check account')
+  await click('Use in this tab')
+  await page.getByText('Account week', { exact: true }).waitFor()
+  await click('Undo week edit')
+  await page.getByText('Evenings', { exact: true }).waitFor()
+  await click('Account copy')
+  await click('Check account')
+  await click('Delete copy')
+  await click('Confirm deletion')
+  await see('Week removed from your account.')
+  assert.equal(savedWeek, null)
+  assert.deepEqual(edits[2], { action: 'delete', base: 2 })
+  await click('Close dialog')
+  await page.getByText('Evenings', { exact: true }).waitFor()
+  console.log(
+    'Confirmed explicit week backups, privacy, stale revision recovery, undo and deletion.',
+  )
   assert.deepEqual(errors, [])
   console.log(
     'Passed account approval, idempotent retry, verified account and local ZIPs, format eligibility, download cancellation and private check preservation.',

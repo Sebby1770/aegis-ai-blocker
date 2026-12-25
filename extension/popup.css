@@ -148,11 +148,7 @@ body { padding: 16px; }
 
 .session { overflow-wrap: anywhere; }
 #session-summary { display: block; font-size: 11px; color: #435c4c; margin-top: 4px; }
-#session-timer { margin-left: 6px; background: #125541; color: white; padding: 3px 9px;
-  font-size: 12px; letter-spacing: .25px; border-radius: 20px; font-variant-numeric: tabular-nums; }
-#session-progress { width: 100%; display: block; height: 5px; margin: 9px 0 1px; appearance: none; }
-#session-progress::-webkit-progress-bar { border-radius: 5px; background: #d3e6cd; }
-#session-progress::-webkit-progress-value { border-radius: 5px; background: #257554; }
+#session-timer { color: white; font-variant-numeric: tabular-nums; }
 #session-editor { padding: 0 12px; border-top: 1px solid var(--line); }
 #session-editor fieldset { margin: 12px 0; }
 #session-editor label + label { margin-top: 11px; }
@@ -162,7 +158,6 @@ body { padding: 16px; }
   background: white; border-radius: 8px; cursor: pointer; text-align: center;
 }
 .session-lengths input { opacity: 0; position: absolute; inset: 0; margin: 0; height: 100%; cursor: pointer; }
-#session-editor label:has(input:checked) { background: #d4efbc; border-color: #79a57c; }
 .session-lengths label:focus-within { outline: 3px solid #ce9c37; outline-offset: 2px; }
 #session-sites {
   display: block; width: 100%; resize: vertical; margin-top: 5px; padding: 8px; border-radius: 8px;

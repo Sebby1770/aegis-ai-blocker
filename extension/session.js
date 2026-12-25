@@ -3,7 +3,7 @@ import { canonicalHost } from './hostname.js'
 const minute = 60_000
 const maxLength = 240 * minute
 const extension = 15 * minute
-const durations = [25, 50, 90]
+export const durations = [25, 50, 90]
 
 // Only keep canonical hostnames, including an explicit www prefix. A temporary
 // block for one subdomain must never silently expand to the parent.

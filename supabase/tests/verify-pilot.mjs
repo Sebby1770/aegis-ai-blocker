@@ -28,6 +28,33 @@ async function test(pg, db) {
       await c.connect()
       clients.push(c)
     }
+    const week = (start) => ({
+      kind: 'aegis-week', version: 1, rulePackVersion: pack.version,
+      windows: [{days: [1, 2], start, end:'16:00', policyId:'focus'}],
+    })
+    const manage = async (client, command, user = owner) =>
+      (await client.query('select public.manage_week_plan($1,$2) body',[user, command])).rows[0].body
+    const saves = clients.map((_, i) => ({action:'save', base:0, plan:week('09:' + String(i).padStart(2,'0'))}))
+    const results = await Promise.all(clients.map((client,i) => manage(client,saves[i])))
+    const winner = results.findIndex(v=>v.revision===1)
+    assert.ok(winner >= 0)
+    assert.equal(results.filter(v=>v.error==='revision_conflict').length,11)
+    assert.deepEqual(await manage(db,saves[winner]),results[winner])
+    assert.deepEqual(await manage(db,{action:'read'},randomUUID()),{revision:0,updatedAt:null,plan:null})
+    assert.deepEqual(await manage(db,{action:'read'}),results[winner])
+    const cleared = await manage(db,{action:'delete',base:1})
+    assert.equal(cleared.plan,null)
+    assert.equal(cleared.revision,2)
+    assert.deepEqual(await manage(db,{action:'delete',base:1}),cleared)
+    assert.equal((await manage(db,saves[winner])).error,'revision_conflict')
+    for(const role of ['anon','authenticated']) {
+      await db.query('set role ' + role)
+      try {
+        await assert.rejects(manage(db,{action:'read'}), /permission denied/)
+        await assert.rejects(db.query('select * from public.week_plans'), /permission denied/)
+      } finally { await db.query('reset role') }
+    }
+    console.log('Concurrent weekly schedules, retries, stale saves after deletion and account isolation passed')
     const outcomes = await Promise.all(
       clients.map((c, i) =>
         c.query('select public.apply_payment_event($1,$2,$3) ok', [
@@ -84,6 +111,8 @@ async function test(pg, db) {
             ])
           ).rows[0].body,
         )
+      if (req.url.endsWith('/manage_week_plan'))
+        return send((await db.query('select public.manage_week_plan($1,$2) body',[args.p_user_id,args.p_command])).rows[0].body)
       if (req.url.endsWith('/pilot_device'))
         return send(
           (await db.query('select public.pilot_device($1,$2) body', [args.p_key, args.p_command])).rows[0].body,
@@ -118,12 +147,25 @@ async function test(pg, db) {
       SUPABASE_PUBLISHABLE_KEY: 'fixture',
     })
     app = await vite({
-      envFile: false,
+      envDir: false,
       server: { port: 55905, host: '127.0.0.1', strictPort: true },
       logLevel: 'error',
     })
     await app.listen()
     const base = 'http://127.0.0.1:55905'
+    const weekRequest = (body) => fetch(base + '/api/week-plan',{
+      headers:{authorization:'Bearer fixture','content-type':'application/json'},
+      ...(body && {method:'POST',body:JSON.stringify(body)}),
+    })
+    const current = await (await weekRequest()).json()
+    assert.equal(current.revision,2)
+    const save = {action:'save',base:2,plan:{kind:'aegis-week',version:1,rulePackVersion:pack.version,
+      windows:[{days:[1],start:'22:00',end:'03:00',policyId:'focus'}]}}
+    assert.equal((await weekRequest(save)).status,200)
+    assert.deepEqual((await (await weekRequest()).json()).plan,save.plan)
+    assert.equal((await weekRequest({action:'delete',base:2})).status,409)
+    assert.equal((await weekRequest({action:'delete',base:3})).status,200)
+    console.log('Week plan API read, save, stale delete, delete passed against PostgreSQL')
     const account = async (command) => {
       const res = await fetch(base + '/api/pilot', {
         method: 'post',

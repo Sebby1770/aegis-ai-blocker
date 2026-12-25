@@ -271,7 +271,7 @@ export function Install() {
               {isMobile
                 ? 'Compare policies and preview site rules locally. The web app cannot block sites on your phone or tablet.'
                 : isBrowser
-                  ? 'Set exceptions, pause protection or start a timed focus session for 25, 50 or 90 minutes. Changes apply to new requests in this browser.'
+                  ? 'Open a week file or save a focus routine for 25, 50 or 90 minutes. Changes apply to new requests in this browser.'
                   : 'A dedicated control panel for your policies and exceptions. Turn known-domain blocking on and off with a button and your system’s permission prompt.'}
             </p>
             {isMobile ? (
@@ -418,7 +418,7 @@ export function Install() {
             <div>
               <h2>Take Aegis offline</h2>
               <p>
-                Open a single file to compare up to 500 sites, review changes and check
+                Open a single file to plan your week, compare up to 500 sites and check
                 receipts. No sign-in needed. Download your draft before closing it.
               </p>
             </div>

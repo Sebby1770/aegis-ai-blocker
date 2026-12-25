@@ -371,7 +371,7 @@ struct ImportReview: Identifiable {
     let desktopAdded: [String]
     let sites: [SiteChange]
 
-    init(replacing current: Policy, with imported: Policy) throws {
+    init(replacing current: Policy, with imported: Policy, observing extraHosts: [String] = []) throws {
         var proposed = imported
         // Preserve existing local checks. Do not drop an opposing goal silently.
         for kind in [EntryKind.mustWork, .mustBlock] {
@@ -392,7 +392,7 @@ struct ImportReview: Identifiable {
         }
         let hosts = before.desktop.union(after.desktop).union(before.allowed).union(after.allowed)
             .union(services.keys).union(proposed.mustWork).union(proposed.mustBlock)
-            .union(current.blockDomains).union(proposed.blockDomains)
+            .union(current.blockDomains).union(proposed.blockDomains).union(extraHosts)
         let changes = hosts.sorted().compactMap { host -> SiteChange? in
             let old = before.preview(host)
             let new = after.preview(host)

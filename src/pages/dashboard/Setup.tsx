@@ -134,30 +134,6 @@ export function Setup() {
 
       <PolicyOverview />
 
-      <section className="setup-app-first" aria-label="Policy lab">
-        <div>
-          <h2>Will your tools still work?</h2>
-          <p>Compare up to 500 sites across browser, desktop and Safari. See which fixes meet your goals before changing the draft.</p>
-        </div>
-        <Link to="/app/lab" className="primary-button">
-          Open policy lab <ArrowRight size={17} />
-        </Link>
-      </section>
-
-      <section className="setup-app-first" aria-label="Install Aegis">
-        <div>
-          <h2>Get Aegis on your devices</h2>
-          <p>
-            Move a policy to the extension or desktop app with{' '}
-            <Link to="/app/setup">guided setup</Link>. Review changes and compare the app’s receipt
-            here.
-          </p>
-        </div>
-        <Link to="/app/devices" className="primary-button">
-          Open device center <ArrowRight size={17} />
-        </Link>
-      </section>
-
       <details className="setup-advanced">
         <summary>
           Check installed rules

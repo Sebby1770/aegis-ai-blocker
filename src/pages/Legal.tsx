@@ -11,7 +11,7 @@ function LegalShell({ title, updated, children }: { title: string; updated: stri
 
 export function Privacy() {
   return (
-    <LegalShell title="Privacy Policy" updated="6 December 2026">
+    <LegalShell title="Privacy Policy" updated="25 December 2026">
       <h2>Who runs Aegis</h2>
       <p>
         Aegis AI Blocker is operated by Sebastian Forbes, a sole trader based in Australia, who is the
@@ -37,6 +37,13 @@ export function Privacy() {
         </li>
         <li>
           <strong>Optional browser pilot.</strong> If enabled and you enroll, we store a browser label and public key, published preferences and exceptions, assignment, last contact, adapter version, rule digest and coarse outcome. Your requirements stay on the device. You can revoke a browser or delete pilot data separately from personal saves.
+        </li>
+        <li>
+          <strong>Optional weekly schedule.</strong> If you save a week to your account,
+          Supabase stores one copy with days, times, preset IDs, catalog version, revision
+          and update time. The week file contains no website names or site checks. Deleting
+          the account copy removes the timetable. A revision and timestamp remain to prevent
+          an older edit from restoring it. This does not change your browser extension.
         </li>
         <li>
           <strong>Optional policy backups.</strong> Saving to your account sends the name, date,

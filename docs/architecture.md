@@ -63,6 +63,7 @@ Five layers:
 | `/api/create-checkout-session` | POST | Bearer | Start Stripe Checkout for the lifetime price |
 | `/api/entitlement` | GET | Bearer | Read the caller's license state |
 | `/api/export` | GET | Bearer + license | Generate a rule download using the default pack or a saved policy |
+| `/api/week-plan` | GET, POST | Bearer | Read, replace or delete one [weekly schedule](backend-pilot.md#week-plans) by revision |
 | `/api/policy-history` | GET, POST | Bearer | List, save or delete [account backups](policy-history.md) |
 | `/api/stripe-webhook` | POST | Stripe signature | Fulfill, refund, and revoke licenses |
 | `/api/health` | GET | none | Liveness for uptime monitors |
@@ -81,6 +82,7 @@ Tables (all RLS-enabled):
 - `payment_events` — webhook idempotency ledger. No client policies.
 - `audit_logs` — license lifecycle trail. No client policies.
 - `rate_limits` — durable rate-limit buckets (hashed keys). No client policies.
+- `week_plans` — one schedule and revision per account. Only the server can invoke the read and write function.
 - `policy_history` — ten saved policies per auth account, plus bounded retry receipts. Server role only.
 - `devices`, `rule_snapshots` — owner-scoped CRUD for future device sync.
 

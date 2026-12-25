@@ -5,6 +5,7 @@ import { sanitizePack } from './pack-validate.js'
 import { fetchRelease, sha256, verifyRelease } from './release.js'
 import { inspectWeek, readSchedule, scheduledState, scheduleWindow } from './schedule.js'
 import { readSession, updateSession } from './session.js'
+import { editRoutines } from './routines.js'
 import { DEFAULT_STATE, importPolicy, normalizeState } from './state.js'
 
 export const REFRESH_ALARM = 'aegis-refresh-pack'
@@ -282,6 +283,25 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
     }
   }
 
+  // Serialize across open popups. Routines are private planning data,
+  // independent of policy readbacks, receipts, alarms and undo snapshots.
+  async function setRoutine(raw) {
+    let library
+    try {
+      const { focusRoutines } = await local.get({ focusRoutines: null })
+      const pack = raw?.action === 'save' ? await loadActivePack(api, loadBundled) : null
+      try {
+        library = editRoutines(focusRoutines, raw, pack)
+      } catch (error) {
+        return { ok: false, error: error.message }
+      }
+      await local.set({ focusRoutines: library })
+      return { ok: true, library }
+    } catch {
+      return { ok: false, error: 'Could not save routines on this device. Try again.' }
+    }
+  }
+
   async function refresh() {
     try {
       await local.set({ refreshStatus: 'checking' })
@@ -317,7 +337,8 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
     apply: () => enqueue(() => apply()),
     reconcile: () => enqueue(() => apply({ clock: true })),
     setPass: raw => enqueue(() => apply({ kind: 'pass', raw })),
-    setSession: raw => enqueue(() => apply({ kind: 'session', raw })),
+    setRoutine: raw => enqueue(() => setRoutine(raw)),
+    setSession: (raw, revision) => enqueue(() => apply({ kind: 'session', raw, revision })),
     setSchedule: (raw, revision) => enqueue(() => apply({ kind: 'schedule', raw, revision })),
     undo: revision => enqueue(() => apply({ kind: 'undo', revision })),
     discard: () => enqueue(() => apply({ kind: 'discard' })),

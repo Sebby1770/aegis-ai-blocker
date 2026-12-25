@@ -18,10 +18,16 @@ const server = await createServer({
         if (id.endsWith('/src/lib/supabase.ts'))
           return `
       export const isSupabaseConfigured=true
-      export const supabase={auth:{
-        getSession:async()=>({data:{session:{access_token:'fixture',user:{id:'test',email:'test@example.invalid'}}}}),
-        onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
-      }}`
+      export async function getSupabase(){
+        return {auth:{
+          onAuthStateChange(notify){
+            const session={access_token:'fixture',user:{id:'test',email:'test@example.invalid'}}
+            let subscribed=true
+            queueMicrotask(()=>{if(subscribed)notify('INITIAL_SESSION',session)})
+            return {data:{subscription:{unsubscribe(){subscribed=false}}}}
+          }
+        }}
+      }`
       },
     },
   ],

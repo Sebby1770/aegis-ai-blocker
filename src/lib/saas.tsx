@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SaasContext, type Entitlement, type SaasContextValue } from './saas-context'
-import { isSupabaseConfigured, supabase, type SaaSSession } from './supabase'
+import { isSupabaseConfigured, getSupabase, type SaaSSession } from './supabase'
 
 export function SaasProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SaaSSession | null>(null)
@@ -8,6 +8,7 @@ export function SaasProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState(false)
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [toast, setToast] = useState('')
+  const currentSession = useRef<SaaSSession | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
 
   const showToast = useCallback((message: string) => {
@@ -33,6 +34,7 @@ export function SaasProvider({ children }: { children: ReactNode }) {
       }
 
       const next = (await response.json()) as Entitlement
+      if (currentSession.current !== session) return false
       setEntitlement(next)
       return next.licensed
     } catch {
@@ -41,18 +43,34 @@ export function SaasProvider({ children }: { children: ReactNode }) {
   }, [session])
 
   useEffect(() => {
-    if (!supabase) {
-      return
+    if (!isSupabaseConfigured) return
+    let active = true
+    let unsubscribe: (() => void) | undefined
+    const connect = async () => {
+      try {
+        const supabase = await getSupabase()
+        if (!active || !supabase || unsubscribe) return
+        // The initial session is delivered by the subscription too. An
+        // independent getSession() can arrive after a sign-out.
+        const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+          if (!active) return
+          currentSession.current = nextSession
+          setSession(nextSession)
+          setEntitlement(null)
+        })
+        unsubscribe = () => data.subscription.unsubscribe()
+      } catch {
+        if (active) showToast('Account unavailable. Local planning still works.')
+      }
     }
-
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      setEntitlement(null)
-    })
-
-    return () => data.subscription.unsubscribe()
-  }, [])
+    void connect()
+    window.addEventListener('online', connect)
+    return () => {
+      active = false
+      unsubscribe?.()
+      window.removeEventListener('online', connect)
+    }
+  }, [showToast])
 
   useEffect(() => {
     if (!session) {
@@ -68,34 +86,43 @@ export function SaasProvider({ children }: { children: ReactNode }) {
 
   const sendMagicLink = useCallback(
     async (email: string) => {
-      if (!supabase) {
-        showToast('Add Supabase env vars first')
+      if (!isSupabaseConfigured) {
+        showToast('Sign-in is unavailable in this preview. You can still plan locally.')
         return
       }
 
       setAuthLoading(true)
-      const { error } = await supabase.auth.signInWithOtp({
-        email,
-        options: {
-          emailRedirectTo: `${window.location.origin}/app`,
-        },
-      })
-      setAuthLoading(false)
-
-      showToast(error ? 'Sign-in link failed' : 'Check your email for the sign-in link')
+      try {
+        const supabase = await getSupabase()
+        if (!supabase) throw Error()
+        const { error } = await supabase.auth.signInWithOtp({
+          email,
+          options: { emailRedirectTo: window.location.origin + '/app' },
+        })
+        showToast(error ? 'Sign-in link failed' : 'Check your email for the sign-in link')
+      } catch {
+        showToast('Could not request a link. Check your connection and try again.')
+      } finally {
+        setAuthLoading(false)
+      }
     },
     [showToast],
   )
 
   const signOut = useCallback(async () => {
-    await supabase?.auth.signOut()
-    setEntitlement(null)
-    showToast('Signed out')
+    try {
+      const client = await getSupabase()
+      if (!client || (await client.auth.signOut()).error) throw Error()
+      setEntitlement(null)
+      showToast('Signed out')
+    } catch {
+      showToast('Sign-out could not be confirmed. Check your connection and try again.')
+    }
   }, [showToast])
 
   const startCheckout = useCallback(async () => {
     if (!isSupabaseConfigured) {
-      showToast('Configure Supabase and Stripe env vars first')
+      showToast('Purchases are unavailable in this preview. Use the planner for free.')
       return
     }
 
@@ -126,6 +153,7 @@ export function SaasProvider({ children }: { children: ReactNode }) {
 
       const data = (await response.json()) as { url?: string; alreadyLicensed?: boolean }
 
+      if (currentSession.current !== session) return
       if (data.alreadyLicensed) {
         await refreshEntitlement()
         showToast('Lifetime access already active')

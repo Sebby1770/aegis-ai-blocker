@@ -13,6 +13,7 @@ type Props = {
   changes: Changes
   restoring?: boolean
   repairing?: boolean
+  removing?: boolean
   applyLabel: string
   onApply?: () => void
   onClose: () => void
@@ -22,6 +23,7 @@ export function RuleReview({
   changes,
   restoring,
   repairing,
+  removing,
   applyLabel,
   onApply,
   onClose,
@@ -53,7 +55,11 @@ export function RuleReview({
     >
       <header>
         <h2 id="review-title">
-          {repairing ? 'Review repair' : 'Review hostnames'}
+          {removing
+            ? 'Turn off protection?'
+            : repairing
+              ? 'Review repair'
+              : 'Review hostnames'}
         </h2>
         <button
           className="icon-button"
@@ -64,13 +70,17 @@ export function RuleReview({
         </button>
       </header>
       <p>
-        {repairing
-          ? onApply
-            ? 'Restore the last confirmed list, including any removals below. Your draft will stay unchanged.'
-            : 'The confirmed list conflicts with current site checks. Review those checks or prepare a revised draft before changing protection.'
-          : restoring
-            ? 'Restore this earlier list even if it differs from your current checks. Your draft will stay unchanged.'
-            : 'Compare the selected policy with installed rules. Each entry covers one exact hostname.'}{' '}
+        {removing
+          ? 'Remove all ' +
+            changes.removed.length +
+            ' installed Aegis entries. Your draft, site checks and other system entries will stay unchanged.'
+          : repairing
+            ? onApply
+              ? 'Restore the last confirmed list, including any removals below. Your draft will stay unchanged.'
+              : 'The confirmed list conflicts with current site checks. Review those checks or prepare a revised draft before changing protection.'
+            : restoring
+              ? 'Restore this earlier list even if it differs from your current checks. Your draft will stay unchanged.'
+              : 'Compare the selected policy with installed rules. Each entry covers one exact hostname.'}{' '}
         Administrator approval is required to change the system file.
       </p>
       <div className="review-filters" role="group" aria-label="Rule changes">
