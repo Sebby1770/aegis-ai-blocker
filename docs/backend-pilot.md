@@ -2,8 +2,8 @@
 
 ## Deployment order
 
-1. Back up the database and validate the migrations in staging. Apply the three migrations following `20261206083358_policy_history.sql` in timestamp order. Existing history clients keep the original RPC. New code needs the metadata and payment functions before deployment. Fresh projects can instead use the complete `supabase/schema.sql`.
-2. Deploy the API and web build. Keep the three pilot configuration variables below unset for a personal-only installation. This checkout has nine public API handlers. The helpers and tests live in the excluded `api/_lib` directory.
+1. Back up the database and validate the migrations in staging. For an existing database, apply all pending migrations in timestamp order through `20261227000500_spaces.sql`. If you already have week plans, only the Spaces migration remains. Existing history clients keep the original RPC. New code needs the metadata and payment functions before deployment. Fresh projects can instead use the complete `supabase/schema.sql`.
+2. Deploy the API and web build. Keep the three pilot configuration variables below unset for a personal-only installation. Public API handlers live directly under `api/`. Helpers and tests live in the excluded `api/_lib` directory.
 3. In a Stripe sandbox, subscribe the signed endpoint to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded` and `charge.dispute.created`. Verify a delayed payment, refund, dispute, replay and interrupted delivery. The server key needs access to the existing checkout operations, Checkout Session lookup, PaymentIntent retrieval and charge retrieval. Use separate secrets per environment. Existing Aegis Checkout product and user metadata must be present.
 4. Verify authenticated history, create a real sandbox purchase, check the active entitlement, refund it, and replay the original event. Inspect the event journal and audit rows. Reconcile historical payments separately before launch. Legacy journal entries lack intent and outcome data, so the migration cannot reconstruct a missing pre-migration refund from them.
 
