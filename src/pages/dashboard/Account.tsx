@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { getSupabase } from '../../lib/supabase'
 import { STORAGE_KEY } from '../../lib/rules-storage'
-import { changeWorkspace, guest, libraryKey, resetKey } from '../../lib/workspace'
+import { changeWorkspace, guest, libraryKey, resetKey, spaceKey } from '../../lib/workspace'
 import { CheckCircle2, KeyRound, LifeBuoy, ReceiptText, ScrollText } from 'lucide-react'
 import { Link } from '../../components/Link'
 import { MagicLinkForm } from '../../components/MagicLinkForm'
@@ -33,6 +33,7 @@ export function Account() {
       function clear() {
         localStorage.removeItem(STORAGE_KEY)
         localStorage.removeItem(libraryKey)
+        localStorage.removeItem(spaceKey)
         localStorage.setItem(resetKey, crypto.randomUUID())
       }
       if (navigator.locks) await navigator.locks.request(libraryKey, clear)

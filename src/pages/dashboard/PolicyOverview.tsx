@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   CalendarDays,
   FlaskConical,
+  Layers3,
   MonitorSmartphone,
   BookmarkPlus,
   Check,
@@ -165,6 +166,14 @@ export function PolicyOverview() {
         </Link>
       </section>
       <nav aria-label="Tools for your draft" className="overview-tasks">
+        <Link to="/app/spaces">
+          <Layers3 size={21} />
+          <span>
+            <b>Explore spaces</b>
+            <small>Policy and week together</small>
+          </span>
+          <ArrowUpRight size={16} />
+        </Link>
         <Link to="/app/lab">
           <FlaskConical size={21} />
           <span>

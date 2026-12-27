@@ -289,12 +289,14 @@ function Changes({
 export function CompareDraft({
   current,
   choice,
+  space,
   disabled,
   close,
   accept,
 }: {
   current: RulesSettings
   choice: Choice
+  space?: { installed: ReturnType<typeof compareDesktopRules> | null; stale: boolean }
   disabled: boolean
   close: () => void
   accept: () => void
@@ -340,13 +342,18 @@ export function CompareDraft({
         <p>
           {offset
             ? 'This restores the entire draft from this point, including its checks and exceptions. You can reverse the move with draft history.'
-            : warnings
+            : space
+              ? 'Copy just this policy, including its exceptions, to your draft. Your saved checks stay alongside the imported checks. Desktop rules do not switch automatically.'
+              : warnings
               ? 'Your checks carry over. This saved copy replaces the draft’s exceptions.'
               : choice.id === 'fix'
                 ? 'Your site checks and existing exceptions carry over. New allow exceptions also remove matching subdomain blocks. New blocks include explicit www aliases where possible.'
                 : 'Your checks and exceptions carry over.'}{' '}
           Installed rules stay unchanged.
         </p>
+        {space?.stale && (
+          <p className="warning" role="alert">The draft or installation changed. Cancel and review again.</p>
+        )}
         {warnings?.map((warning) => (
           <p className="warning" key={warning}>
             {warning}
@@ -398,6 +405,11 @@ export function CompareDraft({
         {groups.map((group) => (
           <Changes key={group.label} {...group} />
         ))}
+        {space && !space.stale && (
+          space.installed
+            ? <Changes label="Compared with installed entries" {...space.installed} />
+            : <p>Installed entries are unavailable for comparison.</p>
+        )}
         {names.added.length || names.removed.length ? (
           <Changes label="Exact entries" added={names.added} removed={names.removed} />
         ) : (
@@ -412,10 +424,10 @@ export function CompareDraft({
         <button onClick={close}>Cancel</button>
         <button
           className="primary"
-          disabled={disabled || (!offset && unchanged)}
+          disabled={disabled || space?.stale || (!offset && unchanged)}
           onClick={accept}
         >
-          {offset ? 'Restore this draft' : 'Use as draft'}
+          {offset ? 'Restore this draft' : space ? 'Copy to draft' : 'Use as draft'}
         </button>
       </footer>
     </dialog>

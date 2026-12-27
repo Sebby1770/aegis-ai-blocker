@@ -180,6 +180,7 @@ try {
   await byName('Review').first().click()
   await see('Review before restoring')
   await link('Account').click()
+  await page.evaluate(()=>localStorage.setItem('aegis.spaces.v1','private-marker'))
   await click('Sign out and clear this browser')
   await click('Clear local data')
   await page.waitForURL(root + 'app')

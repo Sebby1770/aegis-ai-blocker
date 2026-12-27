@@ -238,7 +238,7 @@ function DayPreview() {
   return (
     <section className="home-day home-wrap" aria-label="Example browser schedule">
       <div>
-        <p className="home-label">Weekly schedules</p>
+        <p className="home-label">Spaces &amp; weekly schedules</p>
         <h2>Give each tool its own hours.</h2>
         <p>
           Try Monday morning, then Saturday. See when your coding assistant would be available and
@@ -248,6 +248,7 @@ function DayPreview() {
           <Link to="/app/week" className="home-button">
             Plan your week <ArrowRight size={16} />
           </Link>
+          <Link className="home-try" to="/app/spaces">Compare spaces <ArrowRight size={16} /></Link>
           {import.meta.env.PROD && (
             <a className="home-try" href="/Aegis-Planner.html" download="Aegis-Planner.html">
               <Download size={16} />

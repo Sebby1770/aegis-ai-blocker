@@ -18,6 +18,45 @@ store review. Do not instruct users to disable platform security protections.
 The website's installer/store buttons accept published HTTPS URLs through
 `.env.example`; unset URLs display preview availability honestly.
 
+## Spaces on desktop
+
+Choose **Spaces** and **Try Studio** to explore the example, or choose
+**Open Space** and select an Aegis Space JSON file. You can also drop a file
+onto this screen. The file carries a normal policy and, optionally, up to
+eight weekly windows. To import an older policy backup, use **Library**.
+
+1. In Studio, try `cursor.com` on Monday and Saturday at 10:00. Select a
+   weekday label to keep the same time, click a time on the chart, or use the
+   time field and slider. **Now** samples the computer’s local time.
+2. Compare the installed entries, your desktop draft and the selected Space
+   policy. Try `api.openai.com` during Focus to see how desktop exact entries
+   differ from browser rules that include subdomains. **Browser week** totals
+   a standard seven-day week, including overnight windows. It can show extra
+   hours a fixed desktop entry would block. Local clock changes can alter
+   actual durations. These predictions do not account for other filters,
+   temporary passes or sessions. Aegis never visits the previewed site.
+3. Choose the normal policy or a numbered window. Expand **View policy and
+   site checks** to inspect its exceptions, checks and exact hostnames. Choose
+   **Review draft changes** to compare the proposed draft with your current
+   draft and installed entries. Cancel to leave everything unchanged.
+4. **Copy to draft** copies one policy with its exceptions. The Space's
+   exceptions replace the draft’s exceptions. Current and incoming site
+   checks are combined, including opposing checks. Fix any conflicts in
+   **Policy checks** before installation. **Undo draft edit** restores the
+   previous draft in this window.
+
+Desktop does not schedule system changes. The desktop rules stay fixed until
+you approve a separate installation or removal. Use the Chromium extension
+for scheduled browser switching.
+
+The open Space stays in memory while you navigate. Closing or replacing it,
+reloading or quitting clears that preview. A copied policy remains in the
+local draft. **Export draft as Space** writes the current desktop draft and
+its exceptions. Site checks and the open schedule are separate opt-ins.
+Treat the file as private. Exporting and opening require matching catalogs,
+one UTF-8 JSON file up to 256 KiB and at most 500 names per list. Installed
+entries, receipts and history stay out of the file.
+
 ## Protection home
 
 Protection shows when Aegis last read its entries and offers a next step.

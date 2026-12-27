@@ -2,12 +2,23 @@
 
 ## Open the offline planner
 
-On the install page of a 2.9 preview build, select **Download offline planner**.
+On the install page of a 3.0 preview build, select **Download offline planner**.
 You can also extract **Aegis-Planner.html** from a successful GitHub Actions
 **aegis-check-evidence** artifact. Open that file in a desktop browser.
-**Planner**, **Week**, **Policy lab** and **Device center** run locally without sign-in. Use **Open
+**Spaces**, **Planner**, **Week**, **Policy lab** and **Device center** run locally without sign-in. Use **Open
 policy** to review a JSON file or start with an example. Download your policy
 before closing the tab. The draft and edit history stay in memory.
+
+## Switch spaces
+
+1. Choose **Spaces**. Select Studio, Study or After hours to preview a starter with your current exceptions and checks. Select **Your draft** to use the current policy and Week planner hours. A file from another device can be opened with **Open space**.
+2. Type a site in **Compare a website**. Select a day and choose a time. The two verdicts explain the current and proposed rules. Weekly totals count every local minute once, including overnight windows. Inspect the list of affected catalog domains to find changes even when the total hours stay the same.
+3. Choose **Review switch**. Inspect changes to blocks, exceptions, checks and hours. **Switch draft** changes the draft without touching installed rules. **Undo switch** restores both parts while this screen remains open and the draft is unchanged. Browser drafts persist locally unless in guest mode. A week stays in memory until saved.
+4. **Saved spaces** offers six places for named copies, with explicit replacement and deletion. The offline app and guest mode use temporary copies. The regular dashboard can keep browser copies. Signed-in users can separately choose **Account**. Account copies include exception sites and hours, never private site checks. Refresh the list before replacing an out-of-date copy.
+5. Select **Download space** to take the preview to another device. The file includes your normal policy and exceptions. Adding site checks is optional. It may reveal sensitive sites or routines, so keep it private. Downloading applies nothing.
+6. In the browser extension, open **Spaces** and inspect the file. Confirm the policy and schedule together only after reviewing the current and upcoming rules. An empty week turns scheduling off. In the desktop or iOS app, choose one policy and review it as a draft. Desktop and Safari rules remain fixed until separately changed. A desktop block can still prevent an allowed browser request.
+
+Use the same catalog version on each device. A v1 space contains a name, a v1 policy and an optional v1 week. Each site list is limited to 500 distinct hosts. The complete file can be up to 256 KiB.
 
 ## Plan your week
 

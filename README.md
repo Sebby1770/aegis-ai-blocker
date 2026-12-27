@@ -8,12 +8,23 @@ rules affect them before changing a browser or computer.
 
 **[Start with guided setup](docs/guided-setup.md)** · [See the test results](docs/impact-review.md) · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
 
-## Try Aegis 2.9 without a terminal
+## Try Aegis 3.0 without a terminal
 
-Open the [offline app](docs/guided-setup.md#open-the-offline-planner) and choose
-**Week**. Pick Monday at 10:00, then Saturday at the same time. Try `cursor.com`
-and watch the matching rule change. Your installed settings stay untouched.
-[Transfer the week](docs/guided-setup.md#plan-your-week) when you are ready.
+Download **Aegis-offline** from a successful [CI run](https://github.com/Sebby1770/aegis-ai-blocker/actions/workflows/ci.yml).
+Extract it, open **Start here.html** and choose **Open Spaces**. You can also
+[open the offline planner](docs/guided-setup.md#open-the-offline-planner) directly.
+
+Choose **Studio** and compare `cursor.com`. In a fresh preview, the browser
+would allow 76 hours a week instead of 46. The timeline shows 33 newly allowed
+hours and three newly blocked hours. Select a different site or inspect the
+first change for any affected catalog domain.
+
+- **[Spaces](docs/guided-setup.md#switch-spaces)** · Save a policy and week together. Try three examples, open a file or use your draft. Review the switch and undo it in one step.
+- **[Browser](extension/README.md)** · Apply a Space after checking every period. Compare rules and schedules in a full tab and keep a copy of your previous setup.
+- **[Mac and Windows](desktop/README.md)** · Compare the browser schedule with installed desktop entries and copy one window to your draft. Installation still requires approval.
+- **[iPhone and iPad](ios/README.md)** · Inspect a week, see the next change for a site and review one policy before saving. Safari activation requires a signed build.
+
+### More ways to plan
 
 - **Quick Find** · Press ⌘K or Ctrl+K in the dashboard to jump to a tool, search the catalog or preview a website.
 - **Week planner** · Try three templates, review overnight windows and compare site checks across the week. Keep the file offline or [save a copy to an account](docs/backend-pilot.md#week-plans).
@@ -61,7 +72,7 @@ and batch domain checks, and JSON policy backup/restore with an import preview.
 **Library** keeps the last ten named policies in this browser. Selecting **Account**
 and saving explicitly stores a separate copy, including domain exceptions, in
 Supabase. Review changes before restoring or delete a saved copy at any time.
-Before deploying the new API, validate the December history, payment, optional schedule and pilot
+Before deploying the new API, validate the December history, payment, optional schedule, Spaces and pilot
 migrations in staging. Follow the [deployment order](docs/backend-pilot.md).
 The optional single-account browser pilot is disabled by default.
 

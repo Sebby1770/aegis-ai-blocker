@@ -15,17 +15,21 @@ export function readDesktopBackup(raw: string) {
   return backup
 }
 
-export function previewDesktopBackup(current: RulesSettings, backup: PolicyImport) {
+export function mergeDesktopChecks(current: RulesSettings, incoming: RulesSettings) {
   const merged = (kind: 'mustWork' | 'mustBlock') => [
-    ...new Set([...(current[kind] ?? []), ...(backup.settings[kind] ?? [])]),
+    ...new Set([...(current[kind] ?? []), ...(incoming[kind] ?? [])]),
   ]
   // Keep opposing goals visible. Dropping either can silently weaken the
   // recipient's requirements. A conflict prevents Apply until resolved.
-  const settings = {
-    ...backup.settings,
+  return {
+    ...incoming,
     mustWork: merged('mustWork'),
     mustBlock: merged('mustBlock'),
   }
+}
+
+export function previewDesktopBackup(current: RulesSettings, backup: PolicyImport) {
+  const settings = mergeDesktopChecks(current, backup.settings)
   const compiled = compileImpact(settings)
   const checks = compiled.check('desktop')
   return {

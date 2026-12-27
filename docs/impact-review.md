@@ -51,6 +51,9 @@ npm run test:lab
 npm run test:week
 npm run test:week -- firefox
 npm run test:week -- webkit
+npm run test:spaces
+npm run test:spaces -- firefox
+npm run test:spaces -- webkit
 npm run test:portable
 npm run test:library
 npm run test:access
@@ -62,7 +65,7 @@ npm run benchmark:impact
 npm run evidence:packet
 ```
 
-Open `output/proof/index.html` for results or `output/proof/Aegis-Planner.html`
+Open `output/offline/Start here.html` for the offline edition, `output/proof/index.html` for results or `output/proof/Aegis-Planner.html`
 to compare policies directly. To repeat the interactive walkthrough locally
 run `npm run preview` and open the address it prints. The browser evidence
 uses `.test` fixtures. Its elapsed time includes readback and a new network

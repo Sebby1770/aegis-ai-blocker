@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="popup.css" />
     <link rel="stylesheet" href="focus.css" />
+    <link rel="stylesheet" href="spaces.css" />
     <title>Aegis Enforcer</title>
   </head>
   <body>
@@ -13,9 +14,79 @@
         <img class="mark" src="icons/icon-48.png" width="36" height="36" alt="" />
         <div><strong>Aegis</strong><span class="brand-caption">BROWSER PROTECTION</span></div>
       </div>
-      <span class="local-label" id="local-label">On device</span>
-      <button id="policy-jump" type="button" aria-controls="modes" hidden>Choose policy ↓</button>
+      <button id="spaces" type="button" aria-haspopup="dialog" aria-controls="space-dialog" disabled>
+        <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 6 10 2l8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/></svg>
+        Spaces
+      </button>
     </header>
+    <nav aria-label="Quick links" id="quick-links">
+      <button id="site-jump" type="button" aria-controls="site">Check a site</button>
+      <button id="week-jump" type="button" aria-controls="weekly">Schedule</button>
+      <button id="policy-jump" type="button" aria-controls="modes" aria-label="Choose policy" hidden>Policy</button>
+      <button id="proof-jump" type="button" aria-controls="proof">Proof</button>
+    </nav>
+    <dialog id="space-dialog" aria-labelledby="space-title">
+      <header>
+        <h1 id="space-title">Spaces</h1>
+        <button id="space-close" type="button" aria-label="Close spaces" autofocus>×</button>
+      </header>
+      <div id="space-scroll" tabindex="-1">
+        <div id="space-home">
+          <section class="space-banner">
+            <small>Current setup</small>
+            <h2 id="space-current"></h2>
+            <p id="space-current-hours"></p>
+          </section>
+          <p>Move your policy, exceptions, site checks and weekly schedule together. Everything stays on this device.</p>
+          <p id="space-lock" class="space-warning" hidden></p>
+          <input id="space-file" type="file" hidden aria-label="Space file" accept=".json,application/json" />
+          <button id="space-open" type="button" class="space-main">Open space</button>
+          <p class="space-copy">Choose an Aegis space file to review. No changes until you approve.</p>
+          <button id="space-restore" type="button" hidden>Review previous setup</button>
+          <p id="space-recovery" class="space-copy" hidden>Available while this popup stays open. Current site checks carry over.</p>
+          <details id="space-save">
+            <summary>Save current space</summary>
+            <form id="space-export" autocomplete="off">
+              <label>Space name<input id="space-name" maxlength="48" required placeholder="Work week" spellcheck="false" /></label>
+              <p>Keep this file private. It includes exceptions and enabled hours. Pauses, routines, edits in progress and inactive hours stay out.</p>
+              <details id="space-exceptions" hidden>
+                <summary>Review included exceptions</summary>
+                <div id="space-exception-list"></div>
+              </details>
+              <label id="space-consent"><input type="checkbox" id="space-include" /><span id="space-consent-text"></span></label>
+              <button id="space-download" type="submit">Download space</button>
+            </form>
+          </details>
+          <a href="popup.html#spaces" id="space-tab" target="_blank" rel="noopener">Open Spaces in a tab ↗</a>
+        </div>
+        <div id="space-review" hidden>
+          <section class="space-banner">
+            <small id="space-label"></small>
+            <h2 id="space-name-preview"></h2>
+            <p id="space-now"></p>
+            <div id="space-metrics"></div>
+          </section>
+          <p id="space-impact"></p>
+          <p id="space-private" class="space-copy"></p>
+          <section id="space-check-result" aria-label="Site check results"></section>
+          <div id="space-diffs"></div>
+          <section id="space-test">
+            <label>Try a site before applying
+              <input type="text" id="space-site" placeholder="cursor.com" spellcheck="false" maxlength="2048" autocomplete="off" />
+            </label>
+            <div id="space-verdict" aria-live="polite"></div>
+          </section>
+          <p class="space-copy">Allow and block rules cover subdomains. All hours use this computer’s local time. Reload open pages after applying.</p>
+          <button type="button" id="space-backup">Save current setup before switching</button>
+          <p id="space-backup-copy" class="space-copy">This backup includes your private site checks and exceptions.</p>
+        </div>
+        <p id="space-message" role="status" hidden></p>
+      </div>
+      <footer id="space-actions" hidden>
+        <button id="space-cancel" type="button">Cancel</button>
+        <button id="space-apply" type="button" class="space-main" disabled>Apply space</button>
+      </footer>
+    </dialog>
 
     <section id="protection" class="protection" aria-label="Browser protection" tabindex="-1">
       <svg class="ridge" aria-hidden="true" width="110" height="65" viewBox="0 0 110 65" fill="none">
@@ -238,7 +309,7 @@
         <div id="inherited" class="chips"></div>
       </details>
     </section>
-    <details class="exceptions">
+    <details class="exceptions" id="proof">
       <summary>Import a policy or view proof</summary>
       <p class="exception-hint">Choose an Aegis policy JSON. Review the replacement before applying it. Existing requirements stay on this device.</p>
       <p id="schedule-import" class="exception-hint" hidden>Turn off the weekly schedule before importing a policy or approving a pilot assignment.</p>

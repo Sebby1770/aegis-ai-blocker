@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Aegis Enforcer",
-  "version": "2.9.0",
+  "version": "3.0.0",
   "description": "Block AI sites in your browser. Plan your week, save focus routines and check which rules apply on this device.",
   "permissions": [
     "declarativeNetRequest",

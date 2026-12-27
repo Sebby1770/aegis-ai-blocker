@@ -1,6 +1,6 @@
 # Aegis for iPhone and iPad
 
-Aegis 0.5 is a developer preview for iOS and iPadOS 17 or later. The app
+Aegis 0.6 is a developer preview for iOS and iPadOS 17 or later. The app
 includes an optional [Safari content blocker](https://developer.apple.com/documentation/safariservices/creating-a-content-blocker).
 A provisioned build can send your approved rules to Safari. The blocker
 covers HTTP and HTTPS requests in Safari only. It cannot filter other apps,
@@ -10,6 +10,34 @@ checks and file transfers work without granting Safari access.
 An unsigned build checks the app and its embedded extension. To use the
 blocker you need an installed build with a shared App Group. Aegis reports
 when this group is unavailable and lets you keep editing the draft.
+
+## Preview a space
+
+1. Tap **Spaces** on Policy or Transfer. The Studio example shows what would
+   happen to `cursor.com` at 10:00 on Monday and Saturday. Tap a day, tap a
+   point on the chart or drag the time slider. **Now** selects your current
+   local day and time. The numbered bars match the list under **Compare policies**.
+2. To preview your own setup, choose the folder icon and open the Space JSON file
+   exported by the planner. A space contains a normal policy and optionally
+   one to eight weekly windows. Each window uses the same exceptions and site
+   checks. A standalone policy file opens under **Transfer → Import policy**.
+3. Type a website to see browser, Safari and desktop predictions. The app
+   checks the hostname locally. Tap the next change beside a weekly total to
+   jump to the next time that site would actually switch between allowed and
+   blocked. A preset can change without affecting the site. Times use the device’s
+   clock and weekly totals assume seven 24-hour days.
+4. Tap **Review** for the displayed time or choose a policy from the comparison
+   list. Review the changes before tapping **Replace draft**. This copies one
+   static policy including its exceptions, retaining existing site checks.
+   Opposite goals for the same site prevent the copy. Use **Undo edit** to
+   restore the previous draft.
+
+The chart previews a schedule. The iOS companion never schedules changes in
+Safari. Only a separate action on the Safari tab changes the shared rules.
+Use Back to close the preview. Its schedule and site query are kept in memory.
+A space can reveal private sites and work hours. Keep exported files private.
+Use the same catalog on both devices, a v1 Space file of at most 256 KiB and
+up to 500 hostnames per list.
 
 ## Apply a policy in Safari
 
@@ -195,15 +223,21 @@ bash ios/Tests/verify-safari.sh "$PWD/output/ios-preview"
 The fixtures cover both adapters for every pinned preset and hostname, plus
 import review, validation, exception precedence, AdGuard parity, persistence,
 recovery, library limits, name validation, stale selections and undo.
-The Safari script also exercises Policy Lab imports, CSV round trips, private
+The Safari script also checks Space files, weekly totals, overnight boundaries,
+site transitions and the reviewed copy to a draft. To compare a Studio file
+exported from the planner with the companion sample, run
+`output/ios-preview/check-spaces /path/to/studio.json` after the script.
+Use the unmodified Studio template without custom sites.
+The script also exercises Policy Lab imports, CSV round trips, private
 data handling, preset comparisons, parent rules and combined fixes. It uses a temporary WebKit rule store to
 compile lists, compares the dashboard export and Swift rules, checks 882
 preset outcomes, simulates reload and permission failures, and verifies the
 embedded extension in the unsigned build. It leaves Safari settings alone.
 
-To exercise Policy Lab and Library in the Xcode UI, choose an **unused simulator** in
+To exercise Spaces, Policy Lab and Library in the Xcode UI, choose an **unused simulator** in
 the AegisAIBlocker scheme and run the LibraryTests target with Product → Test.
-The lab test compares presets, reviews proposed fixes, saves and undoes the edit.
+The Spaces test compares a workday and weekend, cancels a review, then copies
+a scheduled preset and undoes the change. The lab test compares presets, reviews proposed fixes, saves and undoes the edit.
 The library test saves a copy, switches presets, inspects site changes, replaces the
 draft and undoes the switch. It leaves the test copy in the simulator so you
 can inspect it. Use a fresh simulator for each run. The UI test skips physical

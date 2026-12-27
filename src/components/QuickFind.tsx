@@ -10,6 +10,7 @@ const hints: Record<string, string> = {
   '/app': 'See your draft and toggle categories',
   '/app/setup': 'Get started with a guided installation',
   '/app/planner': 'Compare policies and keep important sites working',
+  '/app/spaces': 'Save a policy with its week and compare allowed time',
   '/app/week': 'Schedule presets by day and time',
   '/app/lab': 'Check sites in bulk from a CSV or text file',
   '/app/devices': 'Verify receipts and compare policy files',

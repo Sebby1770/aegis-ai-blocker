@@ -9,6 +9,13 @@ import { once } from 'node:events'
 import EmbeddedPostgres from '../../output/pg-test/node_modules/embedded-postgres/dist/index.js'
 import { readFileSync, readdirSync } from 'node:fs'
 import pack from '../../extension/rules/pack.json' with { type: 'json' }
+function spaceFixture(week) {
+  const normal=pack.policies.find(p=>p.id==='focus')
+  return {kind:'aegis-space',version:1,name:'Work',week,policy:{
+      kind:'aegis-policy',version:1,rulePackVersion:pack.version,createdAt:new Date().toISOString(),
+      settings:{activePolicyId:normal.id,strictMode:normal.strict,exportFormat:'hosts',allowDomains:['private.example'],
+        blockDomains:[],enabledCategories:Object.fromEntries(pack.services.map(s=>[s.category,normal.block.includes(s.category)]))}}}
+}
 async function test(pg, db) {
   const owner = randomUUID(),
     ext = resolve('extension'),
@@ -34,6 +41,36 @@ async function test(pg, db) {
     })
     const manage = async (client, command, user = owner) =>
       (await client.query('select public.manage_week_plan($1,$2) body',[user, command])).rows[0].body
+    const spaces = async(client,cmd,user=owner) =>
+      (await client.query('select public.manage_space($1,$2) body',[user,cmd])).rows[0].body
+    const document=spaceFixture(week('09:00'))
+    const writeSpace={action:'save',slot:1,base:0,document}
+    const writes=clients.map((_,index)=>({...writeSpace,document:{...document,name:'Work '+index}}))
+    const saved=await Promise.all(clients.map((client,i)=>spaces(client,writes[i])))
+    const success=saved.findIndex(result=>result.revision===1)
+    assert.ok(success>=0)
+    assert.equal(saved.filter(result=>result.error==='revision_conflict').length,11)
+    assert.deepEqual(await spaces(db,writes[success]),saved[success])
+    const listing=await spaces(db,{action:'list'})
+    assert.equal(listing.slots.length,1)
+    assert.doesNotMatch(JSON.stringify(listing), /private|09:00|allowDomains|document|settings/)
+    assert.deepEqual(await spaces(db,{action:'list'},randomUUID()),{slots:[]})
+    const openSpace={action:'open',slot:1,base:1}
+    assert.deepEqual(await spaces(db,openSpace),saved[success])
+    assert.equal((await spaces(db,openSpace,randomUUID())).error,'revision_conflict')
+    const rmSpace={action:'delete',slot:1,base:1}
+    const removed=await spaces(db,rmSpace)
+    assert.equal(removed.document,null)
+    assert.deepEqual(await spaces(db,rmSpace),removed)
+    assert.equal((await spaces(db,writes[success])).error,'revision_conflict')
+    assert.equal((await spaces(db,openSpace)).error,'revision_conflict')
+    assert.equal((await spaces(db,{action:'list'})).slots[0].name,null)
+    await assert.rejects(spaces(db,{...writeSpace,slot:7}), /invalid slot/)
+    const privateCopy=structuredClone(writeSpace)
+    privateCopy.slot=3
+    privateCopy.document.policy.settings.mustWork=['private.example']
+    await assert.rejects(spaces(db,privateCopy), /check constraint/)
+    console.log('Space slots passed 12 competing writes, private listing, retries, stale reads, deletion and isolation')
     const saves = clients.map((_, i) => ({action:'save', base:0, plan:week('09:' + String(i).padStart(2,'0'))}))
     const results = await Promise.all(clients.map((client,i) => manage(client,saves[i])))
     const winner = results.findIndex(v=>v.revision===1)
@@ -50,6 +87,8 @@ async function test(pg, db) {
     for(const role of ['anon','authenticated']) {
       await db.query('set role ' + role)
       try {
+        await assert.rejects(spaces(db,{action:'list'}),/permission denied/)
+        await assert.rejects(db.query('select * from public.space_slots'),/permission denied/)
         await assert.rejects(manage(db,{action:'read'}), /permission denied/)
         await assert.rejects(db.query('select * from public.week_plans'), /permission denied/)
       } finally { await db.query('reset role') }
@@ -111,6 +150,8 @@ async function test(pg, db) {
             ])
           ).rows[0].body,
         )
+      if (req.url.endsWith('/manage_space'))
+        return send((await db.query('select public.manage_space($1,$2) body',[args.p_user_id,args.p_command])).rows[0].body)
       if (req.url.endsWith('/manage_week_plan'))
         return send((await db.query('select public.manage_week_plan($1,$2) body',[args.p_user_id,args.p_command])).rows[0].body)
       if (req.url.endsWith('/pilot_device'))
@@ -166,6 +207,22 @@ async function test(pg, db) {
     assert.equal((await weekRequest({action:'delete',base:2})).status,409)
     assert.equal((await weekRequest({action:'delete',base:3})).status,200)
     console.log('Week plan API read, save, stale delete, delete passed against PostgreSQL')
+    const spaceRequest = body => fetch(base + '/api/spaces',{
+      headers:{authorization:'Bearer fixture','content-type':'application/json'},
+      ...(body && {method:'POST',body:JSON.stringify(body)}),
+    })
+    const spaceDoc=spaceFixture(save.plan)
+    const saveSpace={action:'save',base:0,slot:4,document:spaceDoc}
+    assert.equal((await spaceRequest(saveSpace)).status,200)
+    assert.equal((await spaceRequest(saveSpace)).status,200)
+    const summary=await (await spaceRequest()).json()
+    assert.equal(summary.slots.at(-1).name,'Work')
+    assert.doesNotMatch(JSON.stringify(summary),/private|windows/)
+    assert.deepEqual((await (await spaceRequest({action:'open',slot:4,base:1})).json()).document,spaceDoc)
+    assert.equal((await spaceRequest({action:'delete',slot:4,base:0})).status,409)
+    assert.equal((await spaceRequest({action:'delete',slot:4,base:1})).status,200)
+    assert.equal((await spaceRequest(saveSpace)).status,409)
+    console.log('Account space API list, save, retry, open, stale delete and removal passed against PostgreSQL')
     const account = async (command) => {
       const res = await fetch(base + '/api/pilot', {
         method: 'post',

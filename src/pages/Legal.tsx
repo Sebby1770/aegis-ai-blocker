@@ -39,6 +39,12 @@ export function Privacy() {
           <strong>Optional browser pilot.</strong> If enabled and you enroll, we store a browser label and public key, published preferences and exceptions, assignment, last contact, adapter version, rule digest and coarse outcome. Your requirements stay on the device. You can revoke a browser or delete pilot data separately from personal saves.
         </li>
         <li>
+          <strong>Optional Spaces.</strong> Each account can store six named spaces in Supabase.
+          A copy includes your normal policy, exceptions and schedule. Private site checks
+          remain on your device. Deletion leaves a slot number, revision and date to prevent
+          a stale edit restoring the copy. Local space files can include checks if you choose.
+        </li>
+        <li>
           <strong>Optional weekly schedule.</strong> If you save a week to your account,
           Supabase stores one copy with days, times, preset IDs, catalog version, revision
           and update time. The week file contains no website names or site checks. Deleting
@@ -93,7 +99,7 @@ export function Privacy() {
 
       <h2>Cookies and local storage</h2>
       <p>
-        We use browser storage for your sign-in session, current policy and locally saved policies. Ordinary sign-out preserves local policies and requirements. Account → Sign out and clear this browser removes your local draft and saved copies. Guest drafts and copies are held in memory until exit or reload. You can delete saved copies in the library or clear site data.
+        We use browser storage for your sign-in session, current policy, locally saved policies and spaces. Ordinary sign-out preserves local policies and requirements. Account → Sign out and clear this browser removes your local draft and saved copies. Guest drafts and copies are held in memory until exit or reload. You can delete saved copies in the library or clear site data.
       </p>
 
       <h2>Changes</h2>

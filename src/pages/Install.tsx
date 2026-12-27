@@ -418,7 +418,7 @@ export function Install() {
             <div>
               <h2>Take Aegis offline</h2>
               <p>
-                Open a single file to plan your week, compare up to 500 sites and check
+                Open Spaces in one file to compare policies and schedules, check up to 500 sites and verify
                 receipts. No sign-in needed. Download your draft before closing it.
               </p>
             </div>

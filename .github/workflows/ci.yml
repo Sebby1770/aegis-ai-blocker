@@ -57,6 +57,9 @@ jobs:
           npm run test:week
           npm run test:week -- firefox
           npm run test:week -- webkit
+          npm run test:spaces
+          npm run test:spaces -- firefox
+          npm run test:spaces -- webkit
           npm run test:portable
           npm run test:library
           npm run test:access
@@ -76,6 +79,14 @@ jobs:
         with:
           name: aegis-check-evidence
           path: output/proof/
+          retention-days: 14
+
+      - name: Upload one-click offline edition
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aegis-offline
+          path: output/offline/
+          if-no-files-found: error
           retention-days: 14
 
       - name: Audit dependencies

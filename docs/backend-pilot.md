@@ -57,3 +57,12 @@ node supabase/tests/verify-pilot.mjs
 ```
 
 The harness creates a temporary PostgreSQL 17 instance on loopback port 57322, applies every migration, runs rollback-only SQL checks, races twelve payment deliveries and twelve revision writers, then drives the unpacked extension in a disposable Chromium profile against the Vite API on port 55905. It exercises pairing across reload, manual assignment, browser readback, acknowledgement and revocation. A loopback adapter substitutes for hosted authentication and PostgREST transport. No Stripe account, production Supabase project or customer profile is used. These tests do not replace hosted integration, purchase, security or user acceptance trials.
+
+## Account Spaces
+
+Apply `20261227000500_spaces.sql` in staging after the week migration before enabling `/api/spaces`. The schema snapshot includes the same objects for clean databases. The offline planner and browser library remain independent of this endpoint.
+
+- Authenticated GET lists at most six slots. Each result includes a slot number, revision, update time, name and catalog version. Exception lists and times are omitted.
+- POST accepts `open`, `save` or `delete`, a slot from 1 to 6 and the last observed revision as `base`. Only a save includes a complete space document. Checks are excluded by the UI, rejected by the endpoint and disallowed in the database. Account copies still include exceptions. A different catalog version can be deleted or replaced.
+- The server uses the verified account ID. The table is private and the service role can execute the scoped function. Each write locks its own account slot. Retrying the same write returns its original revision. A stale change gets HTTP 409. Deletion keeps the revision and date without the document. Deleting the account cascades to its slots.
+- Exercise these paths with the local PostgreSQL harness above. Review retention, backups and deployment permissions before enabling hosted accounts.

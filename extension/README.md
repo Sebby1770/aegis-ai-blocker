@@ -4,11 +4,23 @@
 
 Download the preview ZIP from the repository's installer workflow, extract it, open the browser's Extensions page, enable Developer mode and use **Load unpacked** on the folder containing `manifest.json`. Pin Aegis. The public store listing still requires review.
 
-The first policy is Strict no-AI. Select **Choose policy** to jump to the preset list. Pick a preset, or import a v1 Aegis JSON backup under **Import a policy or view proof**. Review additions and removals first. Import resumes the policy and preserves existing local requirements. A different catalog version, unknown categories, conflicting requirements, malformed or overlapping entries or a list over 500 hosts prevents import. Custom policies use the category selection and strict setting in the backup.
+The first policy is Strict no-AI. Select **Policy** in the quick links to jump to the preset list. **Check a site**, **Schedule** and **Proof** open the corresponding tools. Pick a preset, or import a v1 Aegis JSON backup under **Import a policy or view proof**. Review additions and removals first. Import resumes the policy and preserves existing local requirements. A different catalog version, unknown categories, conflicting requirements, malformed or overlapping entries or a list over 500 hosts prevents import. Custom policies use the category selection and strict setting in the backup.
 
 **Check a site** evaluates a hostname locally without visiting it. A parent block also covers its subdomains. A higher-priority allow exception applies to its named host and descendants. The editor shows the actual scope before you add one. For compatibility, an exception starting with `www.` uses the base domain. Requirements preserve the exact hostname. A browser exception cannot override an operating-system or network filter.
 
 Choose **Must keep working** or **Must stay blocked** to check the candidate policy and future updates. These are tests only. A failed check keeps the previous browser rules and lets you review exceptions or discard pending edits. A pause keeps explicit custom blocks in place. Timed pauses recover on browser startup. An assertion that would fail during a pause or after resuming prevents that change.
+
+## Spaces
+
+Move a normal policy and its weekly schedule together. Choose **Spaces** in the popup. To keep the review open while switching apps, choose **Open Spaces in a tab** before selecting the file.
+
+1. Open **Save current space** to make a private copy of your current setup. Name it, review the included exceptions and choose whether to include private site checks. **Download space** creates an `aegis-space.json` file. It contains the normal policy, exceptions and enabled hours. Temporary passes, pauses, sessions, saved routines, disabled hours, receipts and edits in progress stay out.
+2. Select **Open space** and choose a space from another profile or the Aegis planner. Opening the file only previews it. Compare new and removed block and allow rules under **Changes right now** and **Normal hours**. Expand **Weekly schedule** to compare each day and inspect the proposed windows. **Try a site before applying** predicts what happens now and in each period without contacting that site.
+3. Your local checks carry over. A failing check in normal hours or any window prevents approval. Review conflicts, update the policy or file, then reopen it. Opening a space requires a confirmed policy, no active pass or focus session and no unsaved schedule edits.
+4. **Apply space** resumes protection and replaces your normal policy, exceptions and weekly schedule together. A schedule in the file replaces saved hours. A file with no schedule turns scheduling off and keeps previous hours as an inactive template. The extension reads the rules back before saving the new settings. An old review cannot replace a newer edit. Reload affected tabs after approval.
+5. **Review previous setup** lets you bring back the previous normal policy and schedule while the popup stays open and the revision is current. Approve after checking the differences. This keeps current site checks, including those added by the import. For later recovery choose **Save current setup before switching** during review. That backup includes private site checks. Setups over 256 KiB cannot use the file backup or previous setup shortcut.
+
+Only use files from people you trust. A space can change which sites are blocked or allowed, including subdomains. Keep files private since names, hours and exceptions can reveal your activity. A space must match the installed rule pack and fit the 256 KiB limit. For a standalone week without personal site data, use [Transfer a week](#transfer-a-week).
 
 ## One-site passes
 

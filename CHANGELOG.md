@@ -2,6 +2,18 @@
 
 All notable changes to the product and the rule pack.
 
+## 3.0.0 preview — 2026-12-27
+
+### Spaces
+- Compare a saved policy and week with your draft. See new blocks, new access and where each website changes during the week.
+- Take a single file across the offline edition, web app, Chromium, desktop and iOS. Review the whole switch before use and keep local site requirements.
+- Save six spaces per library. Optional account copies use revision checks to prevent stale replacements and leave site checks on the device.
+- Open the browser review in a full tab. Approve the policy and schedule together and review or save the previous setup.
+- Preview any scheduled preset on desktop, iPhone or iPad and copy it into a draft. Only the browser extension automatically switches presets.
+
+### Distribution
+- Open **Start here.html** in the Aegis-offline CI artifact to try the planner, sample and test report without installing any software.
+
 ## 2.9.0 preview — 2026-12-25
 
 ### Week planner and quick navigation

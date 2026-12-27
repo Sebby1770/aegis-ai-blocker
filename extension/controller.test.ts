@@ -8,6 +8,9 @@ import { normalizeState, MAX_EXCEPTIONS } from './state.js'
 import { sanitizePack } from './pack-validate.js'
 // @ts-expect-error — shared plain JavaScript clock logic
 import { readSchedule, scheduleWindow } from './schedule.js'
+// @ts-expect-error — extension modules deliberately run as plain JavaScript
+import { prepareSpace, writeBrowserSpace } from './spaces.js'
+import { readSpaceFile } from './space-file.js'
 import pack from './rules/pack.json'
 
 type Rule = { id: number; condition?: { urlFilter?: string; regexFilter?: string }; action?: { type: string } }
@@ -1117,5 +1120,143 @@ describe('private focus routines', () => {
     expect(data.focusSession).toBeUndefined()
     expect((await controller.setSession({ ...entry, action: 'start' }, start.receipt.revision)).ok).toBe(true)
     expect(data.focusSession).not.toHaveProperty('name')
+  })
+})
+
+describe('space review and atomic replacement', () => {
+  const at = (hour: number) => new Date(2026, 0, 5, hour).valueOf()
+  const catalog = sanitizePack(pack)
+  const period = { policyId: 'strict-no-ai', days: [1], start: '09:00', end: '12:00' }
+  const plan = { version: 2, windows: [period] }
+  const file = (schedule: object | null = plan, settings: object = {}) =>
+    writeBrowserSpace('Private desk', catalog, normalizeState({ activePolicyId: 'focus', ...settings }), schedule, at(10))
+  async function fixture(initial: Record<string, unknown> = {}) {
+    const mock = browser(initial)
+    let now = at(10)
+    const controller = createController(mock.api, { loadBundled: bundled, now: () => now })
+    expect((await controller.start()).ok).toBe(true)
+    const stage = async (raw: string) => ({ file: raw, key: (await prepareSpace(raw, catalog, mock.data, now)).key })
+    return { ...mock, controller, stage, setHour: (hour: number) => { now = at(hour) } }
+  }
+
+  it('checks policy and schedule together, even when a scheduled preset hides the changed base', async () => {
+    const { api, controller, data, rules, stage, setHour } = await fixture({ mustBlock: ['chatgpt.com'] })
+    const checked = await stage(file(plan, { mustWork: ['personal.test'] }))
+    const result = await controller.applySpace(checked)
+    expect(result).toMatchObject({ ok: true, receipt: { kind: 'import', revision: 2 } })
+    expect(data).toMatchObject({
+      activePolicyId: 'focus', focusSchedule: plan, mustBlock: ['chatgpt.com'], mustWork: ['personal.test'],
+      appliedState: { activePolicyId: 'strict-no-ai', normal: { activePolicyId: 'focus' } },
+    })
+    expect(JSON.stringify(data)).not.toContain('Private desk')
+    expect(JSON.stringify(data.receipt)).not.toContain('personal.test')
+    expect(api.declarativeNetRequest.updateDynamicRules).toHaveBeenCalledTimes(1)
+    expect(api.alarms.create).toHaveBeenCalledWith(SCHEDULE_ALARM, { when: at(10) + 1800000, periodInMinutes: 30 })
+    setHour(12)
+    expect((await controller.reconcile()).ok).toBe(true)
+    expect(data.appliedState).toMatchObject({ activePolicyId: 'focus' })
+    expect(rules().some(r => r.condition?.urlFilter === '||cursor.com^')).toBe(false)
+  })
+
+  it('replaces a running schedule or disables it without an intermediate policy write', async () => {
+    const { controller, data, api, stage } = await fixture({ focusSchedule: plan })
+    const updated = { version: 2, windows: [{ ...period, end: '17:00', policyId: 'focus' }] }
+    const next = await stage(file(updated))
+    api.storage.local.set.mockClear()
+    expect((await controller.applySpace(next)).ok).toBe(true)
+    expect(api.storage.local.set.mock.calls.filter(([write]) => write.focusSchedule || write.activePolicyId)).toEqual([
+      [expect.objectContaining({ activePolicyId: 'focus', focusSchedule: updated, weeklyTemplate: null })],
+    ])
+    expect((await controller.applySpace(await stage(file(null)))).ok).toBe(true)
+    expect(data.focusSchedule).toBeNull()
+    expect(data.weeklyTemplate).toEqual(updated)
+    expect(api.alarms.clear).toHaveBeenCalledWith(SCHEDULE_ALARM)
+    expect(data.previousState).toBeNull()
+  })
+
+  it('refuses a conflict in inactive hours and keeps existing local checks intact', async () => {
+    const { controller, data, rules, stage } = await fixture({ activePolicyId: 'focus', mustWork: ['cursor.com'] })
+    const initial = rules()
+    const conflict = await stage(file({ version: 2, windows: [{ ...period, days: [2] }] }))
+    expect((await controller.applySpace(conflict)).error).toContain('Window 1')
+    expect(data.mustWork).toEqual(['cursor.com'])
+    expect(data.focusSchedule).toBeUndefined()
+    expect(data.receipt).toMatchObject({ revision: 1 })
+    expect(rules()).toEqual(initial)
+  })
+
+  it('binds approval to the exact document and both sides of the current time boundary', async () => {
+    const { controller, stage, setHour, data } = await fixture()
+    const checked = await stage(file())
+    expect((await controller.applySpace({ file: file(null), key: checked.key })).ok).toBe(false)
+    expect((await controller.applySpace({ file: file() })).ok).toBe(false)
+    expect((await controller.applySpace({ file: '{' })).ok).toBe(false)
+    setHour(12)
+    expect((await controller.applySpace(checked)).error).toContain('changed')
+    expect(data.receipt).toMatchObject({ revision: 1 })
+  })
+
+  it('rejects a stale review after future hours change with identical current rules and next alarm', async () => {
+    const { controller, stage, api, data } = await fixture({ focusSchedule: plan })
+    const checked = await stage(file(null))
+    const other = { version: 2, windows: [period, { ...period, days: [5] }] }
+    data.focusSchedule = other
+    expect((await controller.applySpace(checked)).error).toContain('changed')
+    expect(api.declarativeNetRequest.updateDynamicRules).toHaveBeenCalledTimes(1)
+    expect(data.focusSchedule).toEqual(other)
+  })
+
+  it('serializes two approvals and refuses to replace an active focus session', async () => {
+    const { controller, stage } = await fixture()
+    const checked = await stage(file())
+    const first = controller.applySpace(checked)
+    const second = controller.applySpace(checked)
+    expect((await first).ok).toBe(true)
+    expect((await second).ok).toBe(false)
+    const next = await stage(file(null))
+    expect((await controller.setSession({ action: 'start', minutes: 25, domains: ['focus.test'], policyId: null })).ok).toBe(true)
+    expect((await controller.applySpace(next)).error).toContain('focus session')
+  })
+
+  it.each(['write', 'readback', 'clock', 'edit', 'alarm'])('restores the previous rules and schedule on %s failure', async failure => {
+    const { controller, stage, api, data, rules, setHour } = await fixture({ focusSchedule: plan })
+    const current = rules()
+    const next = await stage(file(null))
+    const dnr = api.declarativeNetRequest
+    if (failure === 'write') {
+      api.storage.local.set.mockImplementationOnce(async values => { Object.assign(data, values) })
+        .mockRejectedValueOnce(Error('no space'))
+    }
+    if (failure === 'readback') dnr.getDynamicRules.mockResolvedValueOnce(current).mockResolvedValueOnce([])
+    if (failure === 'alarm') api.alarms.clear.mockRejectedValueOnce(Error('alarm unavailable'))
+    if (failure === 'clock' || failure === 'edit') {
+      const replace = dnr.updateDynamicRules.getMockImplementation()!
+      dnr.updateDynamicRules.mockImplementationOnce(async request => {
+        if (failure === 'clock') setHour(12)
+        else data.mustBlock = ['chatgpt.com']
+        return replace(request)
+      })
+    }
+    expect((await controller.applySpace(next)).error).toContain('Previous rules confirmed')
+    expect(data.focusSchedule).toEqual(plan)
+    expect(data.receipt).toMatchObject({ revision: 1 })
+    expect(data.enforcementStatus).toBe('error')
+    expect(rules()).toEqual(current)
+    if (failure === 'edit') expect(data.mustBlock).toEqual(['chatgpt.com'])
+    expect((await controller.apply()).ok).toBe(true)
+  })
+
+  it('exports only portable preferences, including custom switches and exact www checks', async () => {
+    const state = normalizeState({ activePolicyId: 'custom', mustWork: ['www.kept.test'],
+      enabledCategories: { chat: false }, strictMode: true, paused: true, allowDomains: ['allowed.test'] })
+    const raw = writeBrowserSpace(' Study ', catalog, { ...state, token: 'token123' }, null)
+    const doc = readSpaceFile(raw, catalog)
+    expect(doc.name).toBe('Study')
+    expect(doc.week).toBeNull()
+    expect(doc.policy.settings).toMatchObject({
+      activePolicyId: 'custom', mustWork: ['www.kept.test'], enabledCategories: { chat: false },
+      strictMode: true, allowDomains: ['allowed.test'],
+    })
+    expect(raw).not.toMatch(/token123|paused|resumeAt|accessPass|focusSession|receipt/)
   })
 })

@@ -11,6 +11,8 @@ const [run, bench, catalog, desktop, mobile, pilot, guide, confirmed, mobileGuid
 ])
 const lab= await image('policy-lab')
 const weekly=await image('week-planner')
+const spaces=await image('spaces-offline')
+const spaceReview='data:image/png;base64,'+(await readFile('output/playwright/extension-space-review.png','base64'))
 const timer='data:image/png;base64,'+(await readFile('output/playwright/extension-timer.png','base64'))
 const week= 'data:image/png;base64,' + (await readFile('output/playwright/extension-week.png','base64'))
 const planner = await image('planner')
@@ -76,6 +78,15 @@ figure,table,li{break-inside:avoid}img{max-height:105mm;object-fit:contain}code{
 <div class="stats"><div><strong>${ms(run.recoveryMs)}</strong>Undo and browser recheck</div>
 <div><strong>${ms(bench.p95Ms)}</strong>Policy computation at p95</div>
 <div><strong>${catalog.overdue.length} of ${catalog.services.length}</strong>Services due for review</div></div></header>
+<section><small>Try it &nbsp; / &nbsp; Spaces</small>
+<h2>What would change if you switched?</h2>
+<p>Open Spaces and select Studio in a fresh offline planner. For cursor.com, the sample changes allowed time from 46 to 76 hours per week. It opens 33 hours and closes another three. Select an affected catalog domain to see the first difference.</p>
+<div class="screens"><figure><img src="${spaces}" alt="Studio compared with the original draft">
+<figcaption>One file combines the normal policy with its schedule. Downloading it leaves installed settings unchanged.</figcaption></figure>
+<figure><img src="${spaceReview}" alt="Extension review of a proposed Space">
+<figcaption>Browser · Review a separate example and compare requirements before activating.</figcaption></figure></div>
+<aside>Only the browser extension changes presets on a schedule. Desktop and Safari need separate approval of a fixed policy. Compare these layers before assuming a website will work.</aside>
+</section>
 <section><small>Try it &nbsp; / &nbsp; Week planner</small>
 <h2>Will your tools work during focus time?</h2>
 <p>Open Week in the offline planner. Try cursor.com at 10:00 on Monday and 10:00 on Saturday. Click the timetable to see when the preset changes. Download the week file and review it under Weekly schedule in the browser extension.</p>
