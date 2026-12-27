@@ -1,7 +1,7 @@
 {
   "name": "aegis-ai-blocker",
   "private": true,
-  "version": "2.9.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:chromium": "node scripts/test-chromium.mjs && node scripts/test-extension-popup.mjs",
-    "evidence:packet": "node scripts/evidence-packet.mjs",
+    "evidence:packet": "node scripts/evidence-packet.mjs && node scripts/package-offline.mjs",
     "pilot:scorecard": "node scripts/pilot-scorecard.mjs",
     "benchmark:impact": "node scripts/benchmark-impact.mjs",
     "test:pilot-ui": "node scripts/test-pilot-ui.mjs",
@@ -18,6 +18,7 @@
     "test:portable": "npm run package:planner && node scripts/test-portable.mjs",
     "test:library": "node scripts/test-library.mjs",
     "test:access": "node scripts/test-access.mjs",
+    "test:spaces": "node scripts/test-spaces.mjs",
     "test:week": "node scripts/test-week.mjs",
     "test:lab": "node scripts/test-lab.mjs",
     "test:devices": "node scripts/test-devices.mjs",

@@ -42,6 +42,7 @@ struct TransferView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                SpacesLink(workspace: workspace, saved: onImport)
                 VStack(alignment: .leading, spacing: 14) {
                     Label("Aegis policy", systemImage: "doc.badge.gearshape").font(.headline)
                     Text("Open a JSON file from the dashboard or desktop app. Review changes before replacing your draft.")

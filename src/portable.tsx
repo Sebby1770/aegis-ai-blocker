@@ -1,4 +1,6 @@
 import './portable-config'
+import { Spaces } from './pages/dashboard/Spaces'
+import { clearTemporarySpaces } from './lib/space-library'
 import { createRoot } from 'react-dom/client'
 import { useReducer, useRef, useState } from 'react'
 import { WeekContext } from './lib/week-context'
@@ -26,7 +28,7 @@ export function PortablePlanner() {
   const [error, setError] = useState('')
   const [start] = useState(() => window.location.hash)
   const [tool, setTool] = useState(
-    start === '#week'
+    start === '#spaces' ? 'spaces' : start === '#week'
       ? 'week'
       : start === '#lab'
         ? 'lab'
@@ -99,6 +101,7 @@ export function PortablePlanner() {
               onClick={() => {
                 if (!confirm('Clear this temporary draft, all entries and the edit history?'))
                   return
+                clearTemporarySpaces()
                 rules.resetSettings()
                 week[1]('reset')
                 setTool('planner')
@@ -113,6 +116,9 @@ export function PortablePlanner() {
       </header>
       <main className="workspace">
         <nav className="portable-nav" aria-label="Offline tools" hidden={!!pending}>
+          <button type="button" aria-pressed={tool === 'spaces'} onClick={() => setTool('spaces')}>
+            Spaces
+          </button>
           <button
             type="button"
             aria-pressed={tool === 'planner'}
@@ -135,7 +141,7 @@ export function PortablePlanner() {
           </button>
         </nav>
         <p className="portable-note">
-          This draft stays in memory. Download your policy before closing this tab.
+          This draft stays in memory. Download your policy or space before closing this tab.
         </p>
         {error && (
           <p className="plan-warning" role="alert">
@@ -181,6 +187,11 @@ export function PortablePlanner() {
               </div>
             </div>
           </section>
+        )}
+        {!pending && tool === 'spaces' && (
+          <WeekContext.Provider value={week}>
+            <Spaces temporary goToWeek={() => setTool('week')}/>
+          </WeekContext.Provider>
         )}
         {!pending && tool === 'week' && (
           <WeekContext.Provider value={week}>

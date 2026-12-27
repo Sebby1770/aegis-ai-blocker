@@ -1,3 +1,4 @@
+import { renderSpaces } from './spaces-ui.js'
 import { previewPass, renderPass } from './pass-ui.js'
 import { pilotConnected } from './pilot-store.js'
 import { canonicalHost } from './hostname.js'
@@ -38,6 +39,18 @@ function mutate(operation) {
   return result
 }
 
+byId('site-jump').onclick = () => {
+  byId('review-heading').scrollIntoView({ block: 'start' })
+  byId('site').focus({ preventScroll: true })
+}
+for (const [button, panel] of [['week-jump', 'weekly'], ['proof-jump', 'proof']]) {
+  byId(button).onclick = () => {
+    const section = byId(panel)
+    section.open = true
+    section.scrollIntoView({ block: 'start' })
+    section.querySelector('summary').focus({ preventScroll: true })
+  }
+}
 byId('policy-jump').onclick = () => {
   byId('modes-heading').scrollIntoView({ block: 'start' })
   const current = modesEl.querySelector('[aria-pressed=true]') ?? modesEl.firstElementChild
@@ -188,7 +201,6 @@ async function render() {
     const hasPass = !!accessPass || !!stored.passEndsAt
     for (const button of modesEl.children) button.disabled = !!stored.focusSession || hasPass
     byId('policy-jump').hidden = !!stored.focusSession || hasPass
-    byId('local-label').hidden = !byId('policy-jump').hidden
     byId('session').hidden = hasPass
     byId('pass-import').hidden = !hasPass
     byId('session-import').hidden = !stored.focusSession
@@ -206,6 +218,7 @@ async function render() {
         JSON.stringify(base[key]) !== JSON.stringify((applied.normal ?? applied)[key]))
     const failed = invalidSession || stored.enforcementStatus === 'error' || (!!stored.focusSchedule && !plan)
     renderSchedule(pack, base, stored, pending, failed)
+    renderSpaces({ pack, base, plan, stored, pending, failed })
     if (stored.focusSession) byId('policy-hint').textContent = 'End your session before switching'
     renderSession({ activePack: pack, selection: state, normal: base, schedule: plan, stored, session,
       checking: pending, error: failed })
@@ -239,6 +252,7 @@ async function render() {
         ? 'Checking for updates…'
         : Number.isFinite(checked) ? `Checked ${new Date(checked).toLocaleDateString()}` : 'Bundled rules · checks every 6 hours'
   } catch {
+    renderSpaces(null)
     statusEl.textContent = 'Protection status unavailable'
     byId('protection').dataset.state = 'error'
     notice('Could not read your browser settings. Reopen the popup to try again.')

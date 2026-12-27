@@ -34,6 +34,7 @@ chrome.runtime.onMessage.addListener((message, _sender, respond) => {
     ['aegis:refresh', controller.refresh],
     ['aegis:undo', () => controller.undo(message.revision)],
     ['aegis:discard', controller.discard],
+    ['aegis:space', () => controller.applySpace(message.raw)],
     ['aegis:import', () => controller.importPolicy(message.raw, message.revision)],
   ])
   const operation = operations.get(message?.type)

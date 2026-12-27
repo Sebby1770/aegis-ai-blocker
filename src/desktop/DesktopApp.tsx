@@ -16,6 +16,7 @@ import {
   History,
   Info,
   ListFilter,
+  Layers,
   LoaderCircle,
   LockKeyhole,
   Monitor,
@@ -50,6 +51,8 @@ import { compileImpact } from '../lib/impact'
 import { MAX_DESKTOP_ENTRIES } from './import-policy'
 import { Checks } from './Checks'
 import { Library } from './Library'
+import { Spaces } from './Spaces'
+import type { OpenSpace } from './desktop-space'
 import { Customize } from './Customize'
 import { desktopReceipt } from './receipt'
 import { downloadText } from '../lib/download'
@@ -69,6 +72,7 @@ const storageKey = 'aegis.desktop.preferences.v1'
 const views = [
   { id: 'protection', label: 'Protection', Icon: Shield },
   { id: 'guided', label: 'Guided setup', Icon: Route },
+  { id: 'spaces', label: 'Spaces', Icon: Layers },
   { id: 'inspect', label: 'Site inspector', Icon: ScanSearch },
   { id: 'checks', label: 'Policy checks', Icon: ClipboardCheck },
   { id: 'exceptions', label: 'Exceptions', Icon: ListFilter },
@@ -91,6 +95,7 @@ export function DesktopApp() {
     createRulesHistory(readPreferences()),
   )
   const settings = history.present
+  const [space, setSpace] = useState<OpenSpace>()
   const [customizing, setCustomizing] = useState(false)
   const [startWithSites, setStartWithSites] = useState(false)
   function setSettings(next: SetStateAction<RulesSettings>) {
@@ -498,6 +503,7 @@ export function DesktopApp() {
         )}
         {conflicts > 0 &&
           view !== 'protection' &&
+          view !== 'spaces' &&
           view !== 'checks' &&
           view !== 'help' &&
           view !== 'guided' && (
@@ -513,6 +519,7 @@ export function DesktopApp() {
         {view !== 'protection' &&
           view !== 'help' &&
           view !== 'guided' &&
+          view !== 'spaces' &&
           view !== 'inspect' && (
             <section
               aria-label="Protection status"
@@ -613,6 +620,20 @@ export function DesktopApp() {
                 navigate('protection')
                 if (reviewInstallation) setReview('apply')
                 else setMessage('Draft ready. Installed rules are unchanged.')
+              }}
+            />
+          )}
+          {view === 'spaces' && (
+            <Spaces
+              opened={space}
+              open={setSpace}
+              installed={known}
+              current={settings}
+              disabled={busy}
+              save={(next) => {
+                setSettings(next)
+                navigate('protection')
+                setMessage('Policy copied to your draft. Installed rules are unchanged.')
               }}
             />
           )}

@@ -51,6 +51,9 @@ npm run test:lab
 npm run test:week
 npm run test:week -- firefox
 npm run test:week -- webkit
+npm run test:spaces
+npm run test:spaces -- firefox
+npm run test:spaces -- webkit
 npm run test:portable
 npm run test:library
 npm run test:access
@@ -60,9 +63,13 @@ npm run test:pilot-ui
 npm run review:catalog
 npm run benchmark:impact
 npm run evidence:packet
+npm run package:extension
+node scripts/test-packaged-spaces.mjs
 ```
 
-Open `output/proof/index.html` for results or `output/proof/Aegis-Planner.html`
+The last check extracts both ZIPs in a temporary directory, opens the offline entry page and downloads Studio. A disposable Chromium profile previews the file, applies it, checks the saved schedule and restores the original browser rules.
+
+Open `output/offline/Start here.html` for the offline edition, `output/proof/index.html` for results or `output/proof/Aegis-Planner.html`
 to compare policies directly. To repeat the interactive walkthrough locally
 run `npm run preview` and open the address it prints. The browser evidence
 uses `.test` fixtures. Its elapsed time includes readback and a new network

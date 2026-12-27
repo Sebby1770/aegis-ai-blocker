@@ -108,6 +108,7 @@ private struct PolicyView: View {
                     Label("Draft saved. Safari rules are unchanged.", systemImage: "checkmark.circle.fill")
                         .font(.subheadline).foregroundStyle(Color.aegis)
                 }
+                SpacesLink(workspace: workspace) { savedPolicy = workspace.policy }
                 Button(action: showSafari) {
                     HStack(spacing: 14) {
                         Image(systemName: "safari").font(.title2).foregroundStyle(Color.aegis)

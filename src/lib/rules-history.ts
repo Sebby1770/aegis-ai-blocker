@@ -19,7 +19,7 @@ function sameList(a: string[] = [], b: string[] = []) {
   return a === b || (a.length === b.length && a.every((value, i) => value === b[i]))
 }
 
-function sameSettings(a: RulesSettings, b: RulesSettings) {
+export function sameSettings(a: RulesSettings, b: RulesSettings) {
   const keys = Object.keys(a.enabledCategories)
   return (
     a.activePolicyId === b.activePolicyId &&

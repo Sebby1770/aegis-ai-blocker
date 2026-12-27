@@ -5,6 +5,7 @@ import { sanitizePack } from './pack-validate.js'
 import { fetchRelease, sha256, verifyRelease } from './release.js'
 import { inspectWeek, readSchedule, scheduledState, scheduleWindow } from './schedule.js'
 import { readSession, updateSession } from './session.js'
+import { prepareSpace, staleReview } from './spaces.js'
 import { editRoutines } from './routines.js'
 import { DEFAULT_STATE, importPolicy, normalizeState } from './state.js'
 
@@ -55,7 +56,7 @@ function conflictMessage(conflict) {
 }
 
 const savedFields = { ...DEFAULT_STATE, passEndsAt: null, receipt: null, appliedState: null, previousState: null,
-  releaseCounter: 0, releaseDigest: '', focusSchedule: null, focusSession: null, enforcementStatus: '', enforcementError: '' }
+  releaseCounter: 0, releaseDigest: '', focusSchedule: null, weeklyTemplate: null, focusSession: null, enforcementStatus: '', enforcementError: '' }
 
 export function createController(api, { loadBundled, fetchPack = fetchRelease, now = Date.now, paired } = {}) {
   let queue = Promise.resolve()
@@ -127,12 +128,17 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
         throw error
       }
       const sessionChanged = kind === 'session' || (!!stored.focusSession && !session)
-      if (session && ['schedule', 'import', 'undo'].includes(kind)) {
+      if (session && ['schedule', 'import', 'space', 'undo'].includes(kind)) {
         return { ok: false, error: 'End your focus session first.' }
       }
-      let plan
+      let plan, space
       try {
-        plan = readSchedule(kind === 'schedule' ? raw : stored.focusSchedule, pack)
+        if (kind === 'space') {
+          space = await prepareSpace(raw?.file, pack, stored, at)
+          if (raw.key !== space.key) return { ok: false, error: staleReview }
+          base = space.base
+          plan = space.plan
+        } else plan = readSchedule(kind === 'schedule' ? raw : stored.focusSchedule, pack)
       } catch (error) {
         if (kind !== 'change') return { ok: false, error: error.message }
         message = error.message
@@ -196,6 +202,10 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       }
       await local.set({ enforcementStatus: 'applying', enforcementError: '' })
       before = await dnr.getDynamicRules()
+      if (space && await sha256(canonicalRules(before)) !== stored.receipt.digest) {
+        message = 'The installed rules changed. Retry to check them before importing.'
+        throw Error(message)
+      }
       scheduled = true
       await updateAlarms(base, window, session)
       if (canonicalRules(before) !== expected) {
@@ -206,7 +216,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       const baseChanged = SETTINGS_KEYS.some(key => JSON.stringify(confirmed?.[key]) !== JSON.stringify(base[key]))
       // Chromium may reorder object properties on a storage round trip.
       let priorPlan = null, planChanged = false
-      if (kind === 'schedule') {
+      if (kind === 'schedule' || space) {
         try {
           priorPlan = readSchedule(stored.focusSchedule, pack)
           planChanged = JSON.stringify(priorPlan) !== JSON.stringify(plan)
@@ -221,18 +231,20 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       const checkedAt = new Date(now()).toISOString()
       const receipt = {
         revision: (stored.receipt?.revision ?? 0) + Number(changed),
-        kind: !changed ? stored.receipt.kind : stored.passEndsAt ? 'pass' : sessionChanged ? 'session'
+        kind: !changed ? stored.receipt.kind : stored.passEndsAt ? 'pass' : sessionChanged ? 'session' : space ? 'import'
           : plan && !baseChanged && kind === 'change' ? 'schedule' : kind,
         digest, packDigest, packVersion: pack.version, checkedAt,
       }
       // Clock changes are not user edits. Never offer a scheduled preset as
       // the normal policy to restore or fabricate a digest for an idle base.
-      const previousState = stored.appliedState?.packDigest !== packDigest ? null
+      // A policy-only undo cannot restore a space's schedule. The popup
+      // offers a reviewed restore of both parts until it closes.
+      const previousState = space || stored.appliedState?.packDigest !== packDigest ? null
         : baseChanged ? (stored.appliedState?.normal ? null : stored.appliedState) : stored.previousState
       // Commit the legacy migration only after verifying installed rules.
       // A disabled plan is a template only, ignored by every enforcement path.
-      const extras = kind === 'schedule'
-        ? { focusSchedule: plan, weeklyTemplate: plan ? null : priorPlan }
+      const extras = kind === 'schedule' || space
+        ? { focusSchedule: plan, weeklyTemplate: plan ? null : priorPlan ?? stored.weeklyTemplate }
         : plan && !stored.focusSchedule.version ? { focusSchedule: plan } : {}
       if (sessionChanged) extras.focusSession = session
       if (candidate) Object.assign(extras, {
@@ -241,7 +253,18 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
       })
       // Do not overwrite a newer settings edit that arrived during readback.
       if (kind !== 'change') {
-        const latest = await local.get(DEFAULT_STATE)
+        const latest = await local.get(space ? savedFields : DEFAULT_STATE)
+        if (space) {
+          const end = now()
+          if (['focusSchedule', 'weeklyTemplate', 'focusSession', 'passEndsAt', 'receipt'].some(
+            key => JSON.stringify(stored[key]) !== JSON.stringify(latest[key])) ||
+            scheduleWindow(priorPlan, end).next !== space.priorSlot.next ||
+            scheduleWindow(plan, end).next !== space.slot.next ||
+            normalizeState(stored, end).paused !== space.prior.paused) {
+            message = staleReview
+            throw Error(message)
+          }
+        }
         if (SETTINGS_KEYS.some(key => JSON.stringify(latest[key]) !== JSON.stringify(stored[key]))) {
           message = 'Settings changed while reviewing. Try again with the latest selection.'
           throw new Error(message)
@@ -342,6 +365,7 @@ export function createController(api, { loadBundled, fetchPack = fetchRelease, n
     setSchedule: (raw, revision) => enqueue(() => apply({ kind: 'schedule', raw, revision })),
     undo: revision => enqueue(() => apply({ kind: 'undo', revision })),
     discard: () => enqueue(() => apply({ kind: 'discard' })),
+    applySpace: raw => enqueue(() => apply({ kind: 'space', raw })),
     importPolicy: (raw, revision) => enqueue(() => apply({ kind: 'import', raw, revision })),
     refresh,
     start: async () => {

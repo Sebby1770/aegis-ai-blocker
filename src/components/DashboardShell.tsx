@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   LockKeyhole,
   LayoutDashboard,
+  Layers3,
   ScanSearch,
   Columns3,
   CalendarDays,
@@ -35,6 +36,7 @@ import { QuickFind } from './QuickFind'
 
 const navItems = [
   { to: '/app', label: 'Overview', Icon: LayoutDashboard },
+  { to: '/app/spaces', label: 'Spaces', Icon: Layers3 },
   { to: '/app/setup', label: 'Setup', Icon: Route },
   { to: '/app/planner', label: 'Planner', Icon: Columns3 },
   { to: '/app/week', label: 'Week', Icon: CalendarDays },

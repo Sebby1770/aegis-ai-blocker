@@ -2,8 +2,8 @@
 
 ## Deployment order
 
-1. Back up the database and validate the migrations in staging. Apply the three migrations following `20261206083358_policy_history.sql` in timestamp order. Existing history clients keep the original RPC. New code needs the metadata and payment functions before deployment. Fresh projects can instead use the complete `supabase/schema.sql`.
-2. Deploy the API and web build. Keep the three pilot configuration variables below unset for a personal-only installation. This checkout has nine public API handlers. The helpers and tests live in the excluded `api/_lib` directory.
+1. Back up the database and validate the migrations in staging. For an existing database, apply all pending migrations in timestamp order through `20261227000500_spaces.sql`. If you already have week plans, only the Spaces migration remains. Existing history clients keep the original RPC. New code needs the metadata and payment functions before deployment. Fresh projects can instead use the complete `supabase/schema.sql`.
+2. Deploy the API and web build. Keep the three pilot configuration variables below unset for a personal-only installation. Public API handlers live directly under `api/`. Helpers and tests live in the excluded `api/_lib` directory.
 3. In a Stripe sandbox, subscribe the signed endpoint to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded` and `charge.dispute.created`. Verify a delayed payment, refund, dispute, replay and interrupted delivery. The server key needs access to the existing checkout operations, Checkout Session lookup, PaymentIntent retrieval and charge retrieval. Use separate secrets per environment. Existing Aegis Checkout product and user metadata must be present.
 4. Verify authenticated history, create a real sandbox purchase, check the active entitlement, refund it, and replay the original event. Inspect the event journal and audit rows. Reconcile historical payments separately before launch. Legacy journal entries lack intent and outcome data, so the migration cannot reconstruct a missing pre-migration refund from them.
 
@@ -54,6 +54,16 @@ npx vitest run api
 npx playwright install chromium
 npm install --prefix output/pg-test --no-save --no-audit --no-fund embedded-postgres@17.12.0-beta.19 pg@8.23.1
 node supabase/tests/verify-pilot.mjs
+node supabase/tests/verify-pilot.mjs --schema
 ```
 
-The harness creates a temporary PostgreSQL 17 instance on loopback port 57322, applies every migration, runs rollback-only SQL checks, races twelve payment deliveries and twelve revision writers, then drives the unpacked extension in a disposable Chromium profile against the Vite API on port 55905. It exercises pairing across reload, manual assignment, browser readback, acknowledgement and revocation. A loopback adapter substitutes for hosted authentication and PostgREST transport. No Stripe account, production Supabase project or customer profile is used. These tests do not replace hosted integration, purchase, security or user acceptance trials.
+Each run starts a separate temporary PostgreSQL 17 instance on loopback port 57322. The first applies every migration in order. The second starts from the complete schema snapshot. Both run rollback-only SQL checks, race twelve writers for one Space slot, test simultaneous payment deliveries and revision conflicts, then drive the unpacked extension in a disposable Chromium profile against the Vite API on port 55905. It exercises pairing across reload, manual assignment, browser readback, acknowledgement and revocation. A loopback adapter substitutes for hosted authentication and PostgREST transport. No Stripe account, production Supabase project or customer profile is used. These tests do not replace hosted integration, purchase, security or user acceptance trials.
+
+## Account Spaces
+
+Apply `20261227000500_spaces.sql` in staging after the week migration before enabling `/api/spaces`. The schema snapshot includes the same objects for clean databases. The offline planner and browser library remain independent of this endpoint.
+
+- Authenticated GET lists at most six slots. Each result includes a slot number, revision, update time, name and catalog version. Exception lists and times are omitted.
+- POST accepts `open`, `save` or `delete`, a slot from 1 to 6 and the last observed revision as `base`. Only a save includes a complete space document. Checks are excluded by the UI, rejected by the endpoint and disallowed in the database. Account copies still include exceptions. A different catalog version can be deleted or replaced.
+- The server uses the verified account ID. The table is private and the service role can execute the scoped function. Each write locks its own account slot. Retrying the same write returns its original revision. A stale change gets HTTP 409. Deletion keeps the revision and date without the document. Deleting the account cascades to its slots.
+- Exercise these paths with the local PostgreSQL harness above. Review retention, backups and deployment permissions before enabling hosted accounts.

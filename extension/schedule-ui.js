@@ -20,6 +20,7 @@ let busy = false
 let reading = false, incoming = null
 const fileHint = 'Transfer hours and presets only. Site names stay here.'
 const changed = () => JSON.stringify(initial) !== JSON.stringify(draft)
+export const editingSchedule = () => reading || busy || !!incoming || changed()
 
 function element(tag, text = '') {
   const node = document.createElement(tag)

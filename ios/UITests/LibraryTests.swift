@@ -3,6 +3,57 @@ import XCTest
 /// Run on an empty simulator. The fixture changes drafts only.
 final class LibraryTests: XCTestCase {
     @MainActor
+    func testAegisSpacePreviewAndReview() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Use a fresh simulator for this draft test.")
+        #else
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+        let open = app.buttons["open-spaces"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        try XCTSkipUnless(app.buttons["All categories"].firstMatch.exists && !app.buttons["Undo edit"].firstMatch.isEnabled,
+                          "Use an empty draft in a fresh simulator.")
+        if !open.isHittable { app.swipeUp() }
+        capture("Home")
+        open.tap()
+        let active = app.staticTexts["space-active"].firstMatch
+        XCTAssertTrue(active.waitForExistence(timeout: 10))
+        XCTAssertEqual(active.label, "Focus")
+        XCTAssertEqual(app.staticTexts["space-clock"].firstMatch.label, "10:00")
+        capture("Space")
+        let forecast = app.buttons.matching(NSPredicate(format: "label CONTAINS '76h allowed per week'")).firstMatch
+        XCTAssertTrue(forecast.waitForExistence(timeout: 5))
+        XCTAssertTrue(forecast.label.contains("Blocks Mon 20:00"))
+        app.buttons["space-day-6"].firstMatch.tap()
+        XCTAssertEqual(active.label, "Strict no-AI")
+        XCTAssertTrue(forecast.label.contains("Opens Sat 13:00"))
+        app.buttons["space-day-1"].firstMatch.tap()
+        XCTAssertEqual(active.label, "Focus")
+        let review = app.buttons["space-review"].firstMatch
+        if !review.isHittable { app.swipeUp() }
+        review.tap()
+        XCTAssertTrue(app.navigationBars["Review policy"].waitForExistence(timeout: 5))
+        capture("SpaceReview")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(review.waitForExistence(timeout: 5))
+        review.tap()
+        let replace = app.buttons["Replace draft"].firstMatch
+        XCTAssertTrue(app.navigationBars["Review policy"].waitForExistence(timeout: 5))
+        if !replace.isHittable { app.swipeUp() }
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        replace.tap()
+        XCTAssertTrue(app.staticTexts["Draft saved. Safari rules are unchanged."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Focus"].firstMatch.exists)
+        app.buttons["Undo edit"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["All categories"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Undo edit"].firstMatch.isEnabled)
+        #endif
+    }
+
+    @MainActor
     func testReviewBeforeSwitchingDraft() throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Use a fresh iPhone or iPad simulator for this draft test.")

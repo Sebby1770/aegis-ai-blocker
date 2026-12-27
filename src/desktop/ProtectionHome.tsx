@@ -5,6 +5,7 @@ import {
   BookMarked,
   ChevronRight,
   CirclePower,
+  Layers,
   LoaderCircle,
   Search,
   ShieldCheck,
@@ -41,7 +42,7 @@ type Props = {
   canApply: boolean
   canRepair: boolean
   navigate: (
-    to: 'diagnostics' | 'guided' | 'checks' | 'library' | 'inspect',
+    to: 'diagnostics' | 'guided' | 'checks' | 'library' | 'inspect' | 'spaces',
     withSites?: boolean,
     sites?: string[],
   ) => void
@@ -291,6 +292,15 @@ export function ProtectionHome({
           </button>
         </div>
       </section>
+      {!enabled && status && (
+        <button className="space-entry" onClick={() => navigate('spaces')}>
+          <Layers size={19} />
+          <span>
+            <strong>Already planned a Space?</strong> Preview the week and copy a policy to this computer.
+          </span>
+          <ArrowRight size={17} />
+        </button>
+      )}
       {reviewFix && fixes && (
         <CompareDraft
           current={history.present}

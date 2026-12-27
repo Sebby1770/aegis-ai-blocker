@@ -6,6 +6,7 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { mkdir, readFile } from 'node:fs/promises'
+import { MAX_SPACE_BYTES, readSpaceFile } from '../extension/space-file.js'
 import { MAX_WEEK_BYTES, writeWeekFile } from '../extension/week-file.js'
 import pack from '../extension/rules/pack.json' with { type: 'json' }
 
@@ -34,6 +35,11 @@ try {
   await has('#status', 'Browser protection active')
   await mkdir('output/playwright', { recursive: true })
   await popup.screenshot({ animations: 'disabled', path: 'output/playwright/extension-home.png' })
+  await click('#site-jump')
+  assert.equal(await popup.evaluate(() => document.activeElement.id), 'site')
+  await click('#proof-jump')
+  assert.ok(await popup.locator('#proof').evaluate(node => node.open))
+  await click('#proof > summary')
   await click('#policy-jump')
   assert.equal(await popup.evaluate(() => document.activeElement.dataset.policyId), 'strict-no-ai')
   await click('#policy-top')
@@ -80,7 +86,8 @@ try {
   assert.ok(!receipt.includes('openai') && !receipt.includes('/private'))
   // Exercise a window surrounding the current local time, including midnight.
   // Select every starting day so this test works in any CI timezone.
-  await click('#weekly > summary')
+  await click('#week-jump')
+  assert.ok(await popup.locator('#weekly').evaluate(node => node.open))
   await popup.selectOption('#weekly-policy', 'strict-no-ai')
   await click('#weekly-days [data-day="6"]')
   await click('#weekly-days [data-day="0"]')
@@ -95,6 +102,10 @@ try {
   await popup.fill('#weekly-start', start)
   await popup.fill('#weekly-end', end)
   await has('#weekly-changes', 'blocks added')
+  await click('#spaces')
+  await has('#space-lock', 'schedule edits')
+  assert.ok(await popup.isDisabled('#space-open'))
+  await click('#space-close')
   await click('#weekly-save')
   await has('#weekly-badge', 'Active')
   await has('#profile', 'Strict no-AI')
@@ -315,6 +326,10 @@ try {
   await click('#session-start')
   await has('#session-summary', 'Strict no-AI')
   await has('#session-timer', ':')
+  await click('#spaces')
+  await has('#space-lock', 'focus session')
+  assert.ok(await popup.isDisabled('#space-open'))
+  await click('#space-close')
   await has('#profile', '+ session')
   await fit('live timer')
   assert.ok(await popup.isHidden('#routine-shelf'))
@@ -435,6 +450,10 @@ try {
   await has('#profile', '+ pass')
   await has('#pass-timer', ':')
   await has('#trace', 'temporary HTTP and HTTPS pass')
+  await click('#spaces')
+  await has('#space-lock', 'access pass')
+  assert.ok(await popup.isDisabled('#space-open'))
+  await click('#space-close')
   const granted = await access()
   assert.equal(granted.accessPass.host, 'www.access.test')
   assert.equal(granted.accessPass.endsAt - granted.accessPass.startedAt, 15 * 60000)
@@ -500,7 +519,146 @@ try {
   await click('#require-block')
   await has('#pass-warning', 'Must stay blocked')
   assert.ok(await popup.isHidden('#pass-start'))
+  await has('#requirements', 'Keep blocked')
+  await has('#status', 'Browser protection active')
+  // A single file replaces both the normal policy and its scheduled hours.
+  // Exercise a real block, stale approval and recovery, never leaving loopback.
+  const openSpace = buffer => popup.locator('#space-file').setInputFiles({
+    name: 'aegis-space.json', mimeType: 'application/json', buffer,
+  })
+  const downloadSpace = async selector => {
+    const [file] = await Promise.all([popup.waitForEvent('download'), click(selector)])
+    assert.equal(file.suggestedFilename(), 'aegis-space.json')
+    return readFile(await file.path(), 'utf8')
+  }
+  const spaceShot = name => popup.screenshot({
+    path: 'output/playwright/extension-space-' + name + '.png', animations: 'disabled',
+  })
+  const prior = await checkpoint()
+  const space = {
+    kind: 'aegis-space', version: 1, name: 'Study week', policy: JSON.parse(raw),
+    week: {kind: 'aegis-week', version: 1, rulePackVersion: pack.version,
+      windows: [{days: [0,1,2,3,4,5,6], start, end, policyId: 'strict-no-ai'}]},
+  }
+  space.policy.settings.blockDomains = ['access.test', 'space.test']
+  await checkNavigation('space.test', false)
+  await click('#spaces')
+  await has('#space-current', 'Focus')
+  await spaceShot('home')
+  for (const input of [Buffer.from([0xff]), Buffer.alloc(MAX_SPACE_BYTES + 1), Buffer.from('{}')]) {
+    await openSpace(input)
+    await popup.locator('#space-message.space-warning').waitFor()
+    assert.ok(await popup.isDisabled('#space-apply'))
+    assert.ok(await popup.isHidden('#space-review'))
+    assert.deepEqual(await checkpoint(), prior)
+  }
+  space.policy.settings.mustWork = ['cursor.com']
+  await openSpace(Buffer.from(JSON.stringify(space)))
+  await has('#space-check-result', 'Window 1 · cursor.com')
+  assert.ok(await popup.isDisabled('#space-apply'))
+  await spaceShot('conflict')
+  await popup.keyboard.press('Escape')
+  await popup.locator('#space-home').waitFor()
+  space.policy.settings.mustWork = ['files.test']
+  const spaceText = JSON.stringify(space)
+  await openSpace(Buffer.from(spaceText))
+  await has('#space-check-result', 'Site checks pass')
+  await has('#space-now', 'Strict no-AI')
+  await has('#space-name-preview', 'Study week')
+  assert.deepEqual(await checkpoint(), prior)
+  assert.equal((await runtime()).alarm, false)
+  await spaceShot('review')
+  for (const width of [320, 340, 370, 430]) {
+    await popup.setViewportSize({ width, height: 500 })
+    assert.equal(await popup.locator('#space-scroll').evaluate(el => el.scrollWidth <= el.clientWidth), true)
+    assert.equal((await runtime()).overflow, false)
+  }
+  await popup.setViewportSize({ width: 370, height: 600 })
+  await popup.fill('#space-site', 'https://www.space.test/private?key=unused')
+  await has('#space-verdict', 'Custom block · space.test')
+  await popup.locator('#space-diffs summary').filter({hasText: 'Weekly schedule'}).first().click()
+  await popup.locator('.space-chart').evaluate(el => el.parentElement.scrollIntoView({ block:'start' }))
+  assert.equal(await popup.locator('.space-day').count(), 7)
+  assert.equal(await popup.inputValue('#space-site'), 'www.space.test')
+  await spaceShot('week')
+  await popup.locator('#space-test').scrollIntoViewIfNeeded()
+  await spaceShot('site')
+  const backup = await downloadSpace('#space-backup')
+  const previousSetup = readSpaceFile(backup, pack)
+  assert.equal(previousSetup.week, null)
+  assert.deepEqual(previousSetup.policy.settings.mustBlock, ['www.access.test'])
+  assert.doesNotMatch(backup, /space.test|private|unused|receipt|digest/)
+  await click('#space-apply')
+  await has('#space-message', 'Space applied')
+  await has('#weekly-badge', 'Active')
+  await checkNavigation('child.space.test', true)
+  assert.ok((await runtime()).alarm)
+  const applied = await popup.evaluate(() => chrome.storage.local.get(null))
+  assert.deepEqual(applied.mustWork, ['api.openai.com', 'files.test'])
+  assert.deepEqual(applied.mustBlock, ['www.access.test'])
+  assert.equal(applied.receipt.kind, 'import')
+  assert.doesNotMatch(JSON.stringify(applied), /Study week|www.space.test|private|unused/)
+  await click('#space-save > summary')
+  await popup.fill('#space-name', 'After school')
+  assert.equal(await popup.isChecked('#space-include'), false)
+  const sharedSpace = readSpaceFile(await downloadSpace('#space-download'), pack)
+  assert.deepEqual(sharedSpace.policy.settings.mustWork, [])
+  assert.deepEqual(sharedSpace.policy.settings.mustBlock, [])
+  assert.deepEqual(sharedSpace.policy.settings.blockDomains, ['access.test', 'space.test'])
+  await popup.check('#space-include')
+  const savedSpace = await downloadSpace('#space-download')
+  const roundtrip = readSpaceFile(savedSpace, pack)
+  assert.deepEqual(roundtrip.week, space.week)
+  assert.equal(roundtrip.name, 'After school')
+  assert.equal(roundtrip.policy.settings.activePolicyId, 'focus')
+  assert.deepEqual(roundtrip.policy.settings.mustWork, applied.mustWork)
+  assert.doesNotMatch(savedSpace, /accessPass|private|unused|receipt|digest|focusSession|focusRoutines/)
+  await click('#space-restore')
+  await has('#space-impact', 'Turns off scheduling')
+  await popup.locator('#space-diffs summary').filter({hasText:'Weekly schedule'}).first().click()
+  await popup.locator('#space-diffs summary').filter({hasText:'Current hours'}).first().click()
+  await has('#space-diffs', start + '–' + end)
+  await click('#space-apply')
+  await has('#space-message', 'Space applied')
+  await has('#weekly-badge', 'Off')
+  await checkNavigation('space.test', false)
+  assert.equal((await runtime()).alarm, false)
+  assert.equal((await checkpoint()).digest, prior.digest)
+  assert.deepEqual((await checkpoint()).checks, ['api.openai.com', 'files.test'])
+  await openSpace(Buffer.from(spaceText))
+  await has('#space-name-preview', 'Study week')
+  const outside = await popup.evaluate(async () => {
+    const {receipt} = await chrome.storage.local.get('receipt')
+    return chrome.runtime.sendMessage({
+      type: 'aegis:schedule', raw: { days: [1], start: '12:00', end: '14:00', policyId: 'focus' },
+      revision: receipt.revision,
+    })
+  })
+  assert.equal(outside.ok, true)
+  await has('#space-message', 'changed')
+  assert.ok(await popup.isDisabled('#space-apply'))
+  assert.ok(await popup.isHidden('#space-review'))
+  await click('#space-close')
+  await popup.reload()
+  await has('#status', 'Browser protection active')
+  await click('#spaces')
+  assert.ok(await popup.isHidden('#space-restore'))
+  assert.equal(await popup.inputValue('#space-site'), '')
+  const [full] = await Promise.all([context.waitForEvent('page'), click('#space-tab')])
+  full.setDefaultTimeout(6000)
+  full.on('pageerror', error => errors.push(error.message))
+  await full.setViewportSize({width:870, height:850})
+  await full.locator('#space-dialog').waitFor()
+  assert.ok(await full.isHidden('#space-tab'))
+  await full.locator('#space-file').setInputFiles({
+    name:'aegis-space.json', mimeType:'application/json', buffer:Buffer.from(spaceText),
+  })
+  await full.locator('#space-review').waitFor()
+  await full.locator('#space-diffs summary').filter({ hasText: 'Weekly schedule' }).first().click()
+  await full.screenshot({ path: 'output/playwright/extension-space-tab.png', animations: 'disabled' })
+  await full.close()
   assert.deepEqual(errors, [])
+  console.log('Passed combined space approval, conflicts, local checks, backup, stale review, real block, export and recovery.')
   console.log('Passed week file review and round-trip, routine preview, persistence, rename, stale edits, deletion and session isolation.')
   console.log('Passed multi-window scheduling, live chart, agenda, overlap, per-site week, saved hours and restart.')
   console.log('Passed exact-host access passes, early end, expiry and request scope.')

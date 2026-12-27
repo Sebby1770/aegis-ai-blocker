@@ -349,6 +349,53 @@ try {
   console.log(
     'Confirmed explicit week backups, privacy, stale revision recovery, undo and deletion.',
   )
+  let savedSpace=null,spaceRevision=0
+  const spaceCalls=[]
+  await page.route('**/api/spaces', async route=>{
+    const request=route.request()
+    assert.equal(request.headers().authorization,'Bearer fixture')
+    const body=request.postDataJSON()
+    spaceCalls.push(body)
+    const updatedAt=new Date().toISOString()
+    if(!body) return route.fulfill({json:{slots:spaceRevision?[{
+     slot:1,revision:spaceRevision,name:savedSpace?.name??null,pack:savedSpace?.policy.rulePackVersion??null,updatedAt
+    }]:[]}})
+    if(body.base!==spaceRevision)return route.fulfill({status:409,json:{error:'revision_conflict'}})
+    if(body.action!=='open'){
+     spaceRevision++
+     savedSpace=body.document??null
+    }
+    return route.fulfill({json:{slot:1,revision:spaceRevision,updatedAt,document:savedSpace}})
+  })
+  await page.goto(root+'app/spaces')
+  await page.getByLabel('Website to compare').fill('https://secret-space.test/path')
+  await click('Saved spaces')
+  assert.equal(spaceCalls.length,0)
+  const shelf=page.getByRole('dialog')
+  const inShelf=name=>shelf.getByRole('button',{name,exact:true}).click()
+  await inShelf('Account')
+  await inShelf('Save Studio here')
+  await shelf.getByLabel('Space name').fill('Studio copy')
+  assert.deepEqual(spaceCalls,[null])
+  await inShelf('Confirm save')
+  await shelf.getByText('Studio copy',{exact:true}).waitFor()
+  assert.equal(savedSpace.week.windows.length,4)
+  assert.doesNotMatch(JSON.stringify(spaceCalls), /secret-space|mustWork|mustBlock/)
+  await inShelf('Replace')
+  spaceRevision++
+  await inShelf('Confirm replacement')
+  await shelf.getByRole('alert').filter({hasText:'Another tab or device'}).waitFor()
+  await inShelf('Refresh saved spaces')
+  await inShelf('Preview')
+  await see('Previewing Studio copy.')
+  await click('Saved spaces')
+  await inShelf('Account')
+  await inShelf('Delete Studio copy')
+  await inShelf('Confirm deletion')
+  await shelf.getByText('No saved spaces here yet.').waitFor()
+  assert.equal(savedSpace,null)
+  await inShelf('Close dialog')
+  console.log('Account spaces passed explicit save, no checks uploaded, conflict, refresh, open and deletion.')
   assert.deepEqual(errors, [])
   console.log(
     'Passed account approval, idempotent retry, verified account and local ZIPs, format eligibility, download cancellation and private check preservation.',

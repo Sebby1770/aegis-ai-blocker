@@ -255,16 +255,22 @@ struct PolicyFile: Codable, Sendable {
 
     static func read(_ data: Data, catalog: Catalog) throws -> Policy {
         guard data.count <= maxBytes else { throw PolicyError.tooLarge }
-        guard let file = try? JSONDecoder().decode(Self.self, from: data),
-              file.kind == "aegis-policy", file.version == 1,
-              validTimestamp(file.createdAt)
-        else { throw PolicyError.invalid }
-        guard file.rulePackVersion == RuleStore.version else { throw PolicyError.wrongPack }
-        try file.settings.validate(catalog: catalog)
-        return file.settings
+        guard let file = try? JSONDecoder().decode(Self.self, from: data) else { throw PolicyError.invalid }
+        return try file.validated(catalog: catalog)
+    }
+
+    func validated(catalog: Catalog) throws -> Policy {
+        guard kind == "aegis-policy", version == 1, Self.validTimestamp(createdAt) else { throw PolicyError.invalid }
+        guard rulePackVersion == catalog.version, catalog.version == RuleStore.version else { throw PolicyError.wrongPack }
+        try settings.validate(catalog: catalog)
+        return settings
     }
 
     static func readFile(at url: URL, catalog: Catalog) throws -> Policy {
+        try read(readBytes(at: url), catalog: catalog)
+    }
+
+    static func readBytes(at url: URL) throws -> Data {
         // The same URL can outlive an atomic replacement of the draft.
         var url = url
         url.removeAllCachedResourceValues()
@@ -275,7 +281,7 @@ struct PolicyFile: Codable, Sendable {
         defer { try? handle.close() }
         guard let data = try handle.read(upToCount: maxBytes + 1), data.count == size
         else { throw PolicyError.invalid }
-        return try read(data, catalog: catalog)
+        return data
     }
 }
 
