@@ -313,9 +313,14 @@ try {
   await db.query(
     'create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select null::uuid $$;',
   )
-  for (let filename of readdirSync('supabase/migrations').sort()) {
-    console.log(filename)
-    await db.query(readFileSync('supabase/migrations/' + filename, 'utf8'))
+  if (process.argv.includes('--schema')) {
+    console.log('Testing a fresh database from supabase/schema.sql')
+    await db.query(readFileSync('supabase/schema.sql', 'utf8'))
+  } else {
+    for (const filename of readdirSync('supabase/migrations').sort()) {
+      console.log(filename)
+      await db.query(readFileSync('supabase/migrations/' + filename, 'utf8'))
+    }
   }
   await db.query(readFileSync('supabase/tests/transactional_backend.sql', 'utf8'))
   await test(pg, db)

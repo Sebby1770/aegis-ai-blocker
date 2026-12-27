@@ -63,7 +63,11 @@ npm run test:pilot-ui
 npm run review:catalog
 npm run benchmark:impact
 npm run evidence:packet
+npm run package:extension
+node scripts/test-packaged-spaces.mjs
 ```
+
+The last check extracts both ZIPs in a temporary directory, opens the offline entry page and downloads Studio. A disposable Chromium profile previews the file, applies it, checks the saved schedule and restores the original browser rules.
 
 Open `output/offline/Start here.html` for the offline edition, `output/proof/index.html` for results or `output/proof/Aegis-Planner.html`
 to compare policies directly. To repeat the interactive walkthrough locally

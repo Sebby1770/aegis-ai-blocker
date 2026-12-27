@@ -68,17 +68,33 @@ jobs:
           npm run benchmark:impact
           npm run evidence:packet
 
-      - name: Exercise migrations, payment concurrency and browser enrollment on PostgreSQL
+      - name: Transfer a Space between the packaged offline planner and extension
+        run: |
+          npm run package:extension
+          node scripts/test-packaged-spaces.mjs
+
+      - name: Exercise upgrades and fresh installations on PostgreSQL
         timeout-minutes: 5
         run: |
           npm install --prefix output/pg-test --no-save --no-audit --no-fund embedded-postgres@17.12.0-beta.19 pg@8.23.1
           node supabase/tests/verify-pilot.mjs
+          node supabase/tests/verify-pilot.mjs --schema
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: aegis-check-evidence
           path: output/proof/
+          retention-days: 14
+
+      - name: Upload the tested browser extension
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aegis-browser
+          path: |
+            release/Aegis-Browser-Extension.zip
+            release/Aegis-Browser-Extension.zip.sha256
+          if-no-files-found: error
           retention-days: 14
 
       - name: Upload one-click offline edition

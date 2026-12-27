@@ -54,9 +54,10 @@ npx vitest run api
 npx playwright install chromium
 npm install --prefix output/pg-test --no-save --no-audit --no-fund embedded-postgres@17.12.0-beta.19 pg@8.23.1
 node supabase/tests/verify-pilot.mjs
+node supabase/tests/verify-pilot.mjs --schema
 ```
 
-The harness creates a temporary PostgreSQL 17 instance on loopback port 57322, applies every migration, runs rollback-only SQL checks, races twelve payment deliveries and twelve revision writers, then drives the unpacked extension in a disposable Chromium profile against the Vite API on port 55905. It exercises pairing across reload, manual assignment, browser readback, acknowledgement and revocation. A loopback adapter substitutes for hosted authentication and PostgREST transport. No Stripe account, production Supabase project or customer profile is used. These tests do not replace hosted integration, purchase, security or user acceptance trials.
+Each run starts a separate temporary PostgreSQL 17 instance on loopback port 57322. The first applies every migration in order. The second starts from the complete schema snapshot. Both run rollback-only SQL checks, race twelve writers for one Space slot, test simultaneous payment deliveries and revision conflicts, then drive the unpacked extension in a disposable Chromium profile against the Vite API on port 55905. It exercises pairing across reload, manual assignment, browser readback, acknowledgement and revocation. A loopback adapter substitutes for hosted authentication and PostgREST transport. No Stripe account, production Supabase project or customer profile is used. These tests do not replace hosted integration, purchase, security or user acceptance trials.
 
 ## Account Spaces
 
