@@ -418,8 +418,8 @@ export function Install() {
             <div>
               <h2>Take Aegis offline</h2>
               <p>
-                Open Spaces in one file to compare policies and schedules, check up to 500 sites and verify
-                receipts. No sign-in needed. Download your draft before closing it.
+                Find time for a task, compare saved Spaces and check up to 500 sites in one file.
+                No sign-in needed. Download your draft before closing it.
               </p>
             </div>
             <a

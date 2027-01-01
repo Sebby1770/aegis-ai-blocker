@@ -14,7 +14,7 @@ struct SpacesLink: View {
                     .font(.title2).foregroundStyle(Color.aegis)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Spaces").font(.headline)
-                    Text("Open a space or explore a sample week.")
+                    Text("Explore a week or find time for your sites.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -134,6 +134,7 @@ private struct SpacesView: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 16) {
                     SpaceTimeline(space: space, sample: sample, selection: $selection)
+                    timeFinder(space)
                     fileActions
                 }
                 VStack(spacing: 16) {
@@ -143,10 +144,33 @@ private struct SpacesView: View {
             }
         } else {
             SpaceTimeline(space: space, sample: sample, selection: $selection)
+            timeFinder(space)
             predictions(space, period)
             periods(space, active: period)
             fileActions
         }
+    }
+
+    private func timeFinder(_ space: Space) -> some View {
+        NavigationLink {
+            TimeFinderView(space: space, catalog: catalog, selection: $selection)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "clock.badge.checkmark")
+                    .font(.title2).foregroundStyle(Color.aegis)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Time finder").font(.headline)
+                    Text("When will all your sites match?")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.leading)
+            .panel()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("open-time")
     }
 
     private func predictions(_ space: Space, _ period: Space.Period) -> some View {

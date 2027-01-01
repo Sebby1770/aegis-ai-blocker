@@ -1,6 +1,6 @@
 /* The popup may be as short as a browser toolbar's available work area. */
 .head { margin-bottom: 10px; }
-#spaces, #space-dialog button {
+#spaces, :is(#space-dialog, #time-dialog) button {
   color: #12503f;
   font-size: 12px;
   font-weight: 650;
@@ -29,12 +29,12 @@
   border: 0;
   border-radius: 6px;
 }
-#quick-links button:hover, #spaces:hover, #space-dialog button:enabled:hover { background: #e5f2db; }
+#quick-links button:hover, #spaces:hover, :is(#space-dialog, #time-dialog) button:enabled:hover { background: #e5f2db; }
 #quick-links button:focus-visible { outline-offset: 0; }
 #review-heading, #weekly, #proof { scroll-margin-top: 12px; }
 
-body:has(#space-dialog[open]) { overflow: hidden; }
-#space-dialog {
+body:has(:is(#space-dialog, #time-dialog)[open]) { overflow: hidden; }
+:is(#space-dialog, #time-dialog) {
   width: min(390px, calc(100vw - 16px));
   max-width: none;
   padding: 0;
@@ -48,13 +48,13 @@ body:has(#space-dialog[open]) { overflow: hidden; }
   overflow-wrap: anywhere;
   max-height: calc(100dvh - 16px);
 }
-#space-dialog[open] { display: flex; flex-direction: column; }
-#space-dialog::backdrop { background: #0d2a21a6; backdrop-filter: blur(3px); }
-#space-scroll { overflow: auto; overscroll-behavior: contain; padding: 2px 13px 12px; outline: none; }
-#space-dialog header, #space-actions { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 13px; }
-#space-dialog h1 { font-size: 17px; margin: 0 auto 0 0; letter-spacing: -.45px; }
-#space-dialog #space-close { font-size: 21px; line-height: 1; border: 0; background: none; min-height: 32px; width: 32px; padding: 0; }
-#space-actions { padding-block: 10px; background: white; border-top: 1px solid var(--line); }
+:is(#space-dialog, #time-dialog)[open] { display: flex; flex-direction: column; }
+:is(#space-dialog, #time-dialog)::backdrop { background: #0d2a21a6; backdrop-filter: blur(3px); }
+:is(#space-scroll, #time-scroll) { overflow: auto; overscroll-behavior: contain; padding: 2px 13px 12px; outline: none; }
+:is(#space-dialog, #time-dialog) header, :is(#space-actions, #time-actions) { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 13px; }
+:is(#space-dialog, #time-dialog) h1 { font-size: 17px; margin: 0 auto 0 0; letter-spacing: -.45px; }
+:is(#space-dialog, #time-dialog) :is(#space-close, #time-close) { font-size: 21px; line-height: 1; border: 0; background: none; min-height: 32px; width: 32px; padding: 0; }
+:is(#space-actions, #time-actions) { padding-block: 10px; background: white; border-top: 1px solid var(--line); }
 #space-dialog button.space-main { background: #175d47; color: white; border-color: transparent; }
 #space-dialog button.space-main:enabled:hover { background: #0c4938; }
 #space-apply { flex: 1; }

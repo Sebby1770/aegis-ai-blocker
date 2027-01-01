@@ -88,6 +88,19 @@ export function getActiveDomains(enabledCategories: Record<string, boolean>, str
 
 export type ResolvedRules = { blocked: string[]; allowed: string[] }
 
+// Presets reuse the same exception lists. Cache only normalized hostnames,
+// never the raw addresses. Compare every element so an in-place edit, even
+// one that leaves the length unchanged, still goes through validation.
+const normalizedLists = new WeakMap<string[], string[]>()
+function normalizedDomains(list?: string[]) {
+  if (!list?.length) return []
+  const saved = normalizedLists.get(list)
+  if (saved?.length === list.length && saved.every((host, i) => host === list[i])) return saved
+  const names = [...new Set(list.map(normalizeDomain).filter(Boolean))]
+  normalizedLists.set(list, names)
+  return names
+}
+
 // Layers the user's exception lists on top of the active pack domains.
 //   blocked = active pack domains + user blockDomains, minus allowed subtrees
 //   allowed = the allow exceptions, surfaced separately so export formats that
@@ -101,21 +114,21 @@ export function resolveRules(settings: {
   allowDomains?: string[]
   blockDomains?: string[]
 }): ResolvedRules {
-  const normalize = (list?: string[]) =>
-    Array.from(new Set((list ?? []).map((domain) => normalizeDomain(domain)).filter(Boolean)))
-
   const base = getActiveDomains(settings.enabledCategories, settings.strictMode)
-  const allow = normalize(settings.allowDomains)
-  const blockedSet = new Set([...base, ...normalize(settings.blockDomains)])
-  for (const domain of blockedSet) {
-    // Allowing a parent must also remove explicit child blocks. Otherwise
-    // dnsmasq's more-specific child rule defeats the allow exception.
-    if (isDomainBlocked(domain, allow).blocked) blockedSet.delete(domain)
+  const allow = [...normalizedDomains(settings.allowDomains)].sort()
+  const blockedSet = new Set([...base, ...normalizedDomains(settings.blockDomains)])
+  if (allow.length) {
+    // Both lists already contain canonical hostnames. Resolve parent allows
+    // against child blocks here so a more specific DNS rule cannot win.
+    const exceptions = trieFor(allow)
+    for (const domain of blockedSet) {
+      if (matchDomainTrie(exceptions, domain)) blockedSet.delete(domain)
+    }
   }
 
   return {
     blocked: Array.from(blockedSet).sort(),
-    allowed: allow.sort(),
+    allowed: allow,
   }
 }
 

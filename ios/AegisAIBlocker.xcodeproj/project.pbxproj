@@ -18,6 +18,7 @@
 		5B623123A3EA746DFC471B02 /* LibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70625EAFDEB54A43D994CC8A /* LibraryTests.swift */; };
 		6BE02CB7C185F5A938849E35 /* TransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1125D5873EF062A7C6A02B5 /* TransferView.swift */; };
 		70949409E42355508968B3EA /* SafariView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CC0458111097AC073738BE /* SafariView.swift */; };
+		81711F67F91022B34E419EBD /* TimeFinderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FFD5D2362E6BD6470AE42F7 /* TimeFinderView.swift */; };
 		847BE102AA9E189602E1BCFA /* SiteLabPolicies.swift in Sources */ = {isa = PBXBuildFile; fileRef = C497EF27C6D1027934047F90 /* SiteLabPolicies.swift */; };
 		87CA88C4B6B5CE400CABAE1E /* SiteLabSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78CCA47995CA47F3CB20F06 /* SiteLabSheet.swift */; };
 		8878E9CC6A2A862B28A0606E /* ContentBlockerRequestHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7E22FA9FBD84902F5BFE5BD /* ContentBlockerRequestHandler.swift */; };
@@ -26,6 +27,7 @@
 		9C47B57FE24B0C636A307A8C /* SiteChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C1DA9EFF03DE80AFEB5F82 /* SiteChecks.swift */; };
 		A057EF8FE3229044EDDCF30A /* PolicyWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C590DC8CE14DE1F6091461CA /* PolicyWorkspace.swift */; };
 		A391FE937E8CAA3981C12FAC /* SiteList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0992C6A133CE301DD985C7FF /* SiteList.swift */; };
+		B3CE91923AA9454C0AC0EDB2 /* TimeFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2121B59C78B8881A7E2E22 /* TimeFinder.swift */; };
 		B3EBBFAB50C0108E7824D883 /* ai-services.json in Resources */ = {isa = PBXBuildFile; fileRef = F5EFA267C0AA96DA4FFEA5DD /* ai-services.json */; };
 		B767245DA320E9AEEB675EE8 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 649F6585444A1518958072A7 /* ContentView.swift */; };
 		C94169426B2396F2727588CD /* Space.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58162F9DDC343744D49484C7 /* Space.swift */; };
@@ -70,6 +72,7 @@
 		0992C6A133CE301DD985C7FF /* SiteList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteList.swift; sourceTree = "<group>"; };
 		15E077BFC4D9B629CA4272C3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		261669A18B857645F6F0F351 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		3FFD5D2362E6BD6470AE42F7 /* TimeFinderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeFinderView.swift; sourceTree = "<group>"; };
 		44B8E51B3906961DBD11FD3E /* ImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportSheet.swift; sourceTree = "<group>"; };
 		58162F9DDC343744D49484C7 /* Space.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Space.swift; sourceTree = "<group>"; };
 		5FCB36C4661EF09E3C16495B /* SafariRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariRules.swift; sourceTree = "<group>"; };
@@ -79,6 +82,7 @@
 		8E9D8ABA00F0FB9BC8581437 /* AegisAIBlockerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AegisAIBlockerApp.swift; sourceTree = "<group>"; };
 		A2CB1A339D69CDE20D9B5FD3 /* PolicyLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyLibrary.swift; sourceTree = "<group>"; };
 		AB154EE355CD4EC8152241A6 /* SafariBlocker.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SafariBlocker.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AF2121B59C78B8881A7E2E22 /* TimeFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimeFinder.swift; sourceTree = "<group>"; };
 		B1125D5873EF062A7C6A02B5 /* TransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferView.swift; sourceTree = "<group>"; };
 		C497EF27C6D1027934047F90 /* SiteLabPolicies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteLabPolicies.swift; sourceTree = "<group>"; };
 		C590DC8CE14DE1F6091461CA /* PolicyWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyWorkspace.swift; sourceTree = "<group>"; };
@@ -175,6 +179,8 @@
 				58162F9DDC343744D49484C7 /* Space.swift */,
 				E9EF39DB1B5FD381BC127204 /* SpacesView.swift */,
 				F3D4BAACDC32919CF9673725 /* SpaceTimeline.swift */,
+				AF2121B59C78B8881A7E2E22 /* TimeFinder.swift */,
+				3FFD5D2362E6BD6470AE42F7 /* TimeFinderView.swift */,
 				B1125D5873EF062A7C6A02B5 /* TransferView.swift */,
 			);
 			path = AegisAIBlocker;
@@ -319,6 +325,8 @@
 				C94169426B2396F2727588CD /* Space.swift in Sources */,
 				592EFF01CA59B0962D9A3605 /* SpaceTimeline.swift in Sources */,
 				2C8517261A4CCC756F6A5371 /* SpacesView.swift in Sources */,
+				B3CE91923AA9454C0AC0EDB2 /* TimeFinder.swift in Sources */,
+				81711F67F91022B34E419EBD /* TimeFinderView.swift in Sources */,
 				6BE02CB7C185F5A938849E35 /* TransferView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -402,7 +410,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_ENTITLEMENTS = Aegis.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -415,7 +423,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -480,7 +488,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_ENTITLEMENTS = Aegis.entitlements;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -499,7 +507,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

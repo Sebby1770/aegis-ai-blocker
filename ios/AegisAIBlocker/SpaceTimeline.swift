@@ -238,7 +238,7 @@ struct SpaceTimeline: View {
 }
 
 /// A small vector illustration keeps the timetable self-contained in the signed app.
-private struct SpaceLandscape: View {
+struct SpaceLandscape: View {
     var body: some View {
         Canvas { context, size in
             let w = size.width, h = size.height

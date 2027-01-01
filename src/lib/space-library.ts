@@ -21,18 +21,25 @@ const response = z.strictObject({
   updatedAt,
   document: z.nullable(z.record(z.string(), z.unknown())),
 })
+const selection = z
+  .array(z.strictObject({ slot, base: z.int().min(1).max(2147483647) }))
+  .min(1)
+  .max(6)
+  .refine((refs) => new Set(refs.map((ref) => ref.slot)).size === refs.length)
+const comparison = z.strictObject({ records: z.array(response).min(1).max(6) })
+type Compare = { action: 'compare'; refs: z.infer<typeof selection> }
 type RecordEntry = z.infer<typeof response>
 type Command = { slot: number; base: number } & (
   { action: 'open' | 'delete' } | { action: 'save'; document: SpaceDocument }
 )
 type Meta = z.infer<typeof meta>
-type Shelf = { slots: Meta[]; record?: never } | { record: RecordEntry; slots?: never }
 export type SpaceLocation = 'browser' | 'temporary' | 'account'
 export type SpaceSlot = Pick<Meta, 'slot' | 'revision' | 'name' | 'pack'> & {
   updatedAt: string | null
 }
 const conflict = 'Another tab or device changed this space. Refresh your list before continuing.'
 const unavailable = 'Could not confirm this change. Refresh the list to check the latest version.'
+const compareError = 'Could not load the selected spaces together. Refresh your list and try again.'
 let temporary: RecordEntry[] = []
 export function clearTemporarySpaces() {
   temporary = []
@@ -52,7 +59,7 @@ function checkSlots<T extends { slot: number }>(items: T[]) {
   if (new Set(items.map((i) => i.slot)).size !== items.length) throw Error(unavailable)
   return items
 }
-function local(volatile: boolean, command?: Command): Shelf {
+function local(volatile: boolean, command?: Command | Compare) {
   let entries: RecordEntry[]
   try {
     entries = volatile
@@ -77,11 +84,20 @@ function local(volatile: boolean, command?: Command): Shelf {
           (document?.policy as { rulePackVersion: string } | undefined)?.rulePackVersion ?? null,
       })),
     }
+  if (command.action === 'compare') {
+    // One storage read or temporary array snapshot, with no per-slot awaits.
+    const records = command.refs.map(({ slot, base }) => {
+      const saved = entries.find((entry) => entry.slot === slot)
+      if (!saved?.document || saved.revision !== base) throw Error(conflict)
+      return saved
+    })
+    return { records }
+  }
   const current = entries.find((e) => e.slot === command.slot)
   if ((current?.revision ?? 0) !== command.base) throw Error(conflict)
   if (command.action === 'open') {
     if (!current?.document) throw Error(conflict)
-    return { record: current }
+    return current
   }
   if (command.action === 'delete' && !current?.document) throw Error(conflict)
   const record = {
@@ -99,14 +115,14 @@ function local(volatile: boolean, command?: Command): Shelf {
       throw Error('Browser storage is full or unavailable. Download the space as a file instead.')
     }
   }
-  return { record }
+  return record
 }
 async function request(
   location: SpaceLocation,
   token: string | undefined,
   signal: AbortSignal,
-  command?: Command,
-): Promise<Shelf> {
+  command?: Command | Compare,
+): Promise<unknown> {
   if (location !== 'account') {
     const run = () => local(location === 'temporary', command)
     if (location === 'browser' && navigator.locks)
@@ -114,6 +130,7 @@ async function request(
     return run()
   }
   if (!token) throw Error('Sign in again to use account spaces.')
+  const problem = command?.action === 'compare' ? compareError : unavailable
   let result: Response
   try {
     result = await fetch('/api/spaces', {
@@ -127,13 +144,17 @@ async function request(
       body: command ? JSON.stringify(command) : undefined,
     })
   } catch {
-    throw Error(unavailable)
+    throw Error(problem)
   }
   if (result.status === 409) throw Error(conflict)
   if (result.status === 401) throw Error('Sign in again to use account spaces.')
   if (result.status === 429) throw Error('Too many requests. Try again in a minute.')
-  if (!result.ok) throw Error(unavailable)
-  return command ? { record: await result.json() } : await result.json()
+  if (!result.ok) throw Error(problem)
+  try {
+    return await result.json()
+  } catch {
+    throw Error(problem)
+  }
 }
 
 export async function loadShelf(
@@ -157,13 +178,50 @@ export async function loadShelf(
   )
 }
 
+function readCopy(location: SpaceLocation, document: RecordEntry['document']) {
+  const space = parseSpace(JSON.stringify(document))
+  if (
+    location === 'account' &&
+    ('mustWork' in space.settings || 'mustBlock' in space.settings)
+  )
+    throw Error('Account copies cannot include private site checks.')
+  return space
+}
+
+export async function compareShelf(
+  location: SpaceLocation,
+  token: string | undefined,
+  signal: AbortSignal,
+  refs: { slot: number; base: number }[],
+): Promise<{ slot: number; space: Space }[]> {
+  signal.throwIfAborted()
+  // Parse into a fresh array so callers cannot add site names or change
+  // a selected revision while an account request or browser lock is pending.
+  const selected = selection.safeParse(refs)
+  if (!selected.success) throw Error('Choose one to six different saved spaces.')
+  const snapshot = await request(location, token, signal, {
+    action: 'compare',
+    refs: selected.data,
+  })
+  signal.throwIfAborted()
+  const result = comparison.safeParse(snapshot)
+  if (!result.success || result.data.records.length !== selected.data.length)
+    throw Error(compareError)
+  return result.data.records.map((record, index) => {
+    const { slot, base } = selected.data[index]
+    if (record.slot !== slot || record.revision !== base || record.document === null)
+      throw Error(conflict)
+    return { slot, space: readCopy(location, record.document) }
+  })
+}
+
 export async function changeShelf(
   location: SpaceLocation,
   token: string | undefined,
   signal: AbortSignal,
   command: Command,
 ) {
-  const parsed = response.safeParse((await request(location, token, signal, command)).record)
+  const parsed = response.safeParse(await request(location, token, signal, command))
   if (!parsed.success) throw Error(unavailable)
   const data = parsed.data
   if (
@@ -175,7 +233,7 @@ export async function changeShelf(
     if (data.document !== null) throw Error(unavailable)
     return
   }
-  const space = parseSpace(JSON.stringify(data.document))
+  const space = readCopy(location, data.document)
   if (command.action === 'save') {
     // Database JSON can reorder object keys. Compare normalized settings and windows.
     if (!sameDocument(command.document, data.document)) throw Error(unavailable)

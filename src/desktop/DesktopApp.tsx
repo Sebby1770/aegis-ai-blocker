@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BookMarked,
+  CalendarClock,
   FileDown,
   Redo2,
   Route,
@@ -51,6 +52,7 @@ import { compileImpact } from '../lib/impact'
 import { MAX_DESKTOP_ENTRIES } from './import-policy'
 import { Checks } from './Checks'
 import { Library } from './Library'
+import { TimeFinder } from '../components/TimeFinder'
 import { Spaces } from './Spaces'
 import type { OpenSpace } from './desktop-space'
 import { Customize } from './Customize'
@@ -73,6 +75,7 @@ const views = [
   { id: 'protection', label: 'Protection', Icon: Shield },
   { id: 'guided', label: 'Guided setup', Icon: Route },
   { id: 'spaces', label: 'Spaces', Icon: Layers },
+  { id: 'time', label: 'Time finder', Icon: CalendarClock },
   { id: 'inspect', label: 'Site inspector', Icon: ScanSearch },
   { id: 'checks', label: 'Policy checks', Icon: ClipboardCheck },
   { id: 'exceptions', label: 'Exceptions', Icon: ListFilter },
@@ -96,6 +99,9 @@ export function DesktopApp() {
   )
   const settings = history.present
   const [space, setSpace] = useState<OpenSpace>()
+  const timeDraft = useMemo<OpenSpace>(() => ({
+    name: 'Desktop draft', settings, plan: { version: 2, windows: [] },
+  }), [settings])
   const [customizing, setCustomizing] = useState(false)
   const [startWithSites, setStartWithSites] = useState(false)
   function setSettings(next: SetStateAction<RulesSettings>) {
@@ -504,6 +510,7 @@ export function DesktopApp() {
         {conflicts > 0 &&
           view !== 'protection' &&
           view !== 'spaces' &&
+          view !== 'time' &&
           view !== 'checks' &&
           view !== 'help' &&
           view !== 'guided' && (
@@ -520,6 +527,7 @@ export function DesktopApp() {
           view !== 'help' &&
           view !== 'guided' &&
           view !== 'spaces' &&
+          view !== 'time' &&
           view !== 'inspect' && (
             <section
               aria-label="Protection status"
@@ -623,8 +631,12 @@ export function DesktopApp() {
               }}
             />
           )}
+          {view === 'time' && (
+            <TimeFinder base={settings} draft={timeDraft} active={space} desktop={{ installed: known }} />
+          )}
           {view === 'spaces' && (
             <Spaces
+              findTime={() => navigate('time')}
               opened={space}
               open={setSpace}
               installed={known}

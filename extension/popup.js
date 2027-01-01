@@ -1,3 +1,4 @@
+import { renderFinder } from './time-ui.js'
 import { renderSpaces } from './spaces-ui.js'
 import { previewPass, renderPass } from './pass-ui.js'
 import { pilotConnected } from './pilot-store.js'
@@ -219,6 +220,7 @@ async function render() {
     const failed = invalidSession || stored.enforcementStatus === 'error' || (!!stored.focusSchedule && !plan)
     renderSchedule(pack, base, stored, pending, failed)
     renderSpaces({ pack, base, plan, stored, pending, failed })
+    renderFinder({ pack, base, plan, stored, pending, failed, pilot, refresh: render })
     if (stored.focusSession) byId('policy-hint').textContent = 'End your session before switching'
     renderSession({ activePack: pack, selection: state, normal: base, schedule: plan, stored, session,
       checking: pending, error: failed })
@@ -253,6 +255,7 @@ async function render() {
         : Number.isFinite(checked) ? `Checked ${new Date(checked).toLocaleDateString()}` : 'Bundled rules · checks every 6 hours'
   } catch {
     renderSpaces(null)
+    renderFinder(null)
     statusEl.textContent = 'Protection status unavailable'
     byId('protection').dataset.state = 'error'
     notice('Could not read your browser settings. Reopen the popup to try again.')
@@ -311,6 +314,7 @@ function traceInput() {
     : activePass ? 'Check a hostname against your policy and active pass.'
       : 'Enter a site to check the selected rules. Checks stay on this device.'
   byId('trace').dataset.blocked = String(!permitted && !!result?.blocked)
+  byId('time-site').hidden = !result || !!activePass
   traceWeek(result?.host)
   previewPass(result)
   byId('checks').hidden = !result || !!activePass

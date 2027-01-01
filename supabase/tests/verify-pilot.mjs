@@ -16,6 +16,14 @@ function spaceFixture(week) {
       settings:{activePolicyId:normal.id,strictMode:normal.strict,exportFormat:'hosts',allowDomains:['private.example'],
         blockDomains:[],enabledCategories:Object.fromEntries(pack.services.map(s=>[s.category,normal.block.includes(s.category)]))}}}
 }
+async function compareSpaces(client, user, refs) {
+  const result = await client.query('select public.compare_spaces($1,$2) body', [
+    user,
+    JSON.stringify(refs),
+  ])
+  return result.rows[0].body
+}
+
 async function test(pg, db) {
   const owner = randomUUID(),
     ext = resolve('extension'),
@@ -58,9 +66,51 @@ async function test(pg, db) {
     const openSpace={action:'open',slot:1,base:1}
     assert.deepEqual(await spaces(db,openSpace),saved[success])
     assert.equal((await spaces(db,openSpace,randomUUID())).error,'revision_conflict')
+    const second = await spaces(db, { ...writeSpace, slot: 2 })
+    const refs = [{ slot: 2, base: 1 }, { slot: 1, base: 1 }]
+    const snapshot = { records: [second, saved[success]] }
+    const conflict = { error: 'revision_conflict' }
+    const compare = (items, user = owner) => compareSpaces(db, user, items)
+    assert.deepEqual(await compare(refs), snapshot)
+    assert.deepEqual(await compare(refs, randomUUID()), conflict)
+    assert.deepEqual(await compare([refs[0], { slot: 6, base: 1 }]), conflict)
+    assert.deepEqual(await compare([refs[0], { slot: 1, base: 2 }]), conflict)
+    for (const invalid of [
+      null, {}, [], [null], [refs[0], refs[0]], [{ slot: 0, base: 1 }],
+      [{ slot: 1, base: 0 }], [{ slot: '1', base: 1 }],
+      [{ slot: 1, base: 2147483648 }], [{ ...refs[0], extra: 'data' }],
+    ]) await assert.rejects(compare(invalid), /invalid space selection/)
+    await db.query('set role service_role')
+    try {
+      assert.deepEqual(await compare(refs), snapshot)
+      await assert.rejects(db.query('select * from public.space_slots'), /permission denied/)
+    } finally {
+      await db.query('reset role')
+    }
+
+    // A reader sees both committed versions while another session is replacing
+    // a slot. After that commit, the original selection must fail as a whole.
+    await clients[0].query('begin')
+    let revised
+    try {
+      revised = await spaces(clients[0], {
+        ...writeSpace, slot: 2, base: 1, document: { ...document, name: 'Edited' },
+      })
+      assert.deepEqual(await compare(refs), snapshot)
+      await clients[0].query('commit')
+    } catch (error) {
+      await clients[0].query('rollback')
+      throw error
+    }
+    assert.deepEqual(await compare(refs), conflict)
+    const currentRefs = [{ slot: 2, base: 2 }, refs[1]]
+    assert.deepEqual(await compare(currentRefs), { records: [revised, saved[success]] })
     const rmSpace={action:'delete',slot:1,base:1}
     const removed=await spaces(db,rmSpace)
     assert.equal(removed.document,null)
+    assert.deepEqual(await compare(currentRefs), conflict)
+    assert.deepEqual(await compare([currentRefs[0], { slot: 1, base: 2 }]), conflict)
+    console.log('Space comparisons passed ordered snapshots, concurrent replacement, deletion and isolation')
     assert.deepEqual(await spaces(db,rmSpace),removed)
     assert.equal((await spaces(db,writes[success])).error,'revision_conflict')
     assert.equal((await spaces(db,openSpace)).error,'revision_conflict')
@@ -88,6 +138,7 @@ async function test(pg, db) {
       await db.query('set role ' + role)
       try {
         await assert.rejects(spaces(db,{action:'list'}),/permission denied/)
+        await assert.rejects(compare(refs), /permission denied/)
         await assert.rejects(db.query('select * from public.space_slots'),/permission denied/)
         await assert.rejects(manage(db,{action:'read'}), /permission denied/)
         await assert.rejects(db.query('select * from public.week_plans'), /permission denied/)
@@ -150,6 +201,8 @@ async function test(pg, db) {
             ])
           ).rows[0].body,
         )
+      if (req.url.endsWith('/compare_spaces'))
+        return send(await compareSpaces(db, args.p_user_id, args.p_refs))
       if (req.url.endsWith('/manage_space'))
         return send((await db.query('select public.manage_space($1,$2) body',[args.p_user_id,args.p_command])).rows[0].body)
       if (req.url.endsWith('/manage_week_plan'))
@@ -219,10 +272,21 @@ async function test(pg, db) {
     assert.equal(summary.slots.at(-1).name,'Work')
     assert.doesNotMatch(JSON.stringify(summary),/private|windows/)
     assert.deepEqual((await (await spaceRequest({action:'open',slot:4,base:1})).json()).document,spaceDoc)
+    const compare = { action: 'compare', refs: [{ slot: 4, base: 1 }, { slot: 2, base: 2 }] }
+    const comparison = await spaceRequest(compare)
+    assert.equal(comparison.status, 200)
+    assert.equal(comparison.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(
+      (await comparison.json()).records.map(entry => [entry.slot, entry.revision, entry.document.name]),
+      [[4, 1, 'Work'], [2, 2, 'Edited']],
+    )
     assert.equal((await spaceRequest({action:'delete',slot:4,base:0})).status,409)
     assert.equal((await spaceRequest({action:'delete',slot:4,base:1})).status,200)
     assert.equal((await spaceRequest(saveSpace)).status,409)
-    console.log('Account space API list, save, retry, open, stale delete and removal passed against PostgreSQL')
+    const stale = await spaceRequest(compare)
+    assert.equal(stale.status, 409)
+    assert.doesNotMatch(await stale.text(), /private|document|Edited|Work/)
+    console.log('Account space API list, save, retry, open, compare, stale delete and removal passed against PostgreSQL')
     const account = async (command) => {
       const res = await fetch(base + '/api/pilot', {
         method: 'post',

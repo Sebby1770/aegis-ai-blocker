@@ -18,6 +18,7 @@ const files = {
   'Aegis-Planner.html': await readFile('output/proof/Aegis-Planner.html'),
   'Test report.html': await readFile('output/proof/index.html'),
   'Aegis-Studio.json': example,
+  'Time-finder.png': await readFile('output/proof/time-offline.png'),
   'Studio.png': await readFile('output/proof/spaces-offline.png'),
 }
 const sha = (buffer) => createHash('sha256').update(buffer).digest('hex')

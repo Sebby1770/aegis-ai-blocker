@@ -3,6 +3,7 @@ import {
   ArrowRight,
   BookOpen,
   CalendarDays,
+  CalendarClock,
   Check,
   ChevronRight,
   Download,
@@ -22,6 +23,7 @@ import { compileSpace, mergeGoals, starterSpace, starters } from '../../lib/spac
 import { duration, policyTitle, weekStats } from '../../lib/week'
 import { downloadBlob } from '../../lib/download'
 import { WeekDialog, WeekList } from './WeekDialogs'
+import { TimeWorkspace } from './TimeWorkspace'
 import { SpaceForecast } from './SpaceForecast'
 import { SpaceShelf } from './SpaceShelf'
 import './week.css'
@@ -159,6 +161,7 @@ export function Spaces({ token, temporary, goToWeek }: Props) {
     () => ({ name: present.label, settings: rules, plan: present.plan }),
     [present, rules],
   )
+  const [finding, setFinding] = useState(false)
   const [selected, choose] = useState<Selected>(0)
   const [overlay, setOverlay] = useState<Overlay>()
   const [undo, setUndo] = useState<{ before: Space; after: Space }>()
@@ -280,6 +283,9 @@ export function Spaces({ token, temporary, goToWeek }: Props) {
       <SiteLists space={space} />
     </details>
   )
+  if (finding) return (
+    <TimeWorkspace temporary={temporary} token={token} base={rules} draft={draft} active={space} back={() => setFinding(false)} />
+  )
   return (
     <div className="wk sp">
       <header className="topbar">
@@ -301,6 +307,10 @@ export function Spaces({ token, temporary, goToWeek }: Props) {
               if (f) void open(f)
             }}
           />
+          <button className="wk-light" disabled={busy} onClick={() => setFinding(true)}>
+            <CalendarClock size={16} />
+            Find time
+          </button>
           <button className="wk-light" disabled={busy} onClick={() => file.current?.click()}>
             <FileUp size={16} />
             {busy ? 'Opening…' : 'Open space'}

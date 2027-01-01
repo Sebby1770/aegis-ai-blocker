@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, FileDown, FolderOpen, Layers, LockKeyhole, X } from 'lucide-react'
+import { ArrowRight, CalendarClock, FileDown, FolderOpen, Layers, LockKeyhole, X } from 'lucide-react'
 import { downloadText } from '../lib/download'
 import type { RulesSettings } from '../lib/rules-storage'
 import { MAX_SPACE_BYTES, parseSpace, writeSpace } from '../lib/space'
@@ -12,6 +12,7 @@ import { SpaceWeek } from './SpaceWeek'
 import type { DesktopStatus } from './types'
 
 type Props = {
+  findTime: () => void
   current: RulesSettings
   installed: DesktopStatus | null
   disabled: boolean
@@ -22,7 +23,7 @@ type Props = {
 
 const examples = starters.map((_, index) => spaceExample(index))
 
-export function Spaces({ current, installed, disabled, opened, open, save }: Props) {
+export function Spaces({ findTime, current, installed, disabled, opened, open, save }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const [selected, select] = useState(0)
   const example = examples[selected]
@@ -193,6 +194,9 @@ export function Spaces({ current, installed, disabled, opened, open, save }: Pro
               <h2>{opened.name}</h2>
             </div>
             <div className="space-actions">
+              <button className="refresh" disabled={disabled || loading} onClick={findTime}>
+                <CalendarClock size={16} /> Find time
+              </button>
               {exportButton}
               {openButton}
               <button

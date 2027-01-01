@@ -12,6 +12,8 @@ const [run, bench, catalog, desktop, mobile, pilot, guide, confirmed, mobileGuid
 const lab= await image('policy-lab')
 const weekly=await image('week-planner')
 const spaces=await image('spaces-offline')
+const timeFinder=await image('time-offline')
+const timePopup='data:image/png;base64,'+(await readFile('output/playwright/extension-time-result.png','base64'))
 const spaceReview='data:image/png;base64,'+(await readFile('output/playwright/extension-space-review.png','base64'))
 const timer='data:image/png;base64,'+(await readFile('output/playwright/extension-timer.png','base64'))
 const week= 'data:image/png;base64,' + (await readFile('output/playwright/extension-week.png','base64'))
@@ -78,6 +80,12 @@ figure,table,li{break-inside:avoid}img{max-height:105mm;object-fit:contain}code{
 <div class="stats"><div><strong>${ms(run.recoveryMs)}</strong>Undo and browser recheck</div>
 <div><strong>${ms(bench.p95Ms)}</strong>Policy computation at p95</div>
 <div><strong>${catalog.overdue.length} of ${catalog.services.length}</strong>Services due for review</div></div></header>
+<section><small>Try it &nbsp; / &nbsp; Time finder</small>
+<h2>When can I get an uninterrupted hour?</h2>
+<p>Open Time finder. The Code example looks for a full hour with Cursor available and ChatGPT blocked. Select a day, adjust the start, then check the rules under Why this works. Your calendar file contains a private event called Focus time.</p>
+<div class="screens"><figure><img src="${timeFinder}" alt="Time finder in the offline edition"><figcaption>Offline demo with a fixed clock in Melbourne. Matching times depend on the Space, time zone and site goals.</figcaption></figure>
+<figure><img src="${timePopup}" alt="Matching periods in the browser extension"><figcaption>Chromium example using a separate disposable profile. The forecast does not check your personal calendar or other filters.</figcaption></figure></div>
+</section>
 <section><small>Try it &nbsp; / &nbsp; Spaces</small>
 <h2>What would change if you switched?</h2>
 <p>Open Spaces and select Studio in a fresh offline planner. For cursor.com, the sample changes allowed time from 46 to 76 hours per week. It opens 33 hours and closes another three. Select an affected catalog domain to see the first difference.</p>

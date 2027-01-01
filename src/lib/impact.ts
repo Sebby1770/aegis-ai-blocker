@@ -1,4 +1,4 @@
-import { desktopDomains } from '../desktop/desktop-rules'
+import { desktopEntries } from '../desktop/desktop-rules'
 import { canonicalHost, resolveRules, rulePack, type ExportFormat } from './blocklists'
 import { matchDomainTrie, trieFor } from './domain-trie'
 import type { RulesSettings } from './rules-storage'
@@ -39,17 +39,32 @@ export function compileImpact(settings: RulesSettings) {
   const allow = trieFor(allowed)
   const deny = trieFor(blocked)
   const exact = new Set(blocked)
-  const desktop = new Set(desktopDomains(settings))
   const custom = new Set(settings.blockDomains)
-  function trace(input: string, target: Target) {
+  // Browser-only previews such as a scheduled week never need to expand or
+  // sort the desktop aliases. Use the resolved snapshot if a caller asks later.
+  let desktop: Set<string> | undefined
+  const desktopSet = () => (desktop ??= new Set(desktopEntries(exact, allow)))
+  let differences: typeof catalog | undefined
+  // Policy Lab checks the same hostname across seven targets in succession.
+  // Keep only the previous canonical hostname and its target-independent rules.
+  let previous: { host: string; exception: string; parent: string } | undefined
+  function lookup(input: string) {
+    if (previous && input === previous.host) return previous
     const host = canonicalHost(input)
     if (!host) throw new Error('Enter a valid hostname or HTTP(S) address.')
-    const exception = matchDomainTrie(allow, host)
-    const parent = matchDomainTrie(deny, host)
+    previous = {
+      host,
+      exception: matchDomainTrie(allow, host),
+      parent: matchDomainTrie(deny, host),
+    }
+    return previous
+  }
+  function trace(input: string, target: Target) {
+    const { host, exception, parent } = lookup(input)
     const isExact = target === 'desktop' || target === 'hosts'
     const matched =
       target === 'desktop'
-        ? desktop.has(host)
+        ? desktopSet().has(host)
         : target === 'hosts'
           ? exact.has(host)
           : !!parent && !exception
@@ -99,10 +114,20 @@ export function compileImpact(settings: RulesSettings) {
       }),
     )
   }
-  const differences = catalog.filter(
-    ({ host }) => trace(host, 'browser').blocked !== desktop.has(host),
-  )
-  return { trace, check, differences, blocked, allowed, desktop }
+  return {
+    trace,
+    check,
+    get differences() {
+      return (differences ??= catalog.filter(
+        ({ host }) => trace(host, 'browser').blocked !== desktopSet().has(host),
+      ))
+    },
+    blocked,
+    allowed,
+    get desktop() {
+      return desktopSet()
+    },
+  }
 }
 
 export function sharingCopy(settings: RulesSettings): RulesSettings {

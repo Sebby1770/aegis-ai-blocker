@@ -10,6 +10,7 @@ import {
   ScanSearch,
   Columns3,
   CalendarDays,
+  CalendarClock,
   Menu,
   X,
   FlaskConical,
@@ -37,6 +38,7 @@ import { QuickFind } from './QuickFind'
 const navItems = [
   { to: '/app', label: 'Overview', Icon: LayoutDashboard },
   { to: '/app/spaces', label: 'Spaces', Icon: Layers3 },
+  { to: '/app/time', label: 'Time finder', Icon: CalendarClock },
   { to: '/app/setup', label: 'Setup', Icon: Route },
   { to: '/app/planner', label: 'Planner', Icon: Columns3 },
   { to: '/app/week', label: 'Week', Icon: CalendarDays },

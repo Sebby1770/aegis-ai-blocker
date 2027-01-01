@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.6.0"
-    CURRENT_PROJECT_VERSION: "6"
+    MARKETING_VERSION: "0.7.0"
+    CURRENT_PROJECT_VERSION: "7"
     AEGIS_APP_ID: com.sebby1770.AegisAIBlocker
     AEGIS_GROUP: "group.$(AEGIS_APP_ID)"
     CODE_SIGN_ENTITLEMENTS: Aegis.entitlements

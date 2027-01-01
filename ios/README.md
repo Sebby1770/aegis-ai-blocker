@@ -1,6 +1,6 @@
 # Aegis for iPhone and iPad
 
-Aegis 0.6 is a developer preview for iOS and iPadOS 17 or later. The app
+Aegis 0.7 is a developer preview for iOS and iPadOS 17 or later. The app
 includes an optional [Safari content blocker](https://developer.apple.com/documentation/safariservices/creating-a-content-blocker).
 A provisioned build can send your approved rules to Safari. The blocker
 covers HTTP and HTTPS requests in Safari only. It cannot filter other apps,
@@ -38,6 +38,40 @@ Use Back to close the preview. Its schedule and site query are kept in memory.
 A space can reveal private sites and work hours. Keep exported files private.
 Use the same catalog on both devices, a v1 Space file of at most 256 KiB and
 up to 500 hostnames per list.
+
+## Find time for several sites
+
+1. Open **Spaces → Time finder**. The example looks for an uninterrupted
+   hour when the browser would allow `cursor.com` and block `chatgpt.com`.
+   It uses the Space you have open, including its exceptions.
+2. Tap a site to edit its name, change the required outcome or remove it.
+   **Add site** accepts a hostname or URL. The finder checks only the
+   normalized hostname, preserves `www`, and never visits the site. Add up to
+   20 sites. **Use Space checks** replaces your search with the checks from
+   an imported Space if they fit that limit. The search stays in memory
+   until you leave Time finder.
+3. Tap the duration and choose a preset or **Custom length** for an interval
+   of 1 to 1,440 minutes. Choose **08–20** for 08:00–20:00, **Any time** for
+   all hours or **Custom** to enter your own hours, including overnight.
+   Aegis looks from the next whole minute through the end of the sixth day
+   after today. Every requirement must hold for the full duration. Adjacent
+   matching policies can span midnight. The clock can skip or repeat an
+   hour during daylight saving changes. The requested duration always counts
+   elapsed minutes.
+4. Choose a date and **Start time** to see other matching starts. The menu
+   includes the first and last possible start in each range and quarter-hour
+   choices in between. **Show start in Spaces** jumps back to that time on
+   the chart. If nothing fits, check which policies disagree or try a shorter
+   duration.
+5. **Share .ics** creates a one-time calendar file for the displayed interval.
+   The event is called *Focus time* and marked private. It uses UTC timestamps
+   and includes no website, Space or policy names. The recipient can see the
+   times. Aegis never requests calendar access. Your calendar app decides how
+   to handle the file and its private flag.
+
+This is a forecast for the browser extension with the selected Space active.
+It does not inspect temporary passes, live browser settings or other filters.
+Choosing a time leaves the draft, the browser and Safari unchanged.
 
 ## Apply a policy in Safari
 
@@ -224,7 +258,9 @@ The fixtures cover both adapters for every pinned preset and hostname, plus
 import review, validation, exception precedence, AdGuard parity, persistence,
 recovery, library limits, name validation, stale selections and undo.
 The Safari script also checks Space files, weekly totals, overnight boundaries,
-site transitions and the reviewed copy to a draft. To compare a Studio file
+site transitions and the reviewed copy to a draft. Time finder checks cover
+10,080 candidate starts, overnight sessions, one-minute gaps, local clock
+changes, goal limits, exceptions and calendar privacy. To compare a Studio file
 exported from the planner with the companion sample, run
 `output/ios-preview/check-spaces /path/to/studio.json` after the script.
 Use the unmodified Studio template without custom sites.
@@ -236,6 +272,8 @@ embedded extension in the unsigned build. It leaves Safari settings alone.
 
 To exercise Spaces, Policy Lab and Library in the Xcode UI, choose an **unused simulator** in
 the AegisAIBlocker scheme and run the LibraryTests target with Product → Test.
+The Time finder test chooses an alternate day, adds a conflicting URL,
+removes the conflict and jumps to the chosen time in Spaces.
 The Spaces test compares a workday and weekend, cancels a review, then copies
 a scheduled preset and undoes the change. The lab test compares presets, reviews proposed fixes, saves and undoes the edit.
 The library test saves a copy, switches presets, inspects site changes, replaces the

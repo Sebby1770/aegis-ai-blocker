@@ -4,11 +4,22 @@
 
 Download the preview ZIP from the repository's installer workflow, extract it, open the browser's Extensions page, enable Developer mode and use **Load unpacked** on the folder containing `manifest.json`. Pin Aegis. The public store listing still requires review.
 
-The first policy is Strict no-AI. Select **Policy** in the quick links to jump to the preset list. **Check a site**, **Schedule** and **Proof** open the corresponding tools. Pick a preset, or import a v1 Aegis JSON backup under **Import a policy or view proof**. Review additions and removals first. Import resumes the policy and preserves existing local requirements. A different catalog version, unknown categories, conflicting requirements, malformed or overlapping entries or a list over 500 hosts prevents import. Custom policies use the category selection and strict setting in the backup.
+The first policy is Strict no-AI. Select **Policy** in the quick links to jump to the preset list. **Check a site**, **Find time**, **Schedule** and **Proof** open the corresponding tools. Pick a preset, or import a v1 Aegis JSON backup under **Import a policy or view proof**. Review additions and removals first. Import resumes the policy and preserves existing local requirements. A different catalog version, unknown categories, conflicting requirements, malformed or overlapping entries or a list over 500 hosts prevents import. Custom policies use the category selection and strict setting in the backup.
 
 **Check a site** evaluates a hostname locally without visiting it. A parent block also covers its subdomains. A higher-priority allow exception applies to its named host and descendants. The editor shows the actual scope before you add one. For compatibility, an exception starting with `www.` uses the base domain. Requirements preserve the exact hostname. A browser exception cannot override an operating-system or network filter.
 
 Choose **Must keep working** or **Must stay blocked** to check the candidate policy and future updates. These are tests only. A failed check keeps the previous browser rules and lets you review exceptions or discard pending edits. A pause keeps explicit custom blocks in place. Timed pauses recover on browser startup. An assertion that would fail during a pause or after resuming prevents that change.
+
+## Time finder
+
+Choose **Find time** at the top of the popup to plan a period when every site meets your goals. To leave the planner open, choose **Open fresh tab** before entering sites. The new tab starts empty.
+
+1. Enter one hostname or web address per line under **Keep available** or **Keep blocked**. You can leave either list empty. Enter up to 20 distinct sites in total. **Use saved checks** appears when your existing requirements fit. You can also start from a result under **Check a site**.
+2. Set a duration from 1 to 1,440 minutes. Choose any time, daytime, overnight or custom local hours. A range like 21:00–02:00 extends into the next day. Aegis checks the remaining time today and the next six local dates. Every minute must satisfy all the goals, even if your scheduled preset changes during that time.
+3. Choose a day, then a period if several fit. Adjust the start with the slider or arrow keys. Expand **Why this time works** to inspect the rules for each part of the interval. If no period fits, review any conflicts or try a shorter duration or wider hours when offered.
+4. Choose **Download calendar file** and open `focus-time.ics` to review the event in your calendar. It contains a private “Focus time” event with absolute start and end times. Check your calendar’s sharing settings before saving. The file omits site names and policy details. It schedules no browser changes.
+
+Search uses the confirmed personal browser policy, enabled weekly schedule and exceptions. It checks installed rules again before exporting. Pauses, focus sessions, temporary passes, pilot pairing, unconfirmed changes and unsaved schedule edits prevent a search. Close the dialog to clear your inputs. No sites are visited, uploaded or added to your saved checks. A matching time predicts only Aegis browser rules. A sleeping computer, other filters, or later edits can change actual access. Refresh the search after a change.
 
 ## Spaces
 

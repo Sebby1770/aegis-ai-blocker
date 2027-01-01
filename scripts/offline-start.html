@@ -17,8 +17,13 @@ small{text-transform:uppercase;color:#cdf4b2;letter-spacing:.14em;font-size:12px
 h1{font:400 clamp(42px,5vw,68px)/1.04 Georgia,serif;letter-spacing:-.045em;margin:26px 0}
 h1 em{color:#d3f2bb}
 header p{color:#dfebe2;max-width:40ch}
+header>div,header>a{min-width:0}
 header img{display:block;width:100%;border-radius:12px;box-shadow:0 14px 35px #0d2f2744}
 header a{color:#efffe7}
+.go:focus-visible{outline-color:#eaffc8}
+article a+ a{margin-left:12px}
+article p+ a{display:inline-block;font-size:14px;margin-top:11px}
+header .go{margin-right:14px}
 .go{display:inline-block;background:#d4f3b0;color:#123428;padding:13px 18px;border-radius:10px;font-weight:600;text-decoration:none;margin:8px 14px 8px 0}
 .go:hover{background:white}
 section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -33,17 +38,17 @@ a:focus-visible{outline:3px solid #549c75;outline-offset:5px}
 </style>
 </head>
 <body><main>
-<nav><b>aegis.</b><span>3.0 preview &nbsp; / &nbsp; Offline edition</span><a href="Test%20report.html">Test report ↗</a></nav>
-<header><div><small>Meet Spaces</small><h1>One policy.<br><em>A whole week.</em></h1>
-<p>Try Studio with <b>cursor.com</b>. You gain 33 hours and lose three. Tap a day to find out when the browser would let you use it.</p>
-<p>Explore without signing in or changing installed rules. Download your space before you close the tab.</p>
-<a href="Aegis-Planner.html#spaces" class="go">Open Spaces &nbsp; →</a> <a href="Aegis-Studio.json" download>Save example ↓</a></div>
-<a href="Studio.png"><img src="Studio.png" alt="Studio compared with the Work week example in Aegis"></a>
+<nav><b>aegis.</b><span>3.1 preview &nbsp; / &nbsp; Offline edition</span><a href="Test%20report.html">Test report ↗</a></nav>
+<header><div><small>Time finder</small><h1>An hour for<br><em>deep work.</em></h1>
+<p>Find 60 minutes with Cursor available and ChatGPT blocked. Try the Studio example or open your own Space.</p>
+<p>Choose a day and slide the start time. Save a private calendar event without including any website names.</p>
+<a href="Aegis-Planner.html#time" class="go">Find a time &nbsp; →</a> <a href="Aegis-Planner.html#spaces">Open Spaces →</a></div>
+<a href="Time-finder.png"><img src="Time-finder.png" alt="Example Time finder forecast with matching periods in green"></a>
 </header>
 <section>
-<article><a href="Aegis-Planner.html#week">Plan your week →</a><p>Set hours and check for overlaps, even after midnight.</p></article>
-<article><a href="Aegis-Planner.html#lab">Compare your sites →</a><p>Try a list of up to 500 sites. The checks run on this device.</p></article>
-<article><a href="Aegis-Planner.html#devices">Check a file →</a><p>Compare rules and receipts with a draft before committing to it.</p></article>
+<article><a href="Aegis-Planner.html#week">Plan your week →</a><p>Set hours and check for overlaps, even after midnight.</p><a href="Aegis-Studio.json" download>Save Studio example ↓</a></article>
+<article><a href="Aegis-Planner.html#lab">Compare your sites →</a><p>Try a list of up to 500 sites. The checks run on this device.</p><a href="Aegis-Planner.html#planner">Compare policies →</a></article>
+<article><a href="Aegis-Planner.html#devices">Check a file →</a><p>Compare rules and receipts with a draft before committing to it.</p><a href="Studio.png">View Studio example →</a></article>
 </section>
-<footer><span>Only the browser extension can switch policies on a schedule. Review the file there before activating it.</span><a href="SHA256SUMS.txt">File checksums</a></footer>
+<footer><span>This offline edition leaves installed rules alone. Download your work before closing the tab.</span><a href="SHA256SUMS.txt">File checksums</a></footer>
 </main></body></html>

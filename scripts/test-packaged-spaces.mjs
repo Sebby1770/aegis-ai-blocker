@@ -55,6 +55,18 @@ try {
     await page.setViewportSize({ width, height: 960 })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
   }
+  await page.getByRole('link', { name: /Find a time/ }).click()
+  await page.getByRole('button', { name: 'Save to calendar' }).waitFor()
+  // Tomorrow's first start is valid regardless of the current minute.
+  await page.locator('.tf-chart button').nth(1).click()
+  const [event] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Save to calendar' }).click(),
+  ])
+  const ics = await readFile(await event.path(), 'utf8')
+  assert.match(ics, /SUMMARY:Focus time/)
+  assert.doesNotMatch(ics, /cursor|chatgpt|studio/i)
+  await page.goto(pathToFileURL(join(edition, 'Start here.html')).href)
   await page.getByRole('link', { name: /Open Spaces/ }).click()
   await page.getByText('30h more', { exact: true }).first().waitFor()
   await page.getByRole('button', { name: 'Download space', exact: true }).click()
@@ -77,6 +89,13 @@ try {
   await has('#status', 'Browser protection active')
   const before = await rules()
   assert.ok(before.length)
+  await popup.click('#time-finder')
+  await popup.fill('#time-work', 'github.com')
+  await popup.fill('#time-block', 'chatgpt.com')
+  await popup.click('#time-search')
+  await has('#time-status', '2 sites match')
+  await popup.click('#time-close')
+  assert.deepEqual(await rules(), before)
   await popup.click('#spaces')
   await popup.locator('#space-file').setInputFiles(source)
   await has('#space-name-preview', 'Studio')

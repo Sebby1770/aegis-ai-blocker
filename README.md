@@ -8,13 +8,23 @@ rules affect them before changing a browser or computer.
 
 **[Start with guided setup](docs/guided-setup.md)** · [See the test results](docs/impact-review.md) · [Install desktop apps](desktop/README.md) · [Browser extension](extension/README.md) · [Backend setup](docs/backend-pilot.md)
 
-## Try Aegis 3.0 without a terminal
+## Try Aegis 3.1 without a terminal
 
 Download **Aegis-offline** from a successful [CI run](https://github.com/Sebby1770/aegis-ai-blocker/actions/workflows/ci.yml).
-Extract it, open **Start here.html** and choose **Open Spaces**. You can also
-[open the offline planner](docs/guided-setup.md#open-the-offline-planner) directly.
+Extract it and open **Start here.html**. Choose **Find a time**. The planner
+runs on your device without signing in or changing installed rules.
 
-Choose **Studio** and compare `cursor.com`. In a fresh preview, the browser
+### Find an uninterrupted hour
+
+1. Keep the **Code** example. It looks for an hour when Cursor is available and ChatGPT stays blocked.
+2. Pick a day and adjust the start. **Why this works** shows which rules apply, even if a session spans multiple policies.
+3. Try **Compare saved Spaces** to see which of your own setups fits. **Save to calendar** creates a private `.ics` event called *Focus time*. It contains no site names. Open the file in your calendar to confirm it.
+
+[Time finder](docs/guided-setup.md#find-a-time) checks your chosen browser schedule. It does not read your calendar or visit the sites. The Chromium extension can use its confirmed schedule. Mac and Windows can also include the last checked Aegis desktop entries. The iPhone and iPad preview works from a Space.
+
+### Preview a Space
+
+Open **Spaces**, choose **Studio** and compare `cursor.com`. In a fresh preview, the browser
 would allow 76 hours a week instead of 46. The timeline shows 33 newly allowed
 hours and three newly blocked hours. Select a different site or inspect the
 first change for any affected catalog domain.

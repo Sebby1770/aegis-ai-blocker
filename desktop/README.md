@@ -18,6 +18,12 @@ store review. Do not instruct users to disable platform security protections.
 The website's installer/store buttons accept published HTTPS URLs through
 `.env.example`; unset URLs display preview availability honestly.
 
+## Time finder
+
+Choose **Time finder** to compare browser schedules, or select **Find time** inside an open Space. The desktop draft is a fixed policy. Select an example or open a Space file to try a weekly schedule. Set up to 20 sites across **Keep available** and **Keep blocked**, choose a duration and select a day. Move the slider to change the suggested start.
+
+**Include desktop entries** adds the last checked Aegis desktop list to the forecast. An exact desktop entry can still block a site the browser would allow. Choose **Check status** to refresh. This leaves your policy and hosts file untouched and excludes other filters. **Save to calendar** creates a private event without site names. Check your appointments before importing it.
+
 ## Spaces on desktop
 
 Choose **Spaces** and **Try Studio** to explore the example, or choose
