@@ -223,8 +223,8 @@ function showTimes() {
     const button = make('button', '')
     button.type = 'button'
     button.disabled = !date.slots.length
-    button.setAttribute('aria-label', dayLabel(date.start) + (button.disabled
-      ? ' · No matching start' : ' · First start ' + clock(date.slots[0].start)))
+    button.title = dayLabel(date.start) + (button.disabled
+      ? ' · No matching start' : ' · First start ' + clock(date.slots[0].start))
     button.append(make('span', weekday(date.start)), make('b', new Date(date.start).getDate()))
     button.onclick = () => selectDay(index)
     return button

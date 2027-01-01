@@ -186,11 +186,11 @@ export function TimeFinder({ base, draft, active, back, desktop, saved }: Props)
             {checks > MAX_TIME_SITES ? 'Choose up to 20 checks manually' : 'Use saved site checks (' + checks + ')'}
           </button>}
           <hr />
-          <h3><Hourglass size={15} />Duration</h3>
+          <h3><Hourglass size={15} />Duration (minutes)</h3>
           <div className="tf-options" role="group" aria-label="Duration">
             {[25, 45, 60, 90].map(n => <button key={n} aria-label={n + ' minutes'}
               onClick={() => { setCustom(false); edit({ length: String(n) }) }}
-              aria-pressed={!custom && input.length === String(n)}>{n}m</button>)}
+              aria-pressed={!custom && input.length === String(n)}>{n}</button>)}
             <button aria-pressed={custom} onClick={() => setCustom(true)}>Other</button>
           </div>
           {custom && <label className="tf-minutes">Minutes

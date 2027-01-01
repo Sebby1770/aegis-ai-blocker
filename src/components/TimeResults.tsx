@@ -40,7 +40,7 @@ function Agenda({ result, selected, onSelect }: {
         const width = day.end - day.start
         const label = dayName(day.start) + (slot ? ', first start ' + formatTime(slot.start) : ', no opening')
         const length = (ms: number) => (100 * ms / width) + '%'
-        return <button type="button" className="tf-track-row" aria-label={label}
+        return <button type="button" className="tf-track-row"
           title={label} key={day.start} aria-pressed={current} disabled={!slot}
           onClick={() => onSelect(slot.start)}>
           <span>{i === 0 ? 'Today' : dayName(day.start, true)}<small>{i > 0 && new Date(day.start).getDate()}</small></span>

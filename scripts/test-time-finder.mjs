@@ -64,6 +64,15 @@ try {
     await sizes('first')
     await shot(offline ? 'offline' : 'desktop')
 
+    // Voice control can use the on-screen labels. Full dates and the first
+    // opening stay available as descriptions of the chart buttons.
+    const dayChoices = page.getByRole('group', { name: 'Choose a day' })
+    const today = dayChoices.getByRole('button', { name: 'Today 08:00', exact: true })
+    assert.match(await today.getAttribute('title'), /Monday.*4 Jan.*first start 08:00/)
+    for (const n of [25, 45, 60, 90]) {
+      const control = btn(n + ' minutes')
+      assert.equal(await control.innerText(), String(n))
+    }
     const slider = page.getByRole('slider', { name: 'Adjust start time' })
     await slider.press('End')
     assert.equal(await moment.textContent(), '19:00–20:00')
