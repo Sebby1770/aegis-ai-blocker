@@ -17,4 +17,6 @@ export function findTime(options: {
   now?: number
   hours?: [number, number]
 }): TimeForecast
+export function timeOffset(ms: number): string
+export function choiceOffset(day: TimeRange, start: number): string
 export function calendarEvent(start: number, end: number): string

@@ -83,6 +83,24 @@ describe('Finding actual uninterrupted minutes', () => {
     ])
   })
 
+  it('distinguishes both starts in the repeated hour, including exact fits', () => {
+    const raw = execFileSync(process.execPath, ['--input-type=module', '-e', `
+      import { calendarEvent, choiceOffset, findTime } from './extension/time-finder.js'
+      const { days, slots } = findTime({
+        now: new Date(2027, 10, 7).getTime(), hours: [60, 90], windows: [], matches: [true], minutes: 30,
+      })
+      console.log(JSON.stringify(slots.slice(0, 3).map(({ start, end }, i) => [
+        choiceOffset(days[i < 2 ? 0 : 1], start),
+        calendarEvent(start, end).match(/DTSTART:([0-9TZ]+)/)[1],
+      ])))
+    `], { env: { ...process.env, TZ: 'America/New_York' }, encoding: 'utf8' })
+    expect(JSON.parse(raw)).toEqual([
+      [' UTC−4:00', '20271107T050000Z'],
+      [' UTC−5:00', '20271107T060000Z'],
+      ['', '20271108T060000Z'],
+    ])
+  })
+
   it('rejects incomplete forecasts and ambiguous inputs', () => {
     for (const minutes of [0, -1, 0.5, 1441, NaN]) expect(() => findTime({ ...options, minutes })).toThrow()
     expect(() => findTime({ ...options, matches: [] })).toThrow()

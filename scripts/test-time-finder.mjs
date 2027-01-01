@@ -138,6 +138,34 @@ try {
     await page.close()
     console.log(engine, offline ? 'offline' : 'web', 'passed Time finder, 12 widths, private calendar, day picks, overnight times and recovery.')
   }
+  // Both 01:00 starts on the fall-back Sunday must remain distinguishable,
+  // even when a session fills the entire period and has no slider.
+  const page = await browser.newPage({
+    timezoneId: 'America/New_York', locale: 'en-US', viewport: { width: 320, height: 740 },
+  })
+  await page.clock.setFixedTime(new Date('2027-11-07T04:01:00Z'))
+  await page.goto(local + '#time')
+  page.setDefaultTimeout(9000)
+  await page.getByRole('textbox', { name: 'Keep available', exact: true }).fill('files.example')
+  await page.getByRole('button', { name: '25 minutes' }).click()
+  await page.getByRole('button', { name: 'Custom', exact: true }).click()
+  await page.getByLabel('From', { exact: true }).fill('01:00')
+  await page.getByLabel('Until', { exact: true }).fill('01:25')
+  const starts = page.getByRole('group', { name: 'Available periods' }).getByRole('button')
+  await starts.nth(1).waitFor()
+  for (const i of [0, 1]) {
+    const offset = 'UTC−' + (4 + i) + ':00'
+    assert.match(await starts.nth(i).textContent(), new RegExp('01:00 ' + offset))
+    await starts.nth(i).click()
+    assert.equal(await page.locator('.tf-adjust small').textContent(), offset)
+    const [file] = await Promise.all([
+      page.waitForEvent('download'), page.getByRole('button', { name: 'Save to calendar' }).click(),
+    ])
+    assert.ok((await readFile(await file.path(), 'utf8')).includes('DTSTART:20271107T0' + (5 + i) + '0000Z'))
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await page.close()
+  console.log(engine, 'distinguished both occurrences of 01:00 and exported separate calendar times.')
 } finally {
   await browser.close()
   await server.close()

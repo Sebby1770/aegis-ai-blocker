@@ -18,7 +18,7 @@ before closing the tab. The draft and edit history stay in memory.
 5. **Compare Spaces** shows the first match in each example and your draft. **Compare saved Spaces** lets you add up to six named copies from this tab, this browser or a signed-in account. Select the copies and confirm. The list is a snapshot. Refresh if a copy changes. An account comparison sends only slot numbers and revisions. Site goals stay local.
 6. Select **Save to calendar**. Open **Focus-time.ics** in your calendar and check for other appointments before confirming. The event uses UTC start and end times, is marked private and has the generic title *Focus time*. Only the appointment is exported. A calendar invitation cannot change your Aegis settings.
 
-Time finder starts at the next whole minute and finishes at the end of the seventh local date including today. It counts elapsed minutes through daylight saving changes and keeps adjacent periods together when every site still matches. If a session is too long, try the suggested shorter duration or compare another Space. No forecast reads your calendar, contacts a site, or verifies live access. System rules and other filters may still block a site.
+Time finder starts at the next whole minute and finishes at the end of the seventh local date including today. It counts elapsed minutes through daylight saving changes and keeps adjacent periods together when every site still matches. When an hour repeats, use the UTC offset beside each start time to tell the two occurrences apart. If a session is too long, try the suggested shorter duration or compare another Space. No forecast reads your calendar, contacts a site, or verifies live access. System rules and other filters may still block a site.
 
 ## Switch spaces
 

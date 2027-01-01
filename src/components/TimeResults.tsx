@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { CalendarPlus, Check, CircleAlert, Clock3, Globe2, MoveRight, X } from 'lucide-react'
-import { calendarEvent, type TimeSlot } from '../../extension/time-finder.js'
+import { calendarEvent, choiceOffset, timeOffset, type TimeSlot } from '../../extension/time-finder.js'
 import { downloadBlob } from '../lib/download'
 import {
   bestPartial, choicesForDay, crossesDate, dayName, formatTime, latestStart,
-  periodRows, timeOffset, timeZone, type SearchResult,
+  periodRows, timeZone, type SearchResult,
 } from '../lib/time-search'
 import { duration } from '../lib/week'
 
@@ -119,7 +119,7 @@ function AdjustStart({ result, slot, start, onSelect }: {
     {choices.length > 1 && <div className="tf-options" role="group" aria-label="Available periods">
       {choices.map((s, i) => <button key={s.start} aria-pressed={s === slot} onClick={() => onSelect(s.start)}>
         <span className="tf-sr">Period {i + 1} at </span>{formatTime(s.start)}
-        {timeOffset(s.start) !== timeOffset(choices[0].start) && ' ' + timeOffset(s.start)}
+        {choiceOffset(result.days[dayIndex], s.start)}
       </button>)}
     </div>}
     {slot.start < max ? <>
@@ -129,7 +129,7 @@ function AdjustStart({ result, slot, start, onSelect }: {
         value={(start - slot.start) / 60000}
         onChange={e => onSelect(slot.start + Number(e.target.value) * 60000)} />
       <div className="tf-row"><span>{formatTime(slot.start)}</span><span>{formatTime(max)}</span></div>
-    </> : <p>Only one start time fits this period.</p>}
+    </> : <>{header}<p>Only one start time fits this period.</p></>}
   </div>
 }
 

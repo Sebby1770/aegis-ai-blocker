@@ -123,11 +123,6 @@ export function dayName(ms: number, short = false) {
     ? { weekday: 'short' }
     : { weekday: 'long', day: 'numeric', month: 'short' })
 }
-export function timeOffset(ms: number) {
-  const offset = -new Date(ms).getTimezoneOffset()
-  return 'UTC' + (offset >= 0 ? '+' : '−') + Math.floor(Math.abs(offset) / 60) +
-    ':' + String(Math.abs(offset) % 60).padStart(2, '0')
-}
 export function timeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone?.replaceAll('_', ' ') || 'Local time'
 }

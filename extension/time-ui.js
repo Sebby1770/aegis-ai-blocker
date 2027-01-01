@@ -2,7 +2,7 @@ import { canonicalRules } from './controller.js'
 import { canonicalHost } from './hostname.js'
 import { sha256 } from './release.js'
 import { editingSchedule } from './schedule-ui.js'
-import { calendarEvent } from './time-finder.js'
+import { calendarEvent, choiceOffset, timeOffset } from './time-finder.js'
 import { MAX_TIME_SITES, timeGoals } from './time-goals.js'
 import { lastStart, policiesDuring, timeForecast } from './time-query.js'
 
@@ -165,7 +165,7 @@ function selectTime() {
   const periods = policiesDuring(week, start, end)
   el('date').textContent = dayLabel(start) + ' · ' + week.minutes + ' min'
   el('range').textContent = stamp(start, end)
-  el('offset').setAttribute('aria-valuetext', dayLabel(start) + ' ' + clock(start))
+  el('offset').setAttribute('aria-valuetext', dayLabel(start) + ' ' + clock(start) + choiceOffset(day, start))
   const count = week.goals.length
   const policy = periods.length === 1 ? periods[0].policy.title : periods.length + ' policy periods'
   el('status').textContent = count + (count === 1 ? ' site matches' : ' sites match') + ' · ' + policy
@@ -173,8 +173,8 @@ function selectTime() {
   el('details').replaceChildren()
   for (const period of periods)
     renderChecks(el('details'), period.policy, period.policy.title + ' · ' + stamp(period.start, period.end))
-  const startZone = new Date(start).toTimeString().slice(9, 17)
-  const endZone = new Date(end).toTimeString().slice(9, 17)
+  const startZone = timeOffset(start)
+  const endZone = timeOffset(end)
   el('footnote').textContent = week.zone + ' · ' + startZone + (startZone !== endZone ? ' → ' + endZone : '') +
     '. The file adds “Focus time” with no site names. No rules change. Other filters may still block a site.'
   message('notice')
@@ -209,7 +209,7 @@ function selectDay(index) {
     button.setAttribute('aria-pressed', String(i === index))
   el('runs').hidden = day.slots.length < 2
   el('runs').replaceChildren(...day.slots.map((slot, i) => {
-    const button = make('button', stamp(slot.start, slot.until))
+    const button = make('button', stamp(slot.start, slot.until) + choiceOffset(day, slot.start))
     button.type = 'button'
     button.onclick = () => selectPeriod(i)
     return button

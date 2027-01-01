@@ -70,6 +70,18 @@ export function findTime({ windows, matches, minutes, now = Date.now(), hours = 
   return { start, end, days, ranges, slots, longest }
 }
 
+export function timeOffset(ms) {
+  const offset = -new Date(ms).getTimezoneOffset()
+  return 'UTC' + (offset >= 0 ? '+' : '−') + Math.floor(Math.abs(offset) / 60) +
+    ':' + String(Math.abs(offset) % 60).padStart(2, '0')
+}
+
+// Both occurrences of a repeated wall time need a label, including exact
+// matches where there is no slider to display the selected start offset.
+export function choiceOffset(day, start) {
+  return day.end - day.start === dayMinutes * minute ? '' : ' ' + timeOffset(start)
+}
+
 // Use UTC for a single event. No policy, site, user text or location goes
 // into the calendar. UTC disambiguates both occurrences of a repeated hour.
 export function calendarEvent(start, end) {
