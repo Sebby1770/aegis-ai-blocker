@@ -54,6 +54,9 @@ npm run test:week -- webkit
 npm run test:spaces
 npm run test:spaces -- firefox
 npm run test:spaces -- webkit
+npm run test:time
+npm run test:time -- firefox
+npm run test:time -- webkit
 npm run test:portable
 npm run test:library
 npm run test:access

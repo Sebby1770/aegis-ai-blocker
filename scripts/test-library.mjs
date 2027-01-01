@@ -360,6 +360,12 @@ try {
     if(!body) return route.fulfill({json:{slots:spaceRevision?[{
      slot:1,revision:spaceRevision,name:savedSpace?.name??null,pack:savedSpace?.policy.rulePackVersion??null,updatedAt
     }]:[]}})
+    if(body.action==='compare'){
+      assert.deepEqual(Object.keys(body).sort(),['action','refs'])
+      assert.deepEqual(body.refs,[{slot:1,base:body.refs[0].base}])
+      if(body.refs[0].base!==spaceRevision)return route.fulfill({status:409,json:{error:'revision_conflict'}})
+      return route.fulfill({json:{records:[{slot:1,revision:spaceRevision,updatedAt,document:savedSpace}]}})
+    }
     if(body.base!==spaceRevision)return route.fulfill({status:409,json:{error:'revision_conflict'}})
     if(body.action!=='open'){
      spaceRevision++
@@ -388,6 +394,24 @@ try {
   await inShelf('Refresh saved spaces')
   await inShelf('Preview')
   await see('Previewing Studio copy.')
+  const oldCalls=spaceCalls.length
+  await click('Find time')
+  await page.getByRole('textbox',{name:'Keep available'}).fill('private-search.test')
+  await click('Compare saved Spaces')
+  await see('No saved spaces here yet.')
+  assert.equal(spaceCalls.length,oldCalls)
+  await inShelf('Account')
+  await shelf.getByRole('checkbox',{name:/Studio copy/}).waitFor()
+  spaceRevision++
+  await inShelf('Compare selected (1)')
+  await shelf.getByRole('alert').filter({hasText:'Another tab or device'}).waitFor()
+  await inShelf('Refresh list')
+  await inShelf('Compare selected (1)')
+  await page.locator('.tf-compare').getByText('1 · Studio copy',{exact:true}).waitFor()
+  assert.deepEqual(spaceCalls.at(-1),{action:'compare',refs:[{slot:1,base:spaceRevision}]})
+  assert.doesNotMatch(JSON.stringify(spaceCalls), /private-search|secret-space|mustWork|mustBlock/)
+  await click('Clear comparison')
+  await click('Back to Spaces')
   await click('Saved spaces')
   await inShelf('Account')
   await inShelf('Delete Studio copy')

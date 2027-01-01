@@ -8,6 +8,7 @@ import {
   getActiveServices,
   isDomainBlocked,
   normalizeDomain,
+  resolveRules,
   rulePack,
 } from './blocklists'
 
@@ -80,6 +81,33 @@ describe('getActiveDomains', () => {
   it('strict-only services are excluded by default', () => {
     const services = getActiveServices(allEnabled, false)
     expect(services.every((service) => !service.strictOnly)).toBe(true)
+  })
+})
+
+describe('repeated policy resolution', () => {
+  it('revalidates edited exception arrays and never exposes a cached list to callers', () => {
+    const draft = {
+      enabledCategories: noneEnabled,
+      strictMode: false,
+      allowDomains: ['work.test', 'a.test'],
+      blockDomains: ['x.work.test', 'x.new.test', 'x.a.test'],
+    }
+    const first = resolveRules(draft)
+    expect(first).toEqual({ blocked: ['x.new.test'], allowed: ['a.test', 'work.test'] })
+    first.allowed.pop()
+    first.blocked.push('accident.test')
+    expect(resolveRules(draft)).toEqual({ blocked: ['x.new.test'], allowed: ['a.test', 'work.test'] })
+    expect(draft.allowDomains).toEqual(['work.test', 'a.test'])
+
+    draft.allowDomains[0] = 'https://WWW.New.test:443/path?private=1'
+    draft.blockDomains[2] = 'https://u:p@other.test'
+    expect(resolveRules(draft)).toEqual({ blocked: ['x.work.test'], allowed: ['a.test', 'new.test'] })
+    draft.allowDomains.splice(0)
+    draft.blockDomains.push('WWW.BÜCHER.DE', 'x.work.test')
+    expect(resolveRules(draft)).toEqual({
+      blocked: ['x.new.test', 'x.work.test', 'xn--bcher-kva.de'],
+      allowed: [],
+    })
   })
 })
 

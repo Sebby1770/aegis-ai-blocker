@@ -54,6 +54,72 @@ final class LibraryTests: XCTestCase {
     }
 
     @MainActor
+    func testTimeFinder() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Use an iPhone or iPad simulator.")
+        #else
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate() }
+
+        func element(_ id: String) -> XCUIElement {
+            app.descendants(matching: .any)[id].firstMatch
+        }
+        func reveal(_ item: XCUIElement) {
+            XCTAssertTrue(item.waitForExistence(timeout: 25), item.identifier)
+            // The same controls sit below the fold on a phone and beside the
+            // forecast on an iPad. Sheet dismissal can preserve a scroll offset.
+            for _ in 0..<3 {
+                if item.isHittable { return }
+                if item.frame.midY < app.frame.midY { app.swipeDown() } else { app.swipeUp() }
+            }
+            XCTAssertTrue(item.isHittable, item.identifier)
+        }
+        func tap(_ name: String) {
+            let button = app.buttons[name].firstMatch
+            reveal(button)
+            button.tap()
+        }
+        tap("open-spaces")
+        tap("open-time")
+        let time = element("time-result")
+        XCTAssertTrue(time.waitForExistence(timeout: 20))
+        capture("TimeFinder")
+        // Two dates ahead always has a full hour from 08:00, even on weekends.
+        let weekday = (Calendar.current.component(.weekday, from: .now) + 1) % 7 + 1
+        tap("time-day-\(weekday)")
+        let morning = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'time-result' AND label CONTAINS '08:00'")
+        ).firstMatch
+        XCTAssertTrue(morning.waitForExistence(timeout: 10))
+        XCTAssertTrue(element("time-share").exists)
+        tap("time-add")
+        let field = app.textFields["time-site"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("www.chatgpt.com/private")
+        tap("time-save")
+        let conflict = element("time-no-match")
+        XCTAssertTrue(conflict.waitForExistence(timeout: 15))
+        if conflict.frame.minY < app.frame.minY + 90 { app.swipeDown() }
+        XCTAssertFalse(element("time-share").exists)
+        XCTAssertTrue(element("time-goal-www.chatgpt.com").exists)
+        capture("TimeConflict")
+        tap("time-goal-www.chatgpt.com")
+        tap("Remove site")
+        XCTAssertTrue(time.waitForExistence(timeout: 15))
+        tap("time-day-\(weekday)")
+        XCTAssertTrue(morning.waitForExistence(timeout: 10))
+        tap("time-preview")
+        let clock = app.staticTexts["space-clock"].firstMatch
+        XCTAssertTrue(clock.waitForExistence(timeout: 10))
+        XCTAssertEqual(clock.label, "08:00")
+        #endif
+    }
+
+    @MainActor
     func testReviewBeforeSwitchingDraft() throws {
         #if !targetEnvironment(simulator)
         throw XCTSkip("Use a fresh iPhone or iPad simulator for this draft test.")

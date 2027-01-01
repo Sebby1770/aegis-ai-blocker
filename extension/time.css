@@ -1,0 +1,113 @@
+/* Reuse the Spaces dialog frame. Keep day choices visible at toolbar widths. */
+#time-site {
+  display: block;
+  margin: 8px 0 4px;
+  border: 0;
+  padding: 3px 0;
+  color: #175640;
+  background: none;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: left;
+}
+#time-dialog a { color: #245740; font-size: 11px; text-underline-offset: 3px; }
+#time-dialog p { margin: 10px 0; }
+#time-dialog label { display: block; min-width: 0; font-weight: 650; color: #214b3e; }
+#time-dialog input, #time-dialog textarea, #time-dialog select {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  margin: 4px 0 0;
+  border: 1px solid #b8cbbf;
+  border-radius: 9px;
+  background: white;
+  color: #123c32;
+  font: inherit;
+  font-weight: 450;
+}
+#time-dialog textarea { resize: vertical; min-height: 51px; }
+#time-dialog textarea:focus-visible { outline: 3px solid #ce9c37; outline-offset: 2px; }
+#time-dialog button.time-primary { flex: 1; background: #185944; color: #fff; border-color: transparent; }
+#time-dialog button.time-primary:enabled:hover { background: #103d30; }
+#time-dialog #time-search { width: 100%; margin-top: 12px; }
+#time-dialog #time-warning, #time-lock, #time-notice {
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: #713a19;
+  background: #ffecd9;
+}
+#time-dialog #time-notice { background: #dfefd7; color: #224735; }
+#time-dialog .time-note { font-size: 11px; line-height: 1.45; color: #486054; margin: 8px 0 3px; }
+.time-banner {
+  position: relative;
+  overflow: hidden;
+  padding: 14px;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 95% -10%, #547d55, transparent 65%), #113c32;
+  color: white;
+}
+.time-banner small { display: block; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; font-weight: 650; color: #cbefad; }
+.time-banner h2 { font: 25px/1.1 Georgia, serif; margin: 9px 0 4px; letter-spacing: -.65px; }
+#time-dialog .time-banner p { margin: 0; color: #d7ecd5; font-size: 11px; }
+#time-form .time-banner { padding-right: 93px; }
+.time-banner svg { width: 95px; position: absolute; bottom: 0; right: 0; }
+#time-range { font: 550 28px/1.15 system-ui, sans-serif; letter-spacing: -.045em; font-variant-numeric: tabular-nums; outline: none; }
+.time-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-top: 12px; }
+#time-shortcuts, #time-retry, #time-runs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+#time-dialog #time-shortcuts button, #time-dialog #time-runs button, #time-dialog #time-retry button {
+  font-size: 11px;
+  min-height: 30px;
+  padding: 5px 10px;
+}
+#time-dialog #time-shortcuts button, #time-dialog #time-retry button { border-radius: 20px; }
+#time-days { margin: 12px 0; display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
+#time-dialog #time-days button { display: grid; gap: 3px; align-content: center; padding: 6px 0; }
+#time-days button span { font-size: 10px; font-weight: 500; }
+#time-days button b { font-size: 14px; font-weight: 650; }
+#time-days button:disabled { cursor: default; background: transparent; color: #4d5e52; }
+#time-dialog :is(#time-days, #time-runs) button[aria-pressed=true] { background: #d9f0c3; border-color: #579264; color: #193e2d; }
+#time-dialog #time-offset { accent-color: var(--accent); padding: 0; height: 24px; cursor: pointer; }
+#time-adjust div {
+  display: flex; justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  color: #506757; font-size: 11px;
+}
+#time-info { margin: 12px 0; background: white; border-radius: 11px; border: 1px solid var(--line); padding: 0 11px; }
+#time-info summary { color: #16573e; padding-block: 10px; cursor: pointer; font-weight: 650; }
+#time-info h3 { font-size: 11px; font-weight: 650; margin: 0; border-top: 1px solid var(--line); padding: 8px 0; color: #496451; }
+#time-details > div { display: grid; grid-template-columns: minmax(0,1fr) auto; column-gap: 8px; padding: 0 0 10px; }
+#time-details b, #time-details strong { font-weight: 640; }
+#time-details strong { color: #275440; }
+#time-details [data-ok=false] strong { color: #893d18; }
+#time-details span { grid-column: 1 / -1; color: #4e6659; font-size: 11px; }
+@media (max-width: 340px) {
+  #time-scroll { padding-inline: 10px; }
+  .time-banner h2 { font-size: 21px; }
+  .time-banner svg { width: 79px; }
+  #time-form .time-banner { padding-right: 78px; }
+  #time-dialog textarea, #time-dialog input, #time-dialog select { padding-inline: 7px; }
+  #time-dialog #time-actions button { padding-inline: 8px; }
+}
+@media (min-width: 500px) {
+  body:has(#time-finder:target) { width: 440px; margin: 0 auto; }
+  body:has(#time-finder:target) #time-dialog {
+    max-height: min(840px, calc(100dvh - 48px));
+    width: min(540px, calc(100vw - 48px));
+    font-size: 14px;
+  }
+  #time-dialog header, #time-actions { padding: 14px 20px; }
+  #time-scroll { padding: 3px 20px 20px; }
+  #time-days button b { font-size: 17px; }
+  #time-dialog .time-note, #time-days button span, #time-info h3, #time-details span { font-size: 12px; }
+  .time-banner { padding: 19px; }
+  .time-banner svg { width: 132px; }
+  #time-form .time-banner { padding-right: 131px; }
+  #time-range { font-size: 36px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #time-dialog[open] { animation: appear .15s ease-out; }
+}
+@media (forced-colors: active) {
+  #time-dialog button[aria-pressed=true] { border: 2px solid ButtonText; }
+  .time-banner { border: 1px solid CanvasText; }
+}

@@ -94,3 +94,74 @@ it.each([
   expect(res.status).toBe(503)
   expect(await res.text()).not.toContain('private')
 })
+
+const refs = [{ slot: 6, base: 3 }, { slot: 1, base: 1 }]
+const compare = { action: 'compare', refs }
+const other = { ...record, slot: 6, revision: 3, document: { ...document, name: 'After hours' } }
+const compareRequest = (payload: unknown) =>
+  request({
+    headers: { ...headers, 'x-real-ip': '192.0.2.23' },
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+
+it('reads exactly the selected revisions with one account-scoped RPC, in request order', async () => {
+  const data = { records: [other, record] }
+  rpc.mockResolvedValueOnce({ data })
+  const result = await compareRequest(compare)
+  expect(result.status).toBe(200)
+  expect(result.headers.get('cache-control')).toBe('no-store')
+  expect(await result.json()).toEqual(data)
+  expect(rpc).toHaveBeenCalledExactlyOnceWith('compare_spaces', {
+    p_user_id: 'customer',
+    p_refs: refs,
+  })
+})
+
+it('rejects invalid selections, site data and supplied user IDs before reading any slots', async () => {
+  const unauthorized = await request({
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(compare),
+  })
+  expect(unauthorized.status).toBe(401)
+  for (const payload of [
+    { ...compare, owner: 'other' },
+    { ...compare, goals: ['private.test'] },
+    { ...compare, document },
+    { ...compare, refs: [] },
+    { ...compare, refs: Array(7).fill(refs[0]) },
+    { ...compare, refs: [refs[0], { slot: 6, base: 2 }] },
+    { ...compare, refs: [{ ...refs[1], name: 'Work' }] },
+    ...[0, 7, '1', 1.5].map((slot) => ({ ...compare, refs: [{ slot, base: 1 }] })),
+    ...[0, -1, 1.1, '1', 2147483648].map((base) => ({ ...compare, refs: [{ slot: 1, base }] })),
+  ])
+    expect((await compareRequest(payload)).status).toBe(400)
+  expect(rpc).not.toHaveBeenCalled()
+})
+
+it('returns 409 for an unavailable selection without sending any documents', async () => {
+  rpc.mockResolvedValueOnce({ data: { error: 'revision_conflict' } })
+  const result = await compareRequest(compare)
+  expect(result.status).toBe(409)
+  expect(await result.json()).toMatchObject({ error: 'revision_conflict' })
+})
+
+it('fails the entire comparison on incomplete or inconsistent server data', async () => {
+  const checks = { ...settings, mustBlock: [] }
+  for (const records of [
+    [other],
+    [other, record, record],
+    [record, other],
+    [other, other],
+    [other, { ...record, revision: 2 }],
+    [other, { ...record, document: null }],
+    [other, { ...record, document: { ...document, policy: { ...policy, settings: checks } } }],
+    [other, { ...record, document: { ...document, policy: { ...policy, rulePackVersion: 'old' } } }],
+  ]) {
+    rpc.mockResolvedValueOnce({ data: { records } })
+    const result = await compareRequest(compare)
+    expect(result.status).toBe(503)
+    expect(await result.text()).not.toMatch(/private.test|After hours|enabledCategories/)
+  }
+})

@@ -2,6 +2,19 @@
 
 All notable changes to the product and the rule pack.
 
+## 3.1.0 preview — 2027-01-01
+
+### Time finder
+- Find uninterrupted time across a week of changing browser policies. Check up to 20 website goals, adjust a start by the minute and download a private calendar event.
+- Compare the draft and examples, a Space file or up to six saved copies. Account comparisons read all selected revisions together and reject a stale selection without returning partial results.
+- Try confirmed schedules in the Chromium extension, optional fixed desktop entries on Mac and Windows, and Space previews on iPhone and iPad.
+- Open the offline edition directly from **Start here.html**. No terminal, calendar access or account is needed.
+
+### Performance and verification
+- Reuse policy lookups and delay expansion of desktop aliases until needed. Manually edited presets no longer hide a different scheduled policy with a stale ID.
+- Test overnight windows, daylight saving changes, calendar privacy, saved copy comparisons, packaged app transfers and simulator workflows.
+- Deploy the comparison migration in staging before enabling the new account operation. Existing local planners work independently.
+
 ## 3.0.0 preview — 2026-12-27
 
 ### Spaces

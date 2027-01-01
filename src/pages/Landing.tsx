@@ -241,13 +241,14 @@ function DayPreview() {
         <p className="home-label">Spaces &amp; weekly schedules</p>
         <h2>Give each tool its own hours.</h2>
         <p>
-          Try Monday morning, then Saturday. See when your coding assistant would be available and
-          which sites would stay blocked.
+          Try Monday morning, then Saturday. Need an uninterrupted hour with Cursor available
+          and ChatGPT blocked? Time finder checks all seven days and shows where it fits.
         </p>
         <div>
-          <Link to="/app/week" className="home-button">
-            Plan your week <ArrowRight size={16} />
+          <Link to="/app/time" className="home-button">
+            Find a time <ArrowRight size={16} />
           </Link>
+          <Link className="home-try" to="/app/week">Plan your week <ArrowRight size={16} /></Link>
           <Link className="home-try" to="/app/spaces">Compare spaces <ArrowRight size={16} /></Link>
           {import.meta.env.PROD && (
             <a className="home-try" href="/Aegis-Planner.html" download="Aegis-Planner.html">

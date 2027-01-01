@@ -36,6 +36,20 @@ describe('matchDomainTrie', () => {
     expect(matchDomainTrie(nested, 'api.openai.com')).toBe('openai.com')
   })
 
+  it('agrees with a direct suffix comparison on overlapping and unrelated names', () => {
+    const domains = Array.from({ length: 64 }, (_, i) => 'team' + i + '.example.test')
+    const entries = [...domains, 'api.' + domains[0], 'foo.other.test', 'xn--bcher-kva.de']
+    const trie = buildDomainTrie(entries)
+    for (const name of entries) {
+      for (const host of [name, 'a.b.' + name, 'not' + name, name + '.other']) {
+        const match = entries
+          .filter((entry) => host === entry || host.endsWith('.' + entry))
+          .sort((a, b) => a.length - b.length)[0]
+        expect(matchDomainTrie(trie, host)).toBe(match ?? '')
+      }
+    }
+  })
+
   it('handles empty input and empty trie', () => {
     expect(matchDomainTrie(trie, '')).toBe('')
     expect(matchDomainTrie(buildDomainTrie([]), 'openai.com')).toBe('')

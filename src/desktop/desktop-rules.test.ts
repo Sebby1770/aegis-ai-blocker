@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { buildDomainTrie } from '../lib/domain-trie'
 import { defaultSettings } from '../lib/rules-storage'
 import {
   checkDesktopDomain,
   desktopDomains,
+  desktopEntries,
   compareDesktopRules,
 } from './desktop-rules'
 
@@ -15,6 +17,16 @@ describe('desktop protection', () => {
       allowDomains: ['work.example.com'],
     }
     expect(desktopDomains(settings)).toEqual(['example.com', 'www.example.com'])
+  })
+  it('keeps the alias length limit, deduplication, sorting and alias-specific allows', () => {
+    const label = 'a'.repeat(62)
+    const atLimit = [label, label, label, 'b'.repeat(60)].join('.')
+    expect(atLimit).toHaveLength(249)
+    const overLimit = atLimit + 'b'
+    const blocked = ['x.test', 'www.x.test', 'y.test', atLimit, overLimit]
+    expect(desktopEntries(blocked, buildDomainTrie(['www.y.test']))).toEqual(
+      ['www.x.test', 'x.test', 'y.test', atLimit, 'www.' + atLimit, overLimit].sort(),
+    )
   })
   it('reports exact installed hostnames, never wildcard coverage', () => {
     expect(

@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="popup.css" />
     <link rel="stylesheet" href="focus.css" />
     <link rel="stylesheet" href="spaces.css" />
+    <link rel="stylesheet" href="time.css" />
     <title>Aegis Enforcer</title>
   </head>
   <body>
@@ -21,10 +22,94 @@
     </header>
     <nav aria-label="Quick links" id="quick-links">
       <button id="site-jump" type="button" aria-controls="site">Check a site</button>
+      <button id="time-finder" type="button" aria-haspopup="dialog" aria-controls="time-dialog" disabled>Find time</button>
       <button id="week-jump" type="button" aria-controls="weekly">Schedule</button>
       <button id="policy-jump" type="button" aria-controls="modes" aria-label="Choose policy" hidden>Policy</button>
       <button id="proof-jump" type="button" aria-controls="proof">Proof</button>
     </nav>
+    <dialog id="time-dialog" aria-labelledby="time-title">
+      <header>
+        <h1 id="time-title">Time finder</h1>
+        <a id="time-tab" href="popup.html#time-finder" target="_blank" rel="noopener" title="Start a blank search in a full tab">Open fresh tab ↗</a>
+        <button id="time-close" type="button" aria-label="Close time finder" autofocus>×</button>
+      </header>
+      <div id="time-scroll" tabindex="-1">
+        <p id="time-lock" role="status" hidden></p>
+        <button id="time-refresh" type="button" hidden>Check again</button>
+        <form id="time-form" autocomplete="off">
+          <section class="time-banner">
+            <svg aria-hidden="true" viewBox="0 0 104 82">
+              <circle cx="65" cy="40" r="29" stroke="#c7efb2" stroke-opacity=".5" stroke-dasharray="1 4.06" stroke-width="4" fill="none"/>
+              <circle cx="65" cy="40" r="22" fill="#cff1aa"/>
+              <path d="M65 26v14l10 6" fill="none" stroke="#145644" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M0 79 36 51l24 12 32-15 12 3v31H0Z" fill="#628e6b"/>
+              <path d="M0 82 53 60l27 8 24-11v25" fill="#3b7257"/>
+              <path d="M0 82 86 68l18 3v11" fill="#204d42"/>
+            </svg>
+            <small>Next 7 days</small>
+            <h2>Find time to focus.</h2>
+            <p id="time-profile"></p>
+          </section>
+          <p>Choose the sites you need and the ones to block for the entire period. Leave either list empty.</p>
+          <div class="time-pair">
+            <label>Keep available<textarea id="time-work" spellcheck="false" rows="2" placeholder="github.com" aria-describedby="time-note"></textarea></label>
+            <label>Keep blocked<textarea id="time-block" spellcheck="false" rows="2" placeholder="chatgpt.com" aria-describedby="time-note"></textarea></label>
+          </div>
+          <p class="time-note" id="time-note">One site per line, up to 20 total. No sites are visited.</p>
+          <div id="time-shortcuts">
+            <button type="button" id="time-example">Try example</button>
+            <button type="button" id="time-saved" hidden>Use saved checks</button>
+          </div>
+          <div class="time-pair">
+            <label>Minutes<input id="time-minutes" type="number" required value="60" min="1" max="1440" step="1" /></label>
+            <label>Local hours<select id="time-hours">
+              <option value="all">Any time</option>
+              <option value="day">08:00–20:00</option>
+              <option value="night">20:00–08:00</option>
+              <option value="custom">Custom hours</option>
+            </select></label>
+          </div>
+          <div class="time-pair" id="time-custom" hidden>
+            <label>From<input id="time-from" type="time" value="09:00" disabled required /></label>
+            <label>Until<input id="time-to" type="time" value="17:00" disabled required /></label>
+          </div>
+          <p id="time-warning" role="alert" hidden></p>
+          <button class="time-primary" id="time-search" type="submit">Find matching times →</button>
+          <p class="time-note">Uses your confirmed browser policy, enabled schedule and exceptions. Searching makes no changes.</p>
+        </form>
+        <section id="time-results" hidden>
+          <div class="time-banner">
+            <small id="time-date"></small>
+            <h2 id="time-range" tabindex="-1" aria-live="polite"></h2>
+            <p id="time-status"></p>
+          </div>
+          <div id="time-choices">
+            <div id="time-days" role="group" aria-label="Choose a start date"></div>
+            <div id="time-runs" role="group" aria-label="Choose a matching period"></div>
+            <div id="time-adjust">
+              <label for="time-offset">Adjust start</label>
+              <input id="time-offset" type="range" min="0" step="1" value="0" />
+              <div><span id="time-first"></span><span id="time-last"></span></div>
+            </div>
+          </div>
+          <div id="time-retry" hidden>
+            <button type="button" id="time-shorter" hidden></button>
+            <button type="button" id="time-any" hidden>Try any time</button>
+          </div>
+          <details id="time-info">
+            <summary id="time-summary"></summary>
+            <div id="time-details"></div>
+          </details>
+          <p class="time-note" id="time-footnote"></p>
+          <p id="time-notice" role="status" hidden></p>
+        </section>
+      </div>
+      <footer id="time-actions" hidden>
+        <button type="button" id="time-edit">Edit search</button>
+        <button type="button" id="time-again" class="time-primary" hidden>Refresh times</button>
+        <button type="button" id="time-export" class="time-primary">Download calendar file</button>
+      </footer>
+    </dialog>
     <dialog id="space-dialog" aria-labelledby="space-title">
       <header>
         <h1 id="space-title">Spaces</h1>
@@ -275,6 +360,7 @@
         <button id="example" type="button">Try example</button>
       </div>
       <p id="trace" aria-live="polite">Preview the selected rules locally. Other apps and network filters may still block a site.</p>
+      <button id="time-site" type="button" aria-haspopup="dialog" aria-controls="time-dialog" hidden>Find a time this site is available →</button>
       <details id="week-trace" hidden>
         <summary id="week-result"></summary>
         <div id="week-periods"></div>

@@ -2,12 +2,23 @@
 
 ## Open the offline planner
 
-On the install page of a 3.0 preview build, select **Download offline planner**.
+On the install page of a 3.1 preview build, select **Download offline planner**.
 You can also extract **Aegis-Planner.html** from a successful GitHub Actions
-**aegis-check-evidence** artifact. Open that file in a desktop browser.
-**Spaces**, **Planner**, **Week**, **Policy lab** and **Device center** run locally without sign-in. Use **Open
+**Aegis-offline** artifact. Open **Start here.html** in a desktop browser.
+**Time finder**, **Spaces**, **Planner**, **Week**, **Policy lab** and **Device center** run locally without sign-in. Use **Open
 policy** to review a JSON file or start with an example. Download your policy
 before closing the tab. The draft and edit history stay in memory.
+
+## Find a time
+
+1. Open **Time finder** in the dashboard or offline planner. You can also choose **Find time** from the Space you are previewing. **Open file** reads an Aegis Space JSON file on this device.
+2. Choose **Code**, **Design** or **Study**. Edit **Keep available** and **Keep blocked**, one site per line. You can check up to 20 distinct sites at once. Pasted URLs become hostnames. A search does not create exceptions or permanent site checks.
+3. Choose how many uninterrupted minutes you need. Search 08:00–20:00, all hours or custom hours. A range like 22:00–02:00 includes the early hours of the following morning.
+4. The green bands show when the goal for every site is met. The yellow marker is your selected period. Choose a date to see the first start that fits. If the day has multiple openings, choose a period above the slider. Use the arrow keys on the slider to move by one minute. **Why this works** explains which policies cover the whole session.
+5. **Compare Spaces** shows the first match in each example and your draft. **Compare saved Spaces** lets you add up to six named copies from this tab, this browser or a signed-in account. Select the copies and confirm. The list is a snapshot. Refresh if a copy changes. An account comparison sends only slot numbers and revisions. Site goals stay local.
+6. Select **Save to calendar**. Open **Focus-time.ics** in your calendar and check for other appointments before confirming. The event uses UTC start and end times, is marked private and has the generic title *Focus time*. Only the appointment is exported. A calendar invitation cannot change your Aegis settings.
+
+Time finder starts at the next whole minute and finishes at the end of the seventh local date including today. It counts elapsed minutes through daylight saving changes and keeps adjacent periods together when every site still matches. If a session is too long, try the suggested shorter duration or compare another Space. No forecast reads your calendar, contacts a site, or verifies live access. System rules and other filters may still block a site.
 
 ## Switch spaces
 

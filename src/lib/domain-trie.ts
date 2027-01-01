@@ -45,25 +45,18 @@ export function buildDomainTrie(domains: string[]): DomainTrie {
 // of it — label boundaries are respected, so "notopenai.com" never matches an
 // "openai.com" rule.
 export function matchDomainTrie(trie: DomainTrie, hostname: string): string {
-  if (!hostname) {
-    return ''
-  }
-
-  const labels = hostname.split('.')
-  let node: TrieNode = trie
-
-  for (let i = labels.length - 1; i >= 0; i -= 1) {
-    const child = node.children.get(labels[i]!)
-
-    if (!child) {
-      return ''
-    }
-
-    if (child.rule) {
-      return child.rule
-    }
-
+  // Walk right to left, stopping on the first miss. Most lists contain
+  // just a few TLDs, so avoid splitting the entire name for each query.
+  if (!hostname || !trie.children.size) return ''
+  let node = trie
+  let end = hostname.length
+  while (end >= 0) {
+    const dot = end ? hostname.lastIndexOf('.', end - 1) : -1
+    const child = node.children.get(hostname.slice(dot + 1, end))
+    if (!child) return ''
+    if (child.rule) return child.rule
     node = child
+    end = dot
   }
 
   return ''

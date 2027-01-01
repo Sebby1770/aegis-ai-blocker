@@ -1,4 +1,5 @@
 import './portable-config'
+import { TimePlanner } from './pages/dashboard/TimePage'
 import { Spaces } from './pages/dashboard/Spaces'
 import { clearTemporarySpaces } from './lib/space-library'
 import { createRoot } from 'react-dom/client'
@@ -28,7 +29,7 @@ export function PortablePlanner() {
   const [error, setError] = useState('')
   const [start] = useState(() => window.location.hash)
   const [tool, setTool] = useState(
-    start === '#spaces' ? 'spaces' : start === '#week'
+    start === '#time' ? 'time' : start === '#spaces' ? 'spaces' : start === '#week'
       ? 'week'
       : start === '#lab'
         ? 'lab'
@@ -119,6 +120,9 @@ export function PortablePlanner() {
           <button type="button" aria-pressed={tool === 'spaces'} onClick={() => setTool('spaces')}>
             Spaces
           </button>
+          <button type="button" aria-pressed={tool === 'time'} onClick={() => setTool('time')}>
+            Time finder
+          </button>
           <button
             type="button"
             aria-pressed={tool === 'planner'}
@@ -187,6 +191,11 @@ export function PortablePlanner() {
               </div>
             </div>
           </section>
+        )}
+        {!pending && tool === 'time' && (
+          <WeekContext.Provider value={week}>
+            <TimePlanner temporary />
+          </WeekContext.Provider>
         )}
         {!pending && tool === 'spaces' && (
           <WeekContext.Provider value={week}>
